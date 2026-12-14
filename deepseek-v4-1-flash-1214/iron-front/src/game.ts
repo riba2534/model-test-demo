@@ -42,6 +42,10 @@ function aimDirection(yaw: number, pitch: number): Vec3 {
   return { x: Math.sin(yaw) * cp, y: Math.sin(pitch), z: Math.cos(yaw) * cp }
 }
 
+function findTank(b: Battle, id: number): TankState | undefined {
+  return b.tanks.find((t) => t.id === id)
+}
+
 function nextFrames(n: number): Promise<void> {
   return new Promise((resolve) => {
     let left = n
@@ -361,7 +365,7 @@ export async function startGame(): Promise<void> {
     let camTarget: TankState | null = player
     if (b.phase === 'ended') {
       const obsId = player.alive ? player.id : (observedTankId ?? player.id)
-      const t = b.getTank(obsId)
+      const t = findTank(b, obsId)
       camTarget = t ?? player
       observedTankId = camTarget.id
       mode = 'dead'
@@ -369,7 +373,7 @@ export async function startGame(): Promise<void> {
       sniper = false
       zoom = 1
     } else if (!player.alive) {
-      let obs = observedTankId != null ? b.getTank(observedTankId) : undefined
+      let obs = observedTankId != null ? findTank(b, observedTankId) : undefined
       if (!obs || (obs.id !== player.id && !obs.alive)) {
         const candidates = b.tanks.filter((t) => t.team === player.team && t.alive && !t.isPlayer)
         candidates.sort((a, c) => c.hp - a.hp)
@@ -639,7 +643,7 @@ export async function startGame(): Promise<void> {
     },
     setPaused: (p: boolean) => setPaused(p),
     damageTank: (tankId: number, amount: number) => {
-      const t = battle?.getTank(tankId)
+      const t = battle ? findTank(battle, tankId) : undefined
       if (t && t.alive) t.hp = Math.max(1, t.hp - amount)
     },
   }
