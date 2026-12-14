@@ -1,0 +1,2 @@
+name = "gpt-astra-6-3-sundrift"
+pages_build_output_dir = "./dist"

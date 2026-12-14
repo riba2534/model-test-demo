@@ -1,0 +1,3 @@
+name = "gpt-astra-6-3-wandering-earth-3"
+pages_build_output_dir = "./dist"
+compatibility_date = "2026-10-01"

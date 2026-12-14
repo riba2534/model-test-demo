@@ -1,0 +1,11 @@
+<!doctype html><meta charset="utf-8"><title>蚁渡 · 帧输出</title>
+<style>*{margin:0;background:#000}canvas{display:block;width:100%;}</style>
+<canvas></canvas>
+<script type="module">
+import { createCinema } from '../src/cinema.ts'
+import { FPS, FRAMES } from '../src/film.ts'
+const canvas=document.querySelector('canvas')
+const movie=createCinema(canvas,location.search.includes('low'),true)
+Object.assign(window,{canvas,movie,FPS,FRAMES})
+movie.resize(1440,760);movie.draw(0);window.ready=true
+</script>

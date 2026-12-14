@@ -1,0 +1,9 @@
+node_modules/
+.DS_Store
+.venv/
+build/
+dist/
+*.wav
+*.mp4
+.wrangler/
+.env*

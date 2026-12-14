@@ -1,0 +1,9 @@
+node_modules/
+dist/
+.wrangler/
+test-results/
+/screenshots/
+.DS_Store
+*.log
+.env
+.env.*

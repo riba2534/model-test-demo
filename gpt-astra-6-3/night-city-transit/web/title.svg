@@ -1,0 +1,17 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 639 115">
+<defs>
+<path id="t" d="M0 0H65V21H44V100H20V21H0z"/>
+<g id="word" transform="translate(24 5) skewX(-11)">
+<path d="M0 0H24L44 51V0H66V100H43L22 47V100H0Z M73 0H97V100H73Z M117 0H172V29H149V20H128V80H149V63H138V44H172V87L159 100H104V14Z M179 0H203V39H224V0H248V100H224V60H203V100H179Z"/>
+<use href="#t" x="254"/>
+<path d="M356 0H409V32H385V20H367V79H385V67H409V88L396 100H343V13Z M416 0H440V100H416Z"/>
+<use href="#t" x="446"/>
+<path d="M513 0H539L551 36L563 0H589L563 60V100H539V60Z"/>
+</g>
+<clipPath id="breaks"><path d="M0 4H638V37H0zM0 38H638V81H0zM0 82H638V106H0z"/></clipPath>
+</defs>
+<use href="#word" transform="translate(-2 3)" fill="#00e7fb" opacity=".88"/>
+<g clip-path="url(#breaks)" fill="#f4ff18"><use href="#word"/></g>
+<path fill="#f4ff18" d="M2 81h42l-1 3H0zM226 33h52l-1 2H225zM363 61h42l-1 3H363zM548 38h38l-2 2h-38zM608 5h24l-26 4zM147 105l-66 6 2-6z"/>
+<path fill="#40efff" d="M0 55h34v1H0zM317 15h34l-1 2h-34zM387 110h64v1h-64zM546 91h36v2h-36z"/>
+</svg>

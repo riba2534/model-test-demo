@@ -1,0 +1,153 @@
+#play {
+  touch-action: none;
+  cursor: crosshair;
+}
+canvas {
+  display: block;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+}
+#world {
+  transition: filter 0.2s;
+}
+#world.out {
+  filter: grayscale(0.72);
+}
+#touch {
+  display: none;
+  touch-action: none;
+  --gap: max(15px, env(safe-area-inset-right));
+  --radius: clamp(44px, 9vmin, 66px);
+}
+.hybrid #touch {
+  pointer-events: none;
+  display: block;
+}
+.hybrid #touch > :not(#halt) {
+  display: none;
+}
+.hybrid #touch #halt {
+  pointer-events: auto;
+}
+.mobile #touch {
+  display: block;
+}
+#touch button,
+#pad,
+#pad div {
+  position: absolute;
+  touch-action: none;
+  border: 1.5px solid #e6f5ff9e;
+  border-radius: 50%;
+  background: #06192e61;
+  color: white;
+}
+#touch button {
+  width: var(--radius);
+  height: var(--radius);
+  font-size: 18px;
+}
+#touch .held,
+#touch .on {
+  background: #e9692685;
+  border-color: #ffac65;
+}
+#pad {
+  left: max(5vw, env(safe-area-inset-left));
+  bottom: 16%;
+  width: clamp(100px, 23vmin, 160px);
+  aspect-ratio: 1;
+  background: #07142456;
+}
+#pad div {
+  width: 42%;
+  height: 42%;
+  inset: 29%;
+  background: #dff1ff77;
+}
+#touch #shot {
+  right: calc(var(--gap) + var(--radius) * 1.22);
+  bottom: 22%;
+  width: calc(var(--radius) * 1.48);
+  height: calc(var(--radius) * 1.48);
+  border-color: #ffb184;
+  color: #ffb87a;
+  font-size: 29px;
+}
+#ads {
+  right: var(--gap);
+  bottom: 40%;
+}
+#hop {
+  right: var(--gap);
+  bottom: 22%;
+}
+#duck {
+  left: calc(max(5vw, env(safe-area-inset-left)) + clamp(100px, 23vmin, 160px) + 16px);
+  bottom: 17%;
+}
+#duck i {
+  transform: rotate(180deg);
+}
+#load {
+  right: calc(var(--gap) + var(--radius) * 2.86);
+  bottom: 18%;
+}
+#change {
+  right: calc(var(--gap) + var(--radius) * 1.6);
+  bottom: calc(23% + var(--radius) * 1.68);
+}
+#halt {
+  right: var(--gap);
+  top: 12px;
+}
+#standings {
+  right: calc(var(--gap) + var(--radius) * 1.2);
+  top: 12px;
+}
+#touch #standings,
+#touch #halt {
+  height: 38px;
+  width: 38px;
+  font-size: 14px;
+}
+@media (orientation: portrait) {
+  #pad {
+    left: 4vw;
+    bottom: 13%;
+    width: 28vw;
+  }
+  #touch {
+    --radius: clamp(39px, 10vw, 56px);
+  }
+  #touch #shot {
+    bottom: 16%;
+  }
+  #duck {
+    left: 8vw;
+    bottom: calc(13% + 28vw + 12px);
+  }
+  #ads {
+    bottom: 25%;
+  }
+  #hop {
+    bottom: 13%;
+  }
+  #load {
+    bottom: 11%;
+  }
+  #change {
+    bottom: 28%;
+  }
+  #touch #standings,
+  #touch #halt {
+    height: 30px;
+    width: 30px;
+    top: 52px;
+    font-size: 12px;
+  }
+  #standings {
+    right: calc(var(--gap) + 38px);
+  }
+}

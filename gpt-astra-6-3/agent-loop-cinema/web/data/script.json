@@ -1,0 +1,18 @@
+[
+  {"id":"cover","scene":"cover","text":"","extra":1.5},
+  {"id":"question","scene":"question","text":"「空购物车报错，请修复并跑测试。」你只敲了一行字，谁在动手改代码呢？"},
+  {"id":"package","scene":"package","text":"看，Claude Code 像个小邮差。它把对话、系统指令、项目说明和工具清单一起打包。","terms":[["打包","上下文","Context"]]},
+  {"id":"ship","scene":"ship","text":"寄给大模型的，是这份上下文。整个代码库不会自动装进信封。咱们用一个简化模型，拆开看看。"},
+  {"id":"token","scene":"token","text":"文字先切成小块，叫作词元。每一块都变成一串数字，也就是向量。计算时还要考虑先后顺序。","terms":[["词元","词元","Token"],["向量","词嵌入","Embedding"]]},
+  {"id":"attend","scene":"attend","text":"看最后一个位置。它可以给前面的「空」和「购物车」不同的权重，再汇总线索。这就是注意力。","terms":[["权重","自注意力","Self-Attention"]]},
+  {"id":"network","scene":"network","text":"每过一层，注意力帮各个位置交换信息。前馈网络再加工这些信息。经过许多层，线索就串了起来。","terms":[["前馈网络","前馈网络","Feed-Forward Network"]]},
+  {"id":"decode","scene":"decode","text":"模型给下一个词元的各种可能打分，换算成概率。按解码规则选出一块，接回去，再预测下一块。","terms":[["解码","解码","Decoding"]]},
+  {"id":"call","scene":"call","text":"这回，拼出来的是一张工具请求单。请用命令行跑测试。注意，这时电脑还没开始跑。","terms":[["请求单","工具请求","tool_use"]]},
+  {"id":"permission","scene":"permission","text":"邮差拿到请求，先查权限。有时还得等你点头。获准后，Claude Code 才在本机执行命令。","terms":[["权限","权限检查","Permission Check"]]},
+  {"id":"fail","scene":"fail","text":"两项测试，一项通过，一项失败。空购物车求和时报错了。邮差把结果带回去，模型才看到了这条线索。","terms":[["结果","工具结果","tool_result"]]},
+  {"id":"read","scene":"read","text":"模型接着请邮差读一下购物车的代码。看，求和没设初始值。车里连第一件商品都没有，从哪儿加起呢？","terms":[["读一下","读取文件","Read"]]},
+  {"id":"edit","scene":"edit","text":"于是，模型请求修改这一行。权限允许，邮差就把起点设为零。一件商品都没有，总价也该是零。","terms":[["修改","编辑文件","Edit"]]},
+  {"id":"pass","scene":"pass","text":"改完就算修好了吗？模型又请邮差跑了一遍测试。这一次，两项都通过了。","terms":[["跑了一遍","验证","Verification"]]},
+  {"id":"reply","scene":"reply","text":"看到测试结果，模型写下回信，说明改了什么，验证了什么。这次没有新的工具请求，循环结束。","terms":[["循环结束","本轮结束","end_turn"]]},
+  {"id":"outro","scene":"outro","text":"记住这两层循环。里面，模型一个词元接一个词元地生成。外面，邮差带回新证据，模型再决定下一步。","terms":[["两层循环","智能体循环","Agent Loop"]],"extra":1.15}
+]

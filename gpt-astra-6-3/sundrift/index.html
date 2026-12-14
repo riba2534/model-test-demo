@@ -1,0 +1,345 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="UTF-8" />
+    <meta
+      name="viewport"
+      content="width=device-width,initial-scale=1,maximum-scale=1,viewport-fit=cover,user-scalable=no"
+    />
+    <meta name="theme-color" content="#112032" />
+    <title>SUNDRIFT · 日落海岸</title>
+    <link rel="icon" href="/sun.svg" />
+  </head>
+  <body>
+    <svg width="0" height="0" style="position: absolute" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
+      <defs>
+        <symbol id="ball" viewBox="0 0 24 24">
+          <circle cx="12" cy="12" r="9" fill="none" stroke="currentColor" stroke-width="2" />
+          <path d="M3 13Q13 13 13 3M11 21Q11 11 21 11" fill="none" stroke="currentColor" stroke-width="2" />
+        </symbol>
+        <symbol id="job" viewBox="0 0 24 24">
+          <path
+            d="M8 3h8v4h5c1 0 2 1 2 2v10c0 1-1 2-2 2H3a2 2 0 0 1-2-2V9c0-1 1-2 2-2h5zm2 4h4V5h-4zm-7 6h8v2h2v-2h8v-2h-8V10h-2v1H3z"
+            fill-rule="evenodd"
+          />
+        </symbol>
+        <symbol id="fist" viewBox="0 0 24 24">
+          <path
+            d="M3 5a1.8 1.8 0 1 1 3.6 0v4H3zm4.6-2a1.8 1.8 0 1 1 3.6 0v6H7.6zm4.6.6a1.8 1.8 0 1 1 3.6 0V9h-3.6zm4.6 2a1.8 1.8 0 1 1 3.6 0v4a1.8 1.8 0 0 1-3.6 0zM2.5 10.2h10c0 2-1 3.2-3.5 3.2H7v1.3h2.2c3 0 4.6-1.6 4.7-4.3l1.8.1q1.5 3.3 4.7 1.7v4l-3.7 3.7v2.4H7.2v-2.5l-4.7-5.2z"
+          />
+        </symbol>
+        <symbol id="heart" viewBox="0 0 24 24"><path d="M12 22C-8 8 5 -2 12 6c7-8 20 2 0 16Z" /></symbol>
+        <symbol id="flag" viewBox="0 0 24 24">
+          <path
+            d="M3 21V3h18v13H5v5zm2-16v3h4V5zm4 3v3h4V8zm4-3v3h4V5zm4 3v3h2V8zM5 11v3h4v-3zm8 0v3h4v-3z"
+            fill-rule="evenodd"
+          />
+        </symbol>
+        <symbol id="pause" viewBox="0 0 24 24"><path d="M5 4h5v16H5zm9 0h5v16h-5z" /></symbol>
+        <symbol id="audio" viewBox="0 0 24 24">
+          <path d="M2 9h4l6-5v16l-6-5H2z" />
+          <path
+            d="M15 8q4 4 0 8m3-11q7 7 0 14"
+            fill="none"
+            stroke="currentColor"
+            stroke-width="2"
+            stroke-linecap="round"
+          />
+        </symbol>
+        <symbol id="mute" viewBox="0 0 24 24">
+          <path d="M2 9h4l6-5v16l-6-5H2z" />
+          <path d="m16 9 6 6m-6 0 6-6" fill="none" stroke="currentColor" stroke-width="2" />
+        </symbol>
+        <symbol id="pin" viewBox="0 0 24 24">
+          <path
+            d="M12 22S4 13.6 4 9a8 8 0 1 1 16 0c0 4.6-8 13-8 13zM9 9a3 3 0 1 0 6 0 3 3 0 1 0-6 0z"
+            fill-rule="evenodd"
+          />
+        </symbol>
+        <symbol id="bolt" viewBox="0 0 24 24"><path d="M14 1 3 14h7l-1 9 12-14h-8z" /></symbol>
+        <symbol id="star" viewBox="0 0 24 24">
+          <path d="m12 2 3 6.5 7.3 1-5.4 5 .99 7-5.89-3.4L5.7 21.5l1.2-7-5.2-5L9 8.5z" />
+        </symbol>
+        <symbol id="close" viewBox="0 0 24 24">
+          <path fill="none" stroke="currentColor" stroke-width="2.3" d="m5 5 14 14M19 5 5 19" />
+        </symbol>
+        <symbol id="walk" viewBox="0 0 24 24">
+          <circle cx="14" cy="4" r="2.5" />
+          <path
+            d="M8 22l4-8 2-6-6 2-2 4m6 0 4 3 1 5m-4-13 3 3 5 1"
+            stroke="currentColor"
+            stroke-width="2.5"
+            fill="none"
+          />
+        </symbol>
+        <symbol id="camera" viewBox="0 0 24 24">
+          <path fill-rule="evenodd" d="M2 7h5l2-3h6l2 3h5v13H2zm5 6a5 5 0 1 0 10 0 5 5 0 1 0-10 0z" />
+        </symbol>
+      </defs>
+    </svg>
+    <main id="app">
+      <canvas id="world" aria-label="日落海岸 3D 游戏，WASD 操控，M 打开地图"></canvas>
+      <div class="shade"></div>
+      <section id="hud">
+        <div id="identity"><img src="/sun.svg" alt="" /><span>SUNDRIFT</span></div>
+        <button id="mission" aria-label="查看任务和地图">
+          <span id="missionType"
+            ><svg><use href="#flag" /></svg><span id="category"></span
+          ></span>
+          <b id="title"></b><span id="objective"></span>
+        </button>
+        <div id="actions">
+          <div class="status">
+            <div class="balance"><span>$</span><span id="cash"></span></div>
+            <div id="stars"></div>
+          </div>
+          <button class="circle" id="sound" title="音效 (V)" aria-label="切换音效">
+            <svg><use href="#audio" /></svg>
+          </button>
+          <button class="circle" id="pauseBtn" title="暂停 (Esc)" aria-label="暂停游戏">
+            <svg><use href="#pause" /></svg>
+          </button>
+        </div>
+        <div id="target">
+          <div id="meters"></div>
+          <div id="diamond">
+            <svg><use href="#flag" /></svg>
+          </div>
+          <div id="pointer"></div>
+        </div>
+        <div id="cross" aria-hidden="true" hidden><i></i></div>
+        <div id="notice"></div>
+        <button id="near" hidden></button>
+        <div id="raceCue" hidden></div>
+        <div id="rank" hidden>
+          <b id="place"></b><span id="timer"></span
+          ><svg id="courseHeading" viewBox="0 0 24 24" aria-label="下一航门方向">
+            <path d="M12 1 22 22 12 17 2 22Z" />
+          </svg>
+        </div>
+        <button id="again" hidden>再赛一场</button>
+        <div id="rival" hidden>
+          <span></span>
+          <div><i></i></div>
+        </div>
+        <div id="vitals" hidden>
+          <button id="equip" data-action="KeyZ" aria-label="切换徒手和彩球">
+            <svg><use href="#fist" /></svg><strong>徒手</strong><kbd>1 / 2</kbd>
+          </button>
+          <div>
+            <svg><use href="#heart" /></svg><b id="hp">100</b><span><i id="life"></i></span>
+          </div>
+          <div>
+            <svg><use href="#bolt" /></svg><b id="energy">100</b><span><i id="endurance"></i></span>
+          </div>
+        </div>
+        <button id="radar" aria-label="打开地图">
+          <canvas id="mini" width="480" height="480"></canvas
+          ><span id="street"
+            ><svg><use href="#pin" /></svg><span></span
+          ></span>
+        </button>
+        <div id="gauge">
+          <svg viewBox="0 0 240 165" id="dial"><g id="marks"></g></svg>
+          <div class="speed"><strong id="km">000</strong><span id="gear">N</span></div>
+          <div id="unit">KM/H</div>
+          <div id="wear" hidden></div>
+          <div id="boost">
+            <svg><use href="#bolt" /></svg>
+            <div><i></i></div>
+          </div>
+        </div>
+        <div id="hints">
+          <span><kbd>WASD</kbd> <i id="move">驾驶</i></span>
+          <span id="brakeHint"><kbd>空格</kbd> <i id="brakeName">手刹</i></span>
+          <button class="foot" data-action="Space"><kbd>空格</kbd> 跳跃</button>
+          <button class="foot" data-action="KeyJ"><kbd>左键</kbd> <i id="primary">出拳</i></button>
+          <span class="foot"><kbd>右键</kbd> <i id="secondary">格挡</i></span>
+          <button class="foot" data-action="KeyQ"><kbd>Q</kbd> 闪避</button>
+          <span id="sprint"><kbd>Shift</kbd> <i id="accel">氮气</i></span>
+          <button data-action="KeyF"><kbd>F</kbd> <i id="door">下车</i></button>
+          <button data-action="KeyC"><kbd>C</kbd> 视角</button>
+          <button data-action="KeyB"><kbd>B</kbd> 日落湾</button>
+          <button data-action="KeyM"><kbd>M</kbd> 地图与任务</button>
+        </div>
+        <section id="touch">
+          <div class="controls">
+            <button data-action="KeyF" aria-label="上下车">
+              <svg><use href="#walk" /></svg></button
+            ><button data-action="KeyC" aria-label="切换视角">
+              <svg><use href="#camera" /></svg></button
+            ><button data-action="KeyR" aria-label="复位">R</button>
+          </div>
+          <div class="foot" id="stick" aria-label="移动摇杆"><i></i></div>
+          <div class="foot" id="moves">
+            <button data-hold="KeyX">下蹲</button>
+            <button data-hold="Space">跳跃</button>
+            <button data-hold="KeyG" id="touchGuard">格挡</button>
+            <button data-hold="KeyQ">闪避</button>
+            <button data-hold="KeyK" id="touchHeavy">重拳</button>
+            <button data-hold="KeyJ" id="touchAttack">连拳</button>
+          </div>
+          <div class="left">
+            <button data-hold="KeyA" aria-label="向左">‹</button
+            ><button data-hold="KeyD" aria-label="向右">›</button>
+          </div>
+          <div class="right">
+            <button data-hold="ShiftLeft" aria-label="氮气或冲刺">
+              <svg><use href="#bolt" /></svg></button
+            ><button data-hold="Space" aria-label="手刹">刹</button
+            ><button data-hold="KeyS" aria-label="减速倒车">↓</button
+            ><button data-hold="KeyW" aria-label="前进">↑</button>
+          </div>
+        </section>
+      </section>
+      <section id="panel" hidden>
+        <div class="menu" role="dialog" aria-modal="true" aria-label="暂停菜单">
+          <header>
+            <h1>日落海岸</h1>
+            <span id="medals"></span
+            ><button class="circle" id="closeBtn" aria-label="继续游戏">
+              <svg><use href="#close" /></svg>
+            </button>
+          </header>
+          <div class="content">
+            <section id="atlas">
+              <canvas id="bigMap" width="900" height="990"></canvas><small>点击地图导航 · 再点目的地取消</small>
+              <div id="legend"><span>汽修</span><span>餐饮</span><span>氮气</span><span>徽章</span></div>
+            </section>
+            <section class="options">
+              <nav id="tabs" aria-label="游戏菜单">
+                <button data-page="work">城市委托</button>
+                <button data-page="harbor">日落湾</button>
+                <button data-page="race">计时赛</button>
+                <button data-page="shop">车库服务</button>
+                <button data-page="help">操作</button>
+              </nav>
+              <div id="work" class="page">
+                <h2>本地委托 <span id="cleared"></span></h2>
+                <div id="jobs"></div>
+                <button id="bayLink">
+                  <svg viewBox="0 0 36 36" aria-hidden="true">
+                    <path
+                      d="m4 22 14-7 4-7 3 2-2 4 10-2-7 10H4zm2 5q3 3 7 0t7 0 7 0 6 0"
+                      stroke="currentColor"
+                      stroke-width="2.4"
+                      fill="none"
+                      stroke-linejoin="round"
+                    />
+                  </svg>
+                  <span>海湾竞速<small>水上摩托 · 四人同场 · 19 道航门</small></span
+                  ><b>进入日落湾 ›</b>
+                </button>
+                <button id="free">自由探索 · 取消当前任务</button>
+              </div>
+              <div id="harbor" class="page" hidden>
+                <div id="poster">
+                  <div>
+                    <small>SUNDRIFT &nbsp; / &nbsp; BAY SERIES</small><strong>海湾竞速</strong
+                    ><span>4 人环赛 · 冠军 $3,600</span>
+                  </div>
+                  <svg viewBox="0 0 180 120" aria-hidden="true">
+                    <defs>
+                      <linearGradient id="sunset" x2="0" y2="1">
+                        <stop stop-color="#fff6b1" />
+                        <stop offset="1" stop-color="#ff7643" />
+                      </linearGradient>
+                    </defs>
+                    <circle cx="110" cy="58" r="49" fill="url(#sunset)" />
+                    <path fill="#2d6381" d="M28 78 60 57 93 67 105 55 122 57 170 26 180 29V110H20Z" />
+                    <path fill="#113858" d="M0 88 180 72V120H0Z" />
+                    <path
+                      fill="#86f4f7"
+                      d="m10 69 92 21-56-6 54 11-96-12 44 1Z M33 97l140-5-86 8Z M80 106l76-4-32 6Z"
+                    />
+                    <path fill="#0c233b" d="m63 76 9-8 36-4 10-15 14-5-2 9 34-8-18 20-49 20Z" />
+                    <path fill="#ff792d" d="m64 74 12-7 43-5 12-9 33-8-17 15-40 12Z" />
+                    <path fill="#fff" d="m76 80 87-34-12 17-45 21Z" />
+                    <path
+                      fill="#092b44"
+                      d="m76 80 88-34-17 22-41 18Z M76 67 82 47 108 31 118 37 116 47 129 47 126 51 108 51 104 46 93 57 110 68 101 70 83 66Z"
+                    />
+                    <circle cx="119" cy="27" r="9" fill="#113858" />
+                    <path fill="#ff8c31" d="M82 46 108 31 111 35 89 54Z" />
+                    <path
+                      fill="#114263"
+                      d="M33 26q7 0 9 3 2-4 11-6-8 3-11 9-4-4-9-6 M70 20q7-2 10 1 1-3 7-5-5 3-6 7Z"
+                    />
+                  </svg>
+                </div>
+                <h2>个人纪录 <span id="bayBest"></span></h2>
+                <div class="bayActions">
+                  <button id="bayRace">开始比赛</button><button id="bayExplore">自由骑行</button>
+                </div>
+                <button id="bayBeach">前往白沙滩 · 自由游泳</button>
+                <p>
+                  追随金色航门跑完一圈，迎着箭头冲上跳台。W 加速，A / D 转向，Shift 冲刺，空格刹车，C
+                  切视角。比赛中按 R 回到上一道航门。
+                </p>
+                <p>在岸边或水中按 F 上艇，减速后再按 F 下水。游向沙滩即可上岸。自由探索时按 R 可快速回岸。</p>
+                <button id="bayCancel" hidden>退出比赛 · 保留水上摩托</button>
+              </div>
+              <div id="race" class="page" hidden>
+                <h2>计时挑战 <span id="driftBest"></span></h2>
+                <div id="races"></div>
+                <button id="spar">街头切磋 · 返回海滨大道</button>
+                <p>
+                  穿过起点开始计时，依次通过金色检查点。切换赛道会返回你的跑车。沿途收集日落徽章，每枚奖励
+                  $500。自由驾驶时手刹入弯，漂移至少 6 米后安全回正可获奖金。
+                </p>
+              </div>
+              <div id="shop" class="page" hidden>
+                <h2>附近服务 <span>选择地点开始导航</span></h2>
+                <div id="services"></div>
+                <h2>永久升级 <span id="shopHelp"></span></h2>
+                <div id="upgrades"></div>
+                <h2>跑车改色 <span id="price"></span></h2>
+                <div id="paints"></div>
+              </div>
+              <div id="help" class="page" hidden>
+                <h2>步行与格斗</h2>
+                <p>
+                  WASD 前后左右移动，Shift 冲刺，空格跳跃，X 下蹲。按 C 切换第一人称、远景和近景。点击画面或按
+                  Enter 锁定鼠标，移动鼠标环视，Esc 释放并暂停。方向键左右也可转身。
+                </p>
+                <p>
+                  按 1 徒手，左键或 J 连拳，K 重拳破防，右键或 G 格挡，Q 闪避。按住 Shift 移动脱离。按 2
+                  切换彩球，右键拉近，左键投球。连续命中彩环可得额外奖金。
+                </p>
+                <h2>驾驶与城市服务</h2>
+                <p>
+                  F 上下车，W 加速，S 刹车或倒车，A / D 转向，空格手刹，Shift 氮气，H 鸣笛，L 车灯，T
+                  电台。接管行驶中的车或严重撞车会引发追捕，被拦截扣 $500。
+                </p>
+                <p>
+                  B 海湾竞速，E 使用附近服务，M 打开地图，R 返回公路，V
+                  音效。手机用左摇杆移动，划动右半屏转向，点人形图标上下车，点徒手图标切换彩球。
+                </p>
+                <label id="sense"
+                  >鼠标灵敏度<input
+                    type="range"
+                    id="sensitivity"
+                    min="35"
+                    max="210"
+                    value="100"
+                    step="5"
+                  /><output id="senseText">100%</output></label
+                >
+                <button id="respawn">返回最近的公路</button>
+              </div>
+              <div id="extras">
+                <button id="night" aria-pressed="false">夜间模式</button>
+                <button id="radio" aria-pressed="false">海岸电台</button>
+                <button id="resume">继续游戏</button>
+              </div>
+            </section>
+          </div>
+        </div>
+      </section>
+      <div id="loading">
+        <img src="/sun.svg" alt="" /><strong>SUNDRIFT</strong><span id="loadingText">正在驶入日落海岸</span>
+      </div>
+    </main>
+    <script type="module" src="/src/main.ts"></script>
+  </body>
+</html>

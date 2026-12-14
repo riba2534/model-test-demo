@@ -1,0 +1,12 @@
+# 构建产物沿用 Pages 默认的缓存策略（带 ETag、每次校验）。
+# 不要给 /assets/* 强加长缓存：部署刚完成的几秒里新文件可能还没同步到所有节点，
+# 这时 Pages 会把找不到的路径回落成入口页，长缓存头会把这份错误响应钉在边缘缓存里。
+
+/
+  Cache-Control: no-cache
+
+/index.html
+  Cache-Control: no-cache
+
+/favicon.svg
+  Cache-Control: public, max-age=86400

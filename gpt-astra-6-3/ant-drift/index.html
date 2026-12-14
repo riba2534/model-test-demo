@@ -1,0 +1,53 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+  <title>蚁渡 · ANT DRIFT</title>
+  <meta name="theme-color" content="#05080b">
+  <meta name="description" content="一颗发光的种子，一支横越冰原的蚁群。《蚁渡》，一部由浏览器绘制的原创三维短片。">
+  <link rel="icon" href="/mark.svg">
+  <link rel="preload" href="/titles.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="stylesheet" href="/src/style.css">
+</head>
+<body>
+<main aria-label="蚁渡，三维动画短片" id="player">
+  <div id="stage">
+    <img id="poster" src="/cover.webp" alt="" fetchpriority="high">
+    <canvas id="screen" aria-label="蚁渡，原创三维动画"></canvas>
+    <video id="video" playsinline preload="none" muted hidden></video>
+  </div>
+  <audio id="audio" src="/score.m4a" preload="metadata"></audio>
+  <div class="shade"></div>
+  <header class="chrome">
+    <div class="brand"><img src="/mark.svg" alt=""><h1>蚁渡</h1><span>ANT DRIFT</span></div>
+    <button id="sound" class="glass" aria-label="开启声音"><i></i><span>开启声音</span></button>
+  </header>
+  <div class="chapter chrome" id="heading">
+    <div class="kicker"><b></b><span id="number">CHAPTER 01</span></div>
+    <div class="caption"><h2 id="name">尘光</h2><span id="ename">First light</span></div>
+  </div>
+  <div id="busy" role="status" aria-label="载入中" hidden></div>
+  <div id="error" hidden><p>当前设备无法播放短片。</p><button id="retry" class="glass">重新载入</button></div>
+  <footer class="chrome">
+    <div id="track">
+      <div id="rail"></div><div id="tick"></div><span id="tip" hidden></span>
+      <input type="range" aria-label="播放进度" min="0" max="8524" step="1" value="0" id="seek">
+    </div>
+    <div class="row">
+      <button id="play" aria-label="播放"></button>
+      <button id="prev" aria-label="上一帧" title="上一帧 (,)"></button>
+      <button id="next" aria-label="下一帧" title="下一帧 (.)"></button>
+      <div class="time"><time id="current">00:00</time><span>/</span><time>05:55</time></div>
+      <div class="spacer"></div>
+      <button id="rate" aria-label="播放速度" aria-expanded="false" aria-controls="rates">1×</button>
+      <button id="chapters" aria-label="章节" aria-expanded="false" aria-controls="list"><i></i><span>章节</span></button>
+      <button id="full" aria-label="全屏" title="全屏 (F)"></button>
+    </div>
+    <div class="panel" id="rates" aria-label="播放速度" hidden></div>
+    <nav class="panel" aria-label="选择章节" id="list" hidden></nav>
+  </footer>
+</main>
+<script type="module" src="/src/player.ts"></script>
+</body>
+</html>

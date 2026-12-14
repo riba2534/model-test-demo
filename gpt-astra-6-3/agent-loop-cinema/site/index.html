@@ -1,0 +1,102 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#faf9f5">
+<title>Claude Code 的 Agent Loop｜原理放映室</title>
+<meta name="description" content="一条指令，如何变成一次修复？跟着橙色小邮差，走进 Claude Code、大模型与本机工具之间的智能体循环。">
+<meta property="og:type" content="video.other">
+<meta property="og:title" content="Claude Code 的 Agent Loop｜原理放映室">
+<meta property="og:description" content="跟着小邮差走进模型，看看一句话怎样修好空购物车。">
+<meta property="og:image" content="https://gpt-astra-6-3-agent-loop.riba2534.cn/share.jpg">
+<link rel="icon" href="/icon.svg">
+<link rel="preload" href="/poster.webp" as="image" fetchpriority="high">
+<link rel="stylesheet" href="/style.css">
+<script src="/player.js" type="module"></script>
+</head>
+<body>
+<svg xmlns="http://www.w3.org/2000/svg" class="symbols" aria-hidden="true">
+  <symbol id="book" viewBox="0 0 24 24"><path d="M12 6Q8 3 2 5v15q6-2 10 0 4-2 10 0V5q-6-2-10 1v14"/></symbol>
+  <symbol id="download" viewBox="0 0 24 24"><path d="M12 3v12m-5-5 5 5 5-5M4 16v3q0 2 2 2h12q2 0 2-2v-3"/></symbol>
+  <symbol id="play" viewBox="0 0 24 24"><path stroke="none" fill="currentColor" d="M5 4.5Q5 1.4 8 3l13 7.4q2.7 1.6 0 3.2L8 21Q5 22.6 5 19.5Z"/></symbol>
+  <symbol id="pause" viewBox="0 0 24 24"><path d="M7 5v14M17 5v14" stroke-width="5"/></symbol>
+  <symbol id="volume" viewBox="0 0 24 24"><path d="M3 9h4l5-5v16l-5-5H3zm13-.5q3 3.5 0 7m3-10q6 6.5 0 13"/></symbol>
+  <symbol id="mute" viewBox="0 0 24 24"><path d="M3 9h4l5-5v16l-5-5H3zm13 0 6 6m0-6-6 6"/></symbol>
+  <symbol id="fullscreen" viewBox="0 0 24 24"><path d="M9 4H4v5m11-5h5v5M4 15v5h5m11-5v5h-5"/></symbol>
+  <symbol id="exit" viewBox="0 0 24 24"><path d="M4 9h5V4m6 0v5h5M9 20v-5H4m11 5v-5h5"/></symbol>
+  <symbol id="close" viewBox="0 0 24 24"><path d="m6 6 12 12m0-12L6 18"/></symbol>
+  <symbol id="next" viewBox="0 0 24 24"><path d="m9 5 7 7-7 7"/></symbol>
+  <symbol id="replay" viewBox="0 0 24 24"><path d="M3 11a9 9 0 1 1 2 7M3 4v7h7"/></symbol>
+  <symbol id="film" viewBox="0 0 24 24"><path d="M2 10h20v9.5q0 1.5-2 1.5H4q-2 0-2-2ZM2 10l-1-4 19-4 1 4Zm4-1 2-4m5 3 2-5"/></symbol>
+  <symbol id="list" viewBox="0 0 24 24"><path d="M9 6h12M9 12h12M9 18h12M3 6h1m-1 6h1m-1 6h1" stroke-width="2.5"/></symbol>
+</svg>
+<header class="wrap">
+  <div class="brand"><img src="/icon.svg" alt="" width="42" height="40"><span>原理放映室</span></div>
+  <nav aria-label="影片资料">
+    <button data-dialog="guide"><svg><use href="#book"/></svg>原理笔记</button>
+    <button class="download" data-dialog="save"><svg><use href="#download"/></svg>下载影片</button>
+  </nav>
+</header>
+<main class="wrap">
+  <h1 class="sr">Claude Code 的 Agent Loop，一条指令如何变成一次修复？</h1>
+  <section id="stage" tabindex="0" class="initial" aria-label="影片播放器">
+    <video id="movie" preload="none" playsinline poster="/poster.webp" aria-label="Claude Code 的智能体循环，普通话配音和中文字幕"></video>
+    <button id="begin" aria-label="播放短片">
+      <span class="watch"><svg><use href="#play"/></svg><b>播放短片</b><span id="duration">02:36</span></span>
+    </button>
+    <div id="busy" role="status" hidden><span class="spinner"></span><span class="sr">缓冲中</span></div>
+    <button id="retry" hidden>视频加载失败，点击重试</button>
+    <button id="restart" hidden><svg><use href="#replay"/></svg>重新播放</button>
+    <div id="panel">
+      <div class="track"><div id="ticks"></div><input type="range" id="seek" min="0" max="156.084" value="0" step="0.01" aria-label="影片进度"></div>
+      <div class="controls">
+        <button id="toggle" aria-label="播放"><svg><use href="#play"/></svg></button>
+        <button id="sound" aria-label="静音"><svg><use href="#volume"/></svg></button>
+        <time id="time">00:00 / 02:36</time>
+        <span class="fill"></span>
+        <button id="speed" aria-label="播放速度" aria-expanded="false">1×</button>
+        <button id="quality" aria-label="清晰度" aria-expanded="false">1080P</button>
+        <button id="expand" aria-label="全屏"><svg><use href="#fullscreen"/></svg></button>
+      </div>
+    </div>
+    <div id="choices" hidden></div>
+  </section>
+  <section class="chapters" aria-labelledby="chapter-title">
+    <div class="section-head">
+      <h2 id="chapter-title"><svg><use href="#film"/></svg>影片章节</h2>
+      <button data-dialog="script"><svg><use href="#list"/></svg>查看讲稿</button>
+    </div>
+    <div id="chapters"></div>
+  </section>
+  <footer><span>制作与解说策划　@riba2534</span><span>独立科普短片 · 模型计算为教学示意</span></footer>
+</main>
+<dialog id="guide">
+  <div class="top"><h2>原理笔记</h2><button aria-label="关闭" data-close><svg><use href="#close"/></svg></button></div>
+  <div class="notes scroll">
+    <h3>一封信里装了什么？</h3>
+    <p>小邮差代表本机的 Claude Code。它把用户问题、系统指令、项目说明和可用工具的描述交给模型。模型能用的是当轮上下文。需要更多文件时，它可以请求本机读取。</p>
+    <h3>模型内部的小循环</h3>
+    <p>文字会拆成词元，再变成向量。模型结合位置，用注意力按权重汇总相关信息，再由前馈网络加工。许多层计算后，模型把下一个词元的分数转换成概率，按解码规则选出一个，接着继续预测。工具请求也可以这样生成。</p>
+    <aside>片中的分词、向量、连线和候选概率用于说明通用的 Transformer 计算过程。Claude 的实际参数、内部激活和逐步思维没有在这里采集。可见的工具请求能帮助我们追踪它做了什么。</aside>
+    <h3>工具往返的大循环</h3>
+    <p>模型返回 <code>tool_use</code>，列出工具名、参数和调用编号。Claude Code 按权限规则处理，必要时向用户确认。执行后把 <code>tool_result</code> 和对应编号放进下一轮请求，模型据此继续行动或回答。</p>
+    <ol>
+      <li><b>运行测试</b>　<code>npm test</code> 得到 1 项通过、1 项失败。空数组没有首项，未提供初始值的 <code>reduce</code> 因而抛错。</li>
+      <li><b>读取与编辑</b>　读取 <code>cart.js</code>，为求和指定起点。<pre>prices.reduce((a, b) =&gt; a + b, <strong>0</strong>)</pre></li>
+      <li><b>再次验证</b>　空购物车得到 0，两件商品 8 和 12 合计 20。两项测试都通过，模型总结结果，本轮结束。</li>
+    </ol>
+    <p>本片根据本机实际运行的示例测试编排，终端和工具往返为动画重现。请求顺序会随任务和权限配置变化，用户也可以中途打断。</p>
+    <h3>延伸阅读</h3>
+    <div class="refs">
+      <a href="https://code.claude.com/docs/en/how-claude-code-works" target="_blank" rel="noopener">Claude Code 的工作方式 ↗</a>
+      <a href="https://platform.claude.com/docs/en/agents-and-tools/tool-use/handle-tool-calls" target="_blank" rel="noopener">Anthropic 工具调用协议 ↗</a>
+      <a href="https://arxiv.org/abs/1706.03762" target="_blank" rel="noopener">Transformer 与注意力机制 ↗</a>
+      <a href="https://www.anthropic.com/research/tracing-thoughts-language-model" target="_blank" rel="noopener">模型可解释性研究及局限 ↗</a>
+    </div>
+  </div>
+</dialog>
+<dialog id="script"><div class="top"><h2>逐句讲稿</h2><button aria-label="关闭" data-close><svg><use href="#close"/></svg></button></div><div class="scroll" id="captions"></div></dialog>
+<dialog id="save"><div class="top"><h2>下载影片</h2><button aria-label="关闭" data-close><svg><use href="#close"/></svg></button></div><div class="scroll downloads" id="files"></div></dialog>
+</body>
+</html>

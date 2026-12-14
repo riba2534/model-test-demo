@@ -1,0 +1,696 @@
+.stage,
+.stage > canvas,
+.hud,
+.loading,
+.showroom {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  touch-action: none;
+}
+.loading {
+  background: #041541c9;
+  z-index: 8;
+  display: grid;
+  place-items: center;
+  justify-content: center;
+  gap: 15px;
+  align-content: center;
+  font-size: 20px;
+  font-weight: 850;
+  backdrop-filter: blur(12px);
+}
+.loading::after {
+  content: '';
+  width: 205px;
+  height: 5px;
+  transform: skew(-20deg);
+  background: linear-gradient(110deg, #19396c 20%, var(--gold) 35% 70%, #19396c 75%) 0/230% 100%;
+  animation: load 1s linear infinite;
+}
+@keyframes load {
+  to {
+    background-position: -180%;
+  }
+}
+.hud {
+  pointer-events: none;
+  overflow: hidden;
+  --x: max(3vw, env(safe-area-inset-left));
+  --y: max(4vh, env(safe-area-inset-top));
+  font-size: clamp(13px, min(1.4vw, 2.4vh), 26px);
+  font-weight: 750;
+  text-shadow: 0 2px 5px #08174288;
+}
+.hud button {
+  pointer-events: auto;
+  touch-action: none;
+}
+.ribbon,
+.chrono,
+.race-tools,
+.lap,
+.solo,
+.place,
+.bottles,
+.race-hint,
+.dial,
+.pedals,
+.steer {
+  display: flex;
+  align-items: center;
+}
+.ribbon,
+.chrono,
+.race-tools,
+.map,
+.energy,
+.dial,
+.race-hint,
+#flash,
+#count,
+.pedals,
+.steer {
+  position: absolute;
+}
+.ribbon,
+.chrono,
+.race-tools {
+  top: var(--y);
+}
+.ribbon {
+  left: var(--x);
+  align-items: flex-start;
+  flex-direction: column;
+  gap: 5px;
+}
+.place,
+.solo,
+.lap,
+.chrono,
+.energy {
+  background: linear-gradient(115deg, #051535e8, #052252ab);
+  border: 1px solid #cbf0ff73;
+  border-radius: 0.5em;
+  box-shadow: 0 3px 12px #00154124;
+  transform: skew(-9deg);
+}
+.place {
+  padding: 0.17em 1.5em 0.33em 0.9em;
+  gap: 0.35em;
+  align-items: baseline;
+  border-left: 5px solid var(--gold);
+}
+.place b,
+#count,
+.dial strong,
+#flash {
+  font: italic 900 3.25em/1 var(--display);
+  letter-spacing: -0.04em;
+}
+.place b {
+  color: var(--gold);
+}
+.place span {
+  font: 700 1.6em var(--digits);
+  color: #d0e5ff;
+}
+.solo,
+.lap {
+  gap: 0.6em;
+  padding: 0.32em 0.88em;
+  font-size: 1em;
+}
+.lap {
+  margin-left: -0.35em;
+}
+.lap b,
+.chrono b {
+  font: 700 1.58em var(--digits);
+  letter-spacing: 0.02em;
+}
+.lap svg {
+  color: var(--gold);
+  width: 1.48em;
+  height: 1.48em;
+}
+.chrono {
+  left: 50%;
+  transform: translateX(-50%) skew(-9deg);
+  gap: 0.6em;
+  padding: 0.27em 1em;
+}
+.chrono svg {
+  color: var(--cyan);
+}
+.chrono b {
+  font-variant-numeric: tabular-nums;
+  min-width: 4.15em;
+  text-align: center;
+}
+.race-tools {
+  right: max(3vw, env(safe-area-inset-right));
+  gap: 0.65em;
+}
+.race-tools .icon-btn {
+  width: 2.75em;
+  height: 2.75em;
+  font-size: 1em;
+  min-width: 0;
+  transform: skew(-7deg);
+  border-color: #cfebff80;
+}
+.map {
+  width: 12.8em;
+  height: auto;
+  right: 2.7%;
+  top: calc(var(--y) + 3.8em);
+  filter: drop-shadow(0 3px 8px #03143777);
+}
+#count,
+#flash,
+.race-hint {
+  left: 50%;
+  white-space: nowrap;
+  transform: translateX(-50%);
+}
+#count {
+  top: 25%;
+  color: var(--gold);
+  font-size: clamp(70px, 17vh, 180px);
+  text-shadow:
+    0.035em 0.06em #081338,
+    -0.015em -0.02em #fff4cb,
+    0 6px 32px #00145a66;
+}
+#flash {
+  top: 47%;
+  font-size: 1.7em;
+  letter-spacing: 0.06em;
+  font-family: inherit;
+  color: #fff38a;
+  transform: translateX(-50%) skew(-12deg);
+  text-shadow:
+    0 3px #062058,
+    0 0 10px #000c3d;
+  -webkit-text-stroke: 0.03em;
+}
+.race-hint {
+  bottom: 3.6%;
+  font-size: 0.84em;
+  line-height: 1.6;
+  padding: 0.6em 1.3em;
+  background: #020e2fb5;
+  border-radius: 2em;
+}
+.race-hint[hidden] {
+  display: none;
+}
+.energy,
+.dial {
+  bottom: max(6%, env(safe-area-inset-bottom));
+}
+.energy {
+  left: var(--x);
+  padding: 0.62em 1em 0.85em;
+  min-width: 13em;
+}
+.bottles {
+  gap: 0.48em;
+}
+.bottles i {
+  width: 2.2em;
+  height: 2.2em;
+  background: #102c57;
+  border: 2px solid #7291ab;
+  display: grid;
+  place-items: center;
+  color: #628bb9;
+  border-radius: 0.28em;
+}
+.bottles .ready {
+  color: #101953;
+  background: var(--gold);
+  border-color: #fff7a8;
+  box-shadow: 0 0 18px #f6dd1540;
+}
+.bottles .ready svg {
+  fill: currentColor;
+}
+.bottles b {
+  font: italic 900 1.45em var(--display);
+  letter-spacing: -0.05em;
+}
+.bottles kbd {
+  font: 700 0.85em var(--digits);
+  padding: 2px 5px;
+  min-width: 0;
+  margin: 0;
+  background: #051734;
+}
+.bar,
+.gauge {
+  overflow: hidden;
+  height: 0.52em;
+  border-radius: 0.1em;
+  margin-top: 0.52em;
+  background: #11356f;
+  box-shadow: 0 0 0 1px #d1f7ff55;
+}
+#charge,
+#rpm {
+  height: 100%;
+  transform-origin: left center;
+  background: linear-gradient(90deg, #139aff, #51efff, #fff);
+}
+.dial {
+  right: 4%;
+  width: 12em;
+  justify-content: flex-end;
+  align-items: baseline;
+  flex-wrap: wrap;
+  gap: 0 0.55em;
+  transform: skew(-9deg);
+  text-shadow:
+    0 3px #031744,
+    0 0 14px #001133cf;
+}
+.dial strong {
+  font-size: 4.45em;
+}
+.dial span {
+  font: 700 1.35em var(--digits);
+}
+.gauge {
+  margin-top: 0.2em;
+  width: 100%;
+  height: 0.64em;
+  mask-image: repeating-linear-gradient(to right, #000 0 7%, transparent 7% 8%);
+}
+#rpm {
+  background: linear-gradient(90deg, #ffae00, #fff10c);
+}
+.boosting .dial strong {
+  color: var(--cyan);
+}
+.boosting #rpm {
+  background: var(--cyan);
+}
+.hud::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  box-shadow: inset 0 0 9vh #00c8ff87;
+  opacity: 0;
+  transition: 0.26s;
+}
+.hud.boosting::before {
+  opacity: 1;
+}
+.mobile .energy {
+  left: 50%;
+  bottom: max(4%, env(safe-area-inset-bottom));
+  transform: translateX(-50%) skew(-9deg);
+  font-size: 0.86em;
+  min-width: 0;
+}
+.mobile .dial {
+  bottom: max(calc(4% + 4.7em), calc(env(safe-area-inset-bottom) + 4.7em));
+  right: 50%;
+  transform: translateX(50%);
+  font-size: 0.78em;
+}
+.mobile .dial strong {
+  font-size: 2.8em;
+}
+.mobile .dial .gauge {
+  display: none;
+}
+.mobile .dial {
+  justify-content: center;
+}
+.steer,
+.pedals {
+  bottom: max(7%, env(safe-area-inset-bottom));
+  gap: 12px;
+  font-size: clamp(14px, 1.9vw, 24px);
+}
+.steer {
+  left: max(3%, env(safe-area-inset-left));
+}
+.pedals {
+  right: max(3%, env(safe-area-inset-right));
+  align-items: flex-end;
+}
+.steer button,
+.pedals button {
+  width: clamp(60px, 9vw, 116px);
+  aspect-ratio: 1;
+  border: 2px solid #e1f7ffab;
+  border-radius: 30%;
+  background: #03183da8;
+  box-shadow:
+    inset 0 0 24px #629bff70,
+    0 5px 10px #001d493b;
+}
+.steer svg {
+  width: 2.9em;
+  height: 2.9em;
+  stroke-width: 3;
+}
+.pedals button {
+  border-radius: 50%;
+}
+.pedals .brake {
+  width: clamp(48px, 7vw, 92px);
+}
+.pedals .drift {
+  background: #0567e6d4;
+}
+.pedals #boost {
+  position: absolute;
+  right: 0;
+  bottom: 112%;
+  font-size: 0.9em;
+  flex-direction: column;
+  gap: 0.1em;
+}
+.pedals .ready {
+  color: #091944;
+  background: #ffdc00eb;
+  box-shadow:
+    inset 0 0 16px #fff896aa,
+    0 0 12px #fdf8485e;
+}
+.steer .down,
+.pedals .down {
+  background: #00beffe8;
+  color: white;
+  scale: 0.9;
+}
+.mobile .race-hint {
+  bottom: initial;
+  top: 17%;
+  font-size: 1em;
+}
+.actions {
+  display: grid;
+  gap: 12px;
+}
+.actions .alt,
+.result-actions .alt {
+  border: 1px solid #83cfff70;
+  background: #3a73b537;
+  border-radius: 10px;
+  padding: 0.8em;
+}
+.actions .primary {
+  margin: 10px auto 14px;
+}
+.result-actions {
+  display: flex;
+  gap: 12px;
+  margin-top: 26px;
+}
+.result-actions .alt {
+  width: 42%;
+}
+.result-actions .primary {
+  width: 55%;
+  margin: 0;
+}
+.finish {
+  font-size: 1.1em;
+  display: grid;
+  text-align: center;
+  justify-items: center;
+  gap: 0.45em;
+  margin: 1.4em auto;
+}
+.finish b {
+  font: italic 900 3.3em var(--display);
+  letter-spacing: -0.04em;
+  line-height: 1.16;
+  color: var(--gold);
+}
+.finish small {
+  color: var(--cyan);
+  font-weight: bold;
+}
+.finish strong {
+  font-size: 1.3em;
+}
+.showroom {
+  background: #071e57;
+}
+.showroom::after {
+  content: '';
+  position: absolute;
+  pointer-events: none;
+  inset: 0;
+  background: linear-gradient(#030f39c9, transparent 28% 62%, #021038eb);
+}
+.showroom > canvas {
+  cursor: grab;
+}
+.showroom > canvas:active {
+  cursor: grabbing;
+}
+.showroom > header,
+.paints {
+  z-index: 1;
+}
+.showroom header button {
+  padding: 12px 18px;
+  background: #041839d6;
+  border-radius: 10px;
+  border: 1px solid #abdbff8f;
+}
+.showroom h2 {
+  font-size: clamp(22px, 3vw, 46px);
+  font-style: italic;
+  font-family: var(--display);
+  letter-spacing: -0.03em;
+}
+.paints {
+  position: absolute;
+  display: grid;
+  justify-items: center;
+  bottom: max(4.8vh, env(safe-area-inset-bottom));
+  left: 50%;
+  transform: translateX(-50%);
+  gap: 12px;
+  text-shadow: 0 3px 8px #011333;
+  font-size: clamp(14px, 2.1vh, 28px);
+}
+.paints > div,
+.paints small {
+  display: flex;
+  align-items: center;
+  gap: 0.96em;
+}
+.paints small {
+  color: #e1ecff;
+  gap: 0.5em;
+}
+.paints button {
+  height: 2.45em;
+  aspect-ratio: 1;
+  border: 2px solid #ffffff77;
+  box-shadow: inset 0 -5px 10px #0003;
+  border-radius: 50%;
+}
+.paints button[aria-pressed='true'] {
+  outline: 3px solid white;
+  outline-offset: 3px;
+}
+.paints svg {
+  width: 1.18em;
+}
+.paints button svg {
+  filter: drop-shadow(0 1px 2px #02052f99);
+  stroke-width: 3;
+}
+@media (max-width: 850px), (max-height: 600px) {
+  .hud {
+    --y: max(3vh, env(safe-area-inset-top));
+    font-size: 12px;
+  }
+  .place b {
+    font-size: 2.4em;
+  }
+  .map {
+    width: min(17vw, 32vh);
+    top: calc(var(--y) + 3.2em);
+  }
+  .race-tools .icon-btn {
+    width: 2.7em;
+    height: 2.7em;
+  }
+  .race-hint {
+    bottom: 1.5%;
+  }
+  .mobile .race-hint {
+    top: 14%;
+  }
+  .dial strong {
+    font-size: 3.6em;
+  }
+  .energy {
+    min-width: 0;
+  }
+  .paints {
+    gap: 9px;
+  }
+  .showroom > header button {
+    font-size: 13px;
+    padding: 8px 13px;
+  }
+  .showroom h2 {
+    font-size: 20px;
+  }
+}
+@media (max-width: 620px) and (orientation: portrait) {
+  .hud {
+    --y: max(2.6vh, env(safe-area-inset-top));
+  }
+  .place {
+    padding: 0.1em 0.68em 0.26em 0.42em;
+  }
+  .lap {
+    font-size: 0.9em;
+    padding: 0.3em 0.5em;
+    gap: 0.3em;
+  }
+  .chrono {
+    font-size: 0.92em;
+    left: 43%;
+    padding: 0.32em 0.6em;
+  }
+  .race-tools {
+    gap: 5px;
+  }
+  .map {
+    width: 30vw;
+    top: calc(var(--y) + 3.9em);
+  }
+  .race-hint {
+    max-width: 90%;
+    white-space: normal;
+    display: block;
+    text-align: center;
+    width: max-content;
+  }
+  .mobile .race-hint {
+    top: 23%;
+    font-size: 0.92em;
+  }
+  .mobile .energy,
+  .energy {
+    left: 4%;
+    bottom: 22%;
+    transform: skew(-6deg);
+  }
+  .mobile .dial,
+  .dial {
+    bottom: 22%;
+    right: 4%;
+    transform: skew(-6deg);
+    justify-content: flex-end;
+    font-size: 0.8em;
+  }
+  .steer,
+  .pedals {
+    bottom: max(5%, env(safe-area-inset-bottom));
+    gap: 7px;
+  }
+  .pedals #boost {
+    bottom: 110%;
+  }
+  .steer button,
+  .pedals button {
+    width: min(16.5vw, 9vh);
+  }
+  .pedals .brake {
+    width: min(14vw, 8vh);
+  }
+  .dial strong {
+    font-size: 2.7em;
+  }
+  .paints {
+    font-size: 13px;
+    bottom: 10%;
+  }
+  .showroom > header {
+    top: 6%;
+  }
+}
+@media (max-height: 470px) {
+  .paints {
+    font-size: 12px;
+    bottom: 3vh;
+  }
+  .paints small {
+    display: none;
+  }
+  .summary {
+    margin: 8px 0;
+  }
+  .actions {
+    gap: 6px;
+  }
+  .actions .primary {
+    margin: 4px auto 6px;
+  }
+  .finish {
+    margin: 0.7em auto;
+  }
+  .result-actions {
+    margin-top: 16px;
+  }
+}
+.summary.splits b {
+  font-size: 1.5em;
+}
+.rush {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  opacity: 0;
+  transition: opacity 0.25s;
+}
+.rush line {
+  stroke-dasharray: 5 24;
+  animation: streak 0.35s linear infinite;
+  animation-play-state: paused;
+}
+@keyframes streak {
+  to {
+    stroke-dashoffset: -29;
+  }
+}
+.boosting .rush {
+  opacity: 0.62;
+}
+.boosting .rush line {
+  animation-play-state: running;
+}
+.pedals button.gas {
+  position: absolute;
+  bottom: 112%;
+  left: -6%;
+  width: 46%;
+}
+.pedals .gas[hidden] {
+  display: none;
+}
+.pedals:has(.gas:not([hidden])) #boost {
+  width: 50%;
+}
+@media (prefers-reduced-motion: reduce) {
+  .rush {
+    display: none;
+  }
+}

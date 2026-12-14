@@ -1,0 +1,26 @@
+{
+  "name": "sundrift",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "vite",
+    "build": "tsc && vite build",
+    "check": "tsc",
+    "test": "node --import tsx --test tests/*.test.ts"
+  },
+  "dependencies": {
+    "@fontsource/barlow": "^5.3.1",
+    "@fontsource/barlow-condensed": "^5.3.1",
+    "@fontsource/montserrat": "^5.3.1",
+    "three": "0.180.0"
+  },
+  "devDependencies": {
+    "@types/node": "^24",
+    "@types/three": "0.180.0",
+    "prettier": "^3.10.2",
+    "tsx": "^4.20.6",
+    "typescript": "~5.9.3",
+    "vite": "^7.2.4"
+  }
+}

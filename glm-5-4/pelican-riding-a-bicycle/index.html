@@ -1,0 +1,156 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, viewport-fit=cover, user-scalable=no" />
+    <title>鹈鹕骑士 · Pelican Rider</title>
+    <meta name="description" content="一只鹈鹕骑着自行车沿海岸线狂奔的 3D 游戏。吃鱼、跳跃、滑翔，迎着日落一路骑下去。" />
+    <meta name="theme-color" content="#ffcf99" />
+    <meta property="og:title" content="鹈鹕骑士 · Pelican Rider" />
+    <meta property="og:description" content="一只鹈鹕骑着自行车沿海岸线狂奔的 3D 游戏。" />
+    <link rel="icon" href="./favicon.svg" type="image/svg+xml" />
+    <link rel="stylesheet" href="./src/ui/style.css" />
+  </head>
+  <body>
+    <canvas id="gl" aria-label="Pelican Rider game"></canvas>
+
+    <div id="ui">
+      <div id="diag" class="diag" hidden></div>
+      <!-- 载入 -->
+      <div id="loading" class="screen center">
+        <img class="logo" src="./favicon.svg" alt="" width="72" height="72" />
+        <div class="bar"><i></i></div>
+        <p data-i18n="loading">正在给车胎打气…</p>
+      </div>
+
+      <!-- 标题 -->
+      <section id="title" class="screen">
+        <div class="title-block">
+          <div class="kicker" data-i18n="kicker">A PELICAN ON A BICYCLE</div>
+          <h1 class="game-title" data-i18n="title">鹈鹕骑士</h1>
+          <p class="tagline" data-i18n="tagline">迎着日落，沿着海岸线一路骑下去。</p>
+          <button id="btn-start" class="btn primary big" autofocus>
+            <span data-i18n="start">开始骑行</span><kbd>Enter</kbd>
+          </button>
+          <div class="best" id="best-line"></div>
+          <ul class="keys" id="keys-desktop">
+            <li><span class="caps"><kbd>←</kbd><kbd>→</kbd></span><label data-i18n="hint_steer">转向</label></li>
+            <li><span class="caps"><kbd>Space</kbd></span><label data-i18n="hint_jump">跳跃</label></li>
+            <li class="wide" data-i18n="hint_glide">按住滑翔 · 空中再按一次振翅</li>
+            <li><span class="caps"><kbd>E</kbd></span><label data-i18n="hint_bell">按铃</label></li>
+          </ul>
+          <p class="keys touch-only" data-i18n="hint_touch">左右按钮转向 · 右下角跳跃（按住滑翔）</p>
+        </div>
+
+        <div class="corner">
+          <button id="btn-sound" class="icon-btn" data-i18n-title="sound" title="声音" aria-label="声音">
+            <svg class="ic-on" viewBox="0 0 24 24"><path d="M4 9v6h4l5 4V5L8 9H4zm11.5-1.6a6.5 6.5 0 0 1 0 9.2M18.4 4.6a10.5 10.5 0 0 1 0 14.8" /></svg>
+            <svg class="ic-off" viewBox="0 0 24 24"><path d="M4 9v6h4l5 4V5L8 9H4zm12 1 5 5m0-5-5 5" /></svg>
+          </button>
+          <label class="icon-btn select">
+            <span data-i18n="quality">画质</span>
+            <select id="sel-quality">
+              <option value="auto" data-i18n="auto">自动</option>
+              <option value="high" data-i18n="high">高</option>
+              <option value="medium" data-i18n="medium">中</option>
+              <option value="low" data-i18n="low">低</option>
+            </select>
+          </label>
+          <button id="btn-lang" class="icon-btn lang">EN</button>
+        </div>
+        <div class="credit" data-i18n="credit">Three.js · Web Audio · 全部程序化生成，没有任何外部素材</div>
+      </section>
+
+      <!-- 游戏中 -->
+      <section id="hud" class="screen">
+        <div class="hud-tl">
+          <div class="label" data-i18n="score">分数</div>
+          <div class="score" id="score">0</div>
+          <div class="dist"><b id="dist">0</b> m</div>
+        </div>
+        <div class="hud-tc">
+          <div class="combo" id="combo">
+            <div class="mult" id="mult">×1</div>
+            <div class="fish-count"><svg viewBox="0 0 32 20"><path d="M2 10c5-6 12-8 19-6l9-3-2 9 2 9-9-3C14 18 7 16 2 10Z" /></svg><b id="combo-n">0</b></div>
+            <div class="pouch"><i id="pouch-fill"></i></div>
+          </div>
+        </div>
+        <div class="hud-tr">
+          <div class="hearts" id="hearts"></div>
+          <button id="btn-pause" class="icon-btn" data-i18n-title="pause" title="暂停" aria-label="暂停">
+            <svg viewBox="0 0 24 24"><path d="M8 5v14M16 5v14" /></svg>
+          </button>
+        </div>
+        <div class="hud-bl">
+          <div class="speed"><b id="speed">0</b> <span data-i18n="speed">km/h</span></div>
+          <div class="zone" id="zone"></div>
+        </div>
+        <div class="buffs" id="buffs"></div>
+        <div id="popups"></div>
+        <div class="announce" id="announce"><b></b><span></span></div>
+        <div class="countdown" id="countdown"></div>
+
+        <div id="touch" class="touch-only">
+          <div class="pad left">
+            <button data-key="left" aria-label="left">◀</button>
+            <button data-key="right" aria-label="right">▶</button>
+          </div>
+          <div class="pad right">
+            <button data-key="bell" class="small" data-i18n="touch_bell" aria-label="bell">铃</button>
+            <button data-key="jump" class="big" data-i18n="touch_jump" aria-label="jump">跳</button>
+          </div>
+        </div>
+      </section>
+
+      <!-- 暂停 -->
+      <section id="pause" class="screen center modal">
+        <div class="panel">
+          <h2 data-i18n="paused">暂停中</h2>
+          <div class="rows">
+            <label class="row"><span data-i18n="sound">声音</span><input type="checkbox" id="chk-sound" class="switch" /></label>
+            <label class="row"><span data-i18n="quality">画质</span>
+              <select id="sel-quality-2">
+                <option value="auto" data-i18n="auto">自动</option>
+                <option value="high" data-i18n="high">高</option>
+                <option value="medium" data-i18n="medium">中</option>
+                <option value="low" data-i18n="low">低</option>
+              </select>
+            </label>
+          </div>
+          <button id="btn-resume" class="btn primary" data-i18n="resume">继续骑行</button>
+          <div class="row-btns">
+            <button id="btn-restart" class="btn" data-i18n="restart">重新开始</button>
+            <button id="btn-to-title" class="btn ghost" data-i18n="toTitle">回到主页</button>
+          </div>
+        </div>
+      </section>
+
+      <!-- 结算 -->
+      <section id="over" class="screen center modal">
+        <div class="panel over">
+          <div class="over-head">
+            <h2 id="over-title" data-i18n="over_title">这趟骑行结束</h2>
+            <div class="record" id="record-badge" data-i18n="newRecord">新纪录！</div>
+          </div>
+          <div class="final"><span data-i18n="stat_score">总分</span><b id="final-score">0</b></div>
+          <dl class="stats">
+            <div><dt data-i18n="stat_dist">骑行距离</dt><dd><b id="st-dist">0</b> <span data-i18n="meters">米</span></dd></div>
+            <div><dt data-i18n="stat_fish">吃到的鱼</dt><dd><b id="st-fish">0</b></dd></div>
+            <div><dt data-i18n="stat_combo">最高连击</dt><dd><b id="st-combo">0</b></dd></div>
+            <div><dt data-i18n="stat_mult">最高倍率</dt><dd><b id="st-mult">×1</b></dd></div>
+            <div><dt data-i18n="stat_trick">特技次数</dt><dd><b id="st-trick">0</b></dd></div>
+            <div><dt data-i18n="stat_near">险过</dt><dd><b id="st-near">0</b></dd></div>
+          </dl>
+          <div class="records" id="records-line"></div>
+          <div class="row-btns">
+            <button id="btn-again" class="btn primary big" autofocus><span data-i18n="again">再来一次</span><kbd>Enter</kbd></button>
+            <button id="btn-home" class="btn ghost" data-i18n="toTitle">回到主页</button>
+          </div>
+        </div>
+      </section>
+    </div>
+
+    <noscript><p class="noscript">这个游戏需要启用 JavaScript。</p></noscript>
+    <script type="module" src="./src/main.js"></script>
+  </body>
+</html>

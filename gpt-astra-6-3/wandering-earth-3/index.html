@@ -1,0 +1,65 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,user-scalable=no,viewport-fit=cover">
+<meta name="theme-color" content="#0d1821">
+<title>蚂蚁 · 流浪地球 3 ｜ 南极 03 号站</title>
+<link rel="icon" href="/orbit.svg">
+<link rel="stylesheet" href="/src/ui.css">
+</head>
+<body>
+<main id="game" data-state="loading">
+ <canvas id="world" aria-label="南极 03 号站 · 三维游戏场景"></canvas>
+ <div id="grade"></div><div id="cut"></div>
+ <div id="loading"><div class="insignia"></div><b id="loadtext">正在进入南极 03 号站</b><div class="loader"><i></i></div></div>
+ <div id="logo"><div class="insignia"></div><div><b>UEG</b><small>UNITED EARTH GOVERNMENT</small></div></div>
+ <nav id="toolbar">
+   <button id="sound" class="round" title="声音 · M" aria-label="声音"></button>
+   <button id="full" class="round" title="全屏 · F" aria-label="全屏"></button>
+   <button id="pause" class="round" title="暂停 · Esc" aria-label="暂停"><svg viewBox="0 0 24 24"><path d="M8 5v14M16 5v14" stroke-width="3"/></svg></button>
+ </nav>
+ <section id="home">
+  <div class="edition">流浪地球<i></i><small>THE WANDERING EARTH</small></div>
+  <h1 aria-label="蚂蚁">
+   <svg viewBox="0 0 452 202" aria-hidden="true">
+    <defs>
+     <linearGradient id="metal" x1="0" y1="0" x2="0.1" y2="1"><stop stop-color="#fff"/><stop offset=".62" stop-color="#f8fcff"/><stop offset="1" stop-color="#b7c9d1"/></linearGradient>
+     <g id="radical" fill-rule="evenodd"><path d="M6 32H94V124H6ZM29 54V102H71V54Z"/><path d="M37 3H62V162L74 160L70 136H91L101 186H78L77 180L0 195V169L37 163Z"/></g>
+     <clipPath id="track"><path d="M0 0H452V112H0ZM0 115H452V202H0Z"/></clipPath>
+    </defs>
+    <g transform="translate(21 0)skewX(-6)" fill="url(#metal)" clip-path="url(#track)">
+     <use href="#radical"/><path d="M101 13H194L188 86H210L204 178L190 194H142L138 169H174L179 109H104L109 48H135L132 86H160L164 37H101ZM102 126H167V149H102Z"/>
+     <use href="#radical" x="222"/>
+     <path d="M326 34L349 24Q362 104 433 167L417 194Q348 138 326 34M404 19L430 27Q413 136 337 195L322 172Q394 115 404 19M354 10L379 1L397 49L372 61Z"/>
+    </g>
+   </svg>
+  </h1>
+  <div class="subtitle"><span></span>A N T S<span></span></div>
+  <div id="menu">
+    <button class="primary" id="start"><span>开始行动</span><svg viewBox="0 0 24 24"><path d="m5 5 7 7-7 7m7-14 7 7-7 7"/></svg></button>
+    <button class="link" id="guide"><svg viewBox="0 0 24 24"><path d="M3 5Q8 3 12 6Q16 3 21 5V19Q16 17 12 20Q8 17 3 19ZM12 6V20"/></svg>操作指南</button>
+    <button class="link" id="fresh" hidden>重新开始</button>
+  </div>
+ </section>
+ <footer id="location"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="7.8"/><circle cx="12" cy="12" r="2.3"/><path d="M12 0v6m0 12v6M0 12h6m12 0h6"/></svg><span>南极洲　/　03 号站</span><em></em><span class="mono">−47°C</span></footer>
+ <div id="stamp"><span>ANTARCTICA</span><b></b>SECTOR 03</div>
+ <section id="hud" hidden>
+   <div id="mission"><small id="phase"></small><h2 id="objective"></h2><div id="progress"></div></div>
+   <div id="compass"><div id="degrees"></div><div class="needle"></div></div>
+   <button id="marker" title="自动前往 · G"><b></b><span></span></button>
+   <div id="ping" hidden></div>
+   <canvas id="map" width="300" height="300"></canvas>
+   <button id="logs" title="查看档案"><svg viewBox="0 0 24 24"><path d="M3 5h7l2 3h9v12H3zM7 12h10m-10 4h7"/></svg><span></span></button>
+   <div class="keys"><kbd>W A S D</kbd> 移动　 <kbd>Shift</kbd> 奔跑　 <kbd>拖动</kbd> 环顾　 <kbd>E</kbd> 交互</div>
+   <div id="stick"><b></b></div>
+   <button id="run" class="round" aria-label="切换奔跑"><svg viewBox="0 0 24 24"><circle cx="16" cy="4" r="2"/><path d="m4 10 4-3 5 1 3 4 5-1M13 8l-4 6 6 2-1 6M9 14l-3 5H1"/></svg></button>
+   <button id="use" class="primary" hidden></button>
+ </section>
+ <div id="notice" aria-live="polite" hidden></div>
+ <div id="say" hidden><b></b><span></span><button id="sayNext">继续　›</button></div>
+ <section id="backdrop" hidden><div id="panel" role="dialog" aria-modal="true" aria-labelledby="headline"></div></section>
+ <button id="skip" hidden>跳过　›</button>
+</main>
+<script type="module" src="/src/main.ts"></script>
+</body></html>

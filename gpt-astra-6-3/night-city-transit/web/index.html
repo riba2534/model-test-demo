@@ -1,0 +1,90 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#050910">
+<meta name="description" content="一支受《赛博朋克 2077》启发的原创 3D 城市短片。从跨海大桥启程，穿过沃森高架和日本街的雨夜，绕回公司广场。">
+<meta property="og:title" content="NIGHT CITY | 夜之城漫游">
+<meta property="og:image" content="https://gpt-astra-6-3-cyberpunk2077.riba2534.cn/cover.png">
+<link rel="icon" href="mark.svg" type="image/svg+xml">
+<link rel="stylesheet" href="style.css">
+<link rel="preload" href="cover.webp" as="image" fetchpriority="high">
+<link rel="preconnect" href="https://img.riba2534.cn">
+<title>夜之城漫游 · NIGHT CITY 2077</title>
+</head>
+<body>
+<svg width="0" height="0" class="icons" aria-hidden="true" xmlns="http://www.w3.org/2000/svg">
+ <symbol id="play" viewBox="0 0 24 24"><path fill="currentColor" stroke="none" d="M5 2.6V21.4L21 12Z"/></symbol>
+ <symbol id="pause" viewBox="0 0 24 24"><path fill="currentColor" stroke="none" d="M5 3H10V21H5ZM14 3H19V21H14Z"/></symbol>
+ <symbol id="expand" viewBox="0 0 24 24"><path d="M3 9V3H9M15 3H21V9M21 15V21H15M9 21H3V15"/></symbol>
+ <symbol id="contract" viewBox="0 0 24 24"><path d="M9 3V9H3M15 3V9H21M21 15H15V21M3 15H9V21"/></symbol>
+ <symbol id="close" viewBox="0 0 24 24"><path d="m5 5 14 14M5 19 19 5"/></symbol>
+ <symbol id="info" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9.6"/><path d="M12 10.5V17M12 6.8V8.6"/></symbol>
+ <symbol id="audio" viewBox="0 0 24 24"><path d="M2 10v4M6 6v12M10 2v20M14 8v8M18 5v14M22 10v4"/></symbol>
+ <symbol id="muted" viewBox="0 0 24 24"><path d="M2 10v4M6 6v12M10 4v16M15 9l7 7m-7 0 7-7"/></symbol>
+ <symbol id="arrow" viewBox="0 0 24 24"><path d="m11 5-7 7 7 7M4 12h17"/></symbol>
+ <symbol id="next" viewBox="0 0 24 24"><path d="m5 4 12 8-12 8zM20 4v16"/></symbol>
+ <symbol id="route" viewBox="0 0 24 24"><circle cx="5" cy="6" r="3"/><path d="M8 6h9a3 3 0 010 6H7a3 3 0 000 6h9"/><circle cx="19" cy="18" r="3"/></symbol>
+ <symbol id="download" viewBox="0 0 24 24"><path d="M12 2v14m-6-6 6 6 6-6M3 16v5h18v-5"/></symbol>
+</svg>
+<main id="home">
+ <header>
+    <div class="brand"><img width="66" height="32" src="mark.svg" alt="NC"><span>2077</span></div>
+    <nav aria-label="影片设置">
+      <button class="sound" aria-pressed="true"><svg><use href="#audio"/></svg><span>声音开启</span></button>
+      <span class="rule"></span>
+      <button id="about" title="影片信息" aria-label="影片信息"><svg><use href="#info"/></svg></button>
+      <button class="full" title="全屏" aria-label="全屏"><svg><use href="#expand"/></svg></button>
+    </nav>
+ </header>
+ <section class="hero" aria-label="影片介绍">
+  <div class="eyebrow"><b class="stripes"></b> CYBERPUNK 2077</div>
+  <h1><img src="title.svg" alt="NIGHT CITY"><span>夜之城漫游</span></h1>
+  <div class="actions">
+   <button id="start"><svg><use href="#play"/></svg><span>播放影片</span><em>01:00</em></button>
+   <div class="spec"><b>4K</b><span>60 FPS</span></div>
+  </div>
+ </section>
+ <section class="chapters" aria-labelledby="routes">
+  <div class="section-head"><h2 id="routes"><svg><use href="#route"/></svg>漫游路线</h2><span>CHAPTERS</span><div></div><i aria-hidden="true"></i></div>
+  <div class="strip"></div>
+ </section>
+</main>
+<section id="cinema" hidden aria-label="影片播放器" tabindex="-1">
+ <video playsinline preload="none" aria-label="夜之城漫游，原创三维影片与配乐"></video>
+ <div id="cue" aria-live="polite"><small></small><strong></strong></div>
+ <div id="load" hidden role="status">正在载入影片</div>
+ <div id="error" hidden role="alert">影片加载失败<button id="retry">重新加载</button></div>
+ <div class="top controls"><button id="back"><svg><use href="#arrow"/></svg>返回</button><span>NIGHT CITY</span></div>
+ <button id="mainplay" hidden aria-label="继续播放"><svg><use href="#play"/></svg></button>
+ <div class="bottom controls">
+   <div class="track"><input id="progress" type="range" min="0" max="60" step=".05" value="0" aria-label="影片进度"></div>
+   <div class="row">
+    <button id="toggle" aria-label="暂停"><svg><use href="#pause"/></svg></button>
+    <button id="nextScene" aria-label="下一章"><svg><use href="#next"/></svg></button>
+    <button class="sound" aria-label="声音开启" aria-pressed="true"><svg><use href="#audio"/></svg></button>
+    <output>00:00 / 01:00</output>
+    <button id="current" aria-haspopup="dialog">市政中心</button>
+    <select aria-label="清晰度" id="quality"><option value="720">720p</option><option selected value="1080">1080p</option><option value="4k">4K</option></select>
+    <button class="full" aria-label="全屏"><svg><use href="#expand"/></svg></button>
+   </div>
+ </div>
+</section>
+<dialog id="credits">
+ <button class="dismiss" aria-label="关闭"><svg><use href="#close"/></svg></button>
+ <div class="eyebrow"><b class="stripes"></b> ABOUT THE FILM</div>
+ <h2>夜之城漫游</h2>
+ <p>从跨海大桥追上沃森的列车，降到日本街的雨夜，再从太平洲海岸飞向公司广场。</p>
+ <p>这是一部受《赛博朋克 2077》启发的非官方短片。六个街区均采用原创三维建模和逐帧渲染，配乐《末班车》由合成器与城市环境声交织而成。</p>
+ <p class="credit">制作　@riba2534　 /　 4K · 60 FPS · 01:00</p>
+ <a id="source" target="_blank" rel="noopener"><svg><use href="#download"/></svg>打开 4K 原片</a>
+</dialog>
+<dialog id="picker">
+ <h2>漫游路线</h2>
+ <button class="dismiss" aria-label="关闭"><svg><use href="#close"/></svg></button>
+ <div class="strip"></div>
+</dialog>
+<script type="module" src="player.js"></script>
+</body>
+</html>

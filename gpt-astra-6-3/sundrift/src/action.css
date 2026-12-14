@@ -1,0 +1,427 @@
+#cross {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  width: 22px;
+  height: 22px;
+  transform: translate(-50%, -50%);
+  filter: drop-shadow(0 1px 1px #000a);
+  background:
+    linear-gradient(90deg, white 22%, transparent 22% 78%, white 78%) center/100% 2px no-repeat,
+    linear-gradient(white 22%, transparent 22% 78%, white 78%) center/2px 100% no-repeat;
+}
+#cross i {
+  position: absolute;
+  width: 4px;
+  height: 4px;
+  top: 9px;
+  left: 9px;
+  border-radius: 50%;
+  background: #fff;
+}
+#cross.hit {
+  rotate: 45deg;
+  filter: drop-shadow(0 0 2px #ff7600);
+}
+#equip {
+  margin-left: auto;
+  font-weight: 700;
+  font-size: 14px;
+  display: flex;
+  gap: 8px;
+  border: 1px solid #fff4;
+  background: #0f20339c;
+  border-radius: 24px;
+  padding: 6px 12px;
+  text-shadow: 0 2px 3px #0006;
+}
+#equip svg {
+  font-size: 20px;
+  color: var(--yellow);
+}
+#equip kbd {
+  padding: 3px 6px;
+  font-size: 10px;
+  border: 0;
+  color: #fff;
+}
+#equip:hover {
+  background: #132034f0;
+}
+#near {
+  position: absolute;
+  left: 50%;
+  bottom: 14%;
+  transform: translateX(-50%);
+  border: 1px solid #ffcd3280;
+  border-radius: 9px;
+  padding: 9px 18px;
+  font-size: 14px;
+  font-weight: 700;
+  background: #08192ede;
+  color: var(--yellow);
+  white-space: nowrap;
+}
+#wear {
+  position: absolute;
+  top: -2.1em;
+  left: 50%;
+  transform: translateX(-50%);
+  font: 700 13px/1.2 sans-serif;
+  background: #0917259c;
+  color: #ffab88;
+  white-space: nowrap;
+  padding: 5px 11px;
+  border-radius: 14px;
+}
+#wear:before {
+  content: '';
+  display: inline-block;
+  width: 7px;
+  height: 7px;
+  margin: 0 6px 2px 0;
+  background: currentColor;
+  border-radius: 100%;
+}
+#mission {
+  max-width: min(340px, 38vw);
+}
+#objective {
+  line-height: 1.5;
+}
+#legend,
+#sense {
+  display: flex;
+  justify-content: center;
+  gap: 16px;
+  font-size: 12px;
+  font-weight: 600;
+  align-items: center;
+}
+#legend {
+  margin-top: 10px;
+  color: #c4d1de;
+}
+#legend span:before {
+  content: '';
+  display: inline-block;
+  width: 9px;
+  height: 9px;
+  margin-right: 6px;
+  background: #ffae42;
+  border-radius: 50%;
+}
+#legend span:nth-child(2):before {
+  background: #63edaf;
+}
+#legend span:nth-child(3):before {
+  background: #42c9ff;
+}
+#legend span:nth-child(4):before {
+  background: var(--yellow);
+  border-radius: 1px;
+  transform: rotate(45deg);
+}
+#sense {
+  justify-content: space-between;
+  color: #e3e8fa;
+}
+#sensitivity {
+  width: 51%;
+  accent-color: var(--yellow);
+}
+#senseText {
+  min-width: 42px;
+}
+.menu {
+  width: min(1060px, 96vw);
+}
+.menu header {
+  margin-bottom: 16px;
+}
+.menu h1 {
+  font-size: 24px;
+  white-space: nowrap;
+}
+.content {
+  grid-template-columns: minmax(330px, 1fr) minmax(370px, 1fr);
+}
+.options {
+  justify-content: flex-start;
+  gap: 16px;
+}
+#tabs {
+  display: flex;
+  gap: 5px;
+  border-bottom: 1px solid #ffffff24;
+  padding-bottom: 9px;
+}
+#tabs button {
+  background: transparent;
+  flex: 1;
+  padding: 9px 3px;
+  border: 0;
+  color: #b0bdcc;
+  white-space: nowrap;
+}
+#tabs button[aria-pressed='true'] {
+  background: #ffffff14;
+  color: var(--yellow);
+}
+.page {
+  display: grid;
+  gap: 12px;
+}
+.page h2 {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  letter-spacing: 0;
+}
+.page h2 span {
+  font-size: 12px;
+  color: #a5b9ce;
+  font-weight: 500;
+}
+.page p {
+  font-size: 13px;
+  line-height: 1.7;
+}
+#jobs,
+#upgrades {
+  display: grid;
+  gap: 7px;
+}
+#jobs button,
+#upgrades button {
+  text-align: left;
+  display: flex;
+  justify-content: start;
+  align-items: center;
+  gap: 12px;
+  padding: 12px 13px;
+  background: linear-gradient(110deg, #24334488, #24334432);
+}
+#jobs button:hover,
+#upgrades button:enabled:hover,
+#jobs button.active {
+  background: #fcbf2112;
+  border-color: #ffcd32b3;
+}
+.options button:disabled {
+  cursor: default;
+  opacity: 0.72;
+}
+#jobs svg {
+  width: 36px;
+  height: 36px;
+  padding: 6px;
+  border-radius: 9px;
+  background: #65dcef19;
+  color: var(--aqua);
+  fill: none;
+  stroke: currentColor;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  stroke-width: 1.7;
+}
+#jobs button:nth-child(2) svg {
+  color: var(--yellow);
+  background: #e4bf3821;
+}
+#jobs button:nth-child(3) svg {
+  color: #ff8975;
+  background: #ff775318;
+}
+#jobs button:nth-child(4) svg {
+  color: #c0aaff;
+  background: #af95ed19;
+}
+#jobs small,
+#upgrades small {
+  margin: 3px 0 0;
+  font-size: 12px;
+  font-weight: 400;
+}
+.page button b {
+  margin-left: auto;
+  color: #64e9bb;
+  white-space: nowrap;
+}
+#upgrades button {
+  padding: 8px 12px;
+}
+#upgrades button b {
+  color: var(--yellow);
+}
+#services {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 6px;
+}
+#services button {
+  display: grid;
+  gap: 4px;
+  padding: 10px 3px;
+  align-content: start;
+  font-size: 13px;
+}
+#services b {
+  margin: 0;
+  color: #ffae42;
+  font-size: 12px;
+}
+#services button:nth-child(2) b {
+  color: #63edaf;
+}
+#services button:nth-child(3) b {
+  color: #42c9ff;
+}
+#extras {
+  margin-top: auto;
+  gap: 8px;
+}
+#extras button {
+  white-space: nowrap;
+}
+#extras #resume {
+  background: var(--yellow);
+  color: #131920;
+}
+#extras #resume:hover {
+  background: #ffe781;
+}
+#hud:not(.walking) #hints #sprint {
+  display: flex;
+}
+#hints {
+  gap: clamp(9px, 1vw, 22px);
+}
+@media (max-width: 1050px) {
+  .walking #hints [data-action='KeyQ'] {
+    display: none;
+  }
+}
+@media (pointer: coarse), (max-width: 850px), (max-height: 490px) {
+  #mission {
+    max-width: 52vw;
+  }
+  #equip {
+    padding: 5px 10px;
+    font-size: 12px;
+  }
+  #equip kbd {
+    display: none;
+  }
+  #equip svg {
+    font-size: 15px;
+  }
+  #vitals {
+    bottom: max(201px, calc(env(safe-area-inset-bottom) + 180px));
+  }
+  #touch #moves [data-hold='Space'] {
+    height: 50px;
+    width: 50px;
+    background: #173647bf;
+    border: 1px solid #5de4daaf;
+    font-size: 14px;
+  }
+  #near {
+    font-size: 12px;
+    padding: 6px 10px;
+    bottom: 38%;
+  }
+  .content {
+    gap: 16px;
+    grid-template-columns: 1fr 1.18fr;
+  }
+  #jobs button,
+  #upgrades button {
+    gap: 7px;
+    padding: 8px;
+  }
+  #jobs svg {
+    width: 30px;
+    height: 30px;
+  }
+  #extras button {
+    font-size: 12px;
+    padding: 11px 3px;
+  }
+  #tabs button {
+    font-size: 13px;
+  }
+}
+@media (max-width: 690px) {
+  .content {
+    grid-template-columns: 1fr;
+  }
+  .options {
+    order: -1;
+  }
+  #atlas {
+    margin-top: 10px;
+  }
+  #medals {
+    font-size: 11px;
+  }
+  .menu header {
+    gap: 10px;
+  }
+  .menu h1 {
+    font-size: 19px;
+  }
+  #mission {
+    max-width: 55vw;
+  }
+  #jobs button,
+  #upgrades button {
+    font-size: 13px;
+  }
+  #jobs small,
+  #upgrades small {
+    font-size: 11px;
+  }
+  #notice {
+    top: 23%;
+  }
+  #hints {
+    display: none;
+  }
+}
+@media (max-height: 520px) {
+  .walking #touch #moves {
+    grid-template-columns: repeat(3, auto);
+    gap: 5px;
+  }
+  #touch #moves button,
+  #touch #moves [data-hold='Space'] {
+    width: 43px;
+    height: 43px;
+    font-size: 12px;
+  }
+  #touch #moves [data-hold='KeyJ'] {
+    width: 45px;
+    height: 45px;
+  }
+  #vitals {
+    bottom: 120px;
+  }
+  #equip {
+    position: absolute;
+    right: 0;
+    bottom: calc(100% + 5px);
+  }
+  #near {
+    bottom: 10%;
+  }
+  #mission {
+    max-width: 34vw;
+  }
+  #hud.walking #objective {
+    display: block;
+  }
+  #notice {
+    top: 4%;
+  }
+}

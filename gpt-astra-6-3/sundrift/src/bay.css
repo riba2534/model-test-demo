@@ -1,0 +1,231 @@
+#bayLink,
+#poster {
+  border: 1px solid #70f7ef40;
+  background: linear-gradient(112deg, #123748, #15536b 67%, #21788c);
+  overflow: hidden;
+}
+#bayLink {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 10px 13px;
+  text-align: left;
+}
+#bayLink:hover {
+  border-color: var(--aqua);
+}
+#bayLink b {
+  font-size: 13px;
+  color: var(--aqua);
+  margin-left: auto;
+}
+#bayLink svg {
+  width: 36px;
+  height: 36px;
+  padding: 3px;
+  color: var(--aqua);
+}
+#bayLink small {
+  font-weight: 500;
+  color: #b9dbe3;
+  display: block;
+  margin-top: 4px;
+}
+#poster {
+  min-height: 132px;
+  border-radius: 12px;
+  position: relative;
+  background: linear-gradient(114deg, #0c2439, #0b4864 44%, #289aae 84%, #7ee5d2);
+}
+#poster > div {
+  position: relative;
+  z-index: 1;
+  display: grid;
+  gap: 6px;
+  align-content: center;
+  padding: 22px 19px;
+}
+#poster strong {
+  font-weight: 950;
+  font-style: italic;
+  font-size: 31px;
+  letter-spacing: 1px;
+}
+#poster small {
+  color: #90f5e6;
+  font:
+    italic 800 12px 'Barlow',
+    sans-serif;
+  letter-spacing: 1.1px;
+}
+#poster span {
+  font-size: 13px;
+  color: #ecffff;
+  font-weight: 600;
+}
+#poster svg {
+  position: absolute;
+  right: 0;
+  bottom: 0;
+  height: 100%;
+  width: auto;
+}
+.bayActions {
+  display: flex;
+  gap: 9px;
+}
+.bayActions button {
+  flex: 1;
+}
+#bayRace {
+  background: var(--yellow);
+  color: #142338;
+  border: 0;
+}
+#bayRace:hover {
+  background: #fff09c;
+}
+@media (max-width: 1340px) {
+  #hints [data-action='KeyB'] {
+    display: none;
+  }
+}
+#rank {
+  position: absolute;
+  top: 9%;
+  left: 50%;
+  transform: translateX(-50%);
+  display: flex;
+  align-items: center;
+  background: #092130cc;
+  overflow: hidden;
+  color: white;
+  font-weight: 700;
+  border-radius: 7px;
+  border: 1px solid #fff2;
+  font-size: 16px;
+  font-variant-numeric: tabular-nums;
+}
+#courseHeading {
+  width: 19px;
+  height: 19px;
+  fill: var(--yellow);
+  margin-right: 10px;
+}
+#rank b {
+  color: #102334;
+  padding: 7px 13px;
+  background: var(--aqua);
+  text-shadow: none;
+  min-width: 60px;
+  text-align: center;
+}
+#rank span {
+  padding: 0 12px;
+  min-width: 68px;
+  text-align: center;
+}
+#raceCue {
+  position: absolute;
+  top: 21%;
+  left: 50%;
+  transform: translate(-50%, -50%);
+  color: var(--yellow);
+  font:
+    900 italic clamp(48px, 9vh, 104px) 'Montserrat',
+    sans-serif;
+  text-shadow:
+    0 4px 0 #092539bb,
+    0 6px 26px #0c243a77;
+  white-space: nowrap;
+}
+#again {
+  position: absolute;
+  top: 18%;
+  left: 50%;
+  transform: translateX(-50%);
+  background: #ffcf35;
+  color: #0d2432;
+  font-size: 14px;
+  font-weight: 750;
+  border-radius: 7px;
+  padding: 10px 18px;
+}
+#hud[data-motion='swim'] #equip,
+#hud[data-motion='swim'] #moves,
+#hud[data-motion='swim'] #hints [data-action='KeyJ'],
+#hud[data-motion='swim'] #hints [data-action='KeyQ'],
+#hud[data-motion='swim'] #hints span.foot {
+  display: none;
+}
+#hud[data-motion='swim'] #touch .right {
+  display: none;
+}
+@media (max-width: 850px), (pointer: coarse), (max-height: 490px) {
+  #rank {
+    font-size: 13px;
+    top: 16px;
+  }
+  #rank b {
+    min-width: 45px;
+    padding: 5px 9px;
+  }
+  #rank span {
+    min-width: 49px;
+    padding: 0 8px;
+  }
+  #again {
+    top: 29%;
+  }
+  #bayLink small {
+    font-size: 11px;
+  }
+  #bayLink b {
+    font-size: 12px;
+  }
+}
+@media (max-height: 520px) and (min-width: 661px) {
+  #hud:has(#rank:not([hidden])) #notice {
+    top: 51px;
+  }
+}
+@media (max-width: 660px) {
+  #poster {
+    min-height: 116px;
+  }
+  #poster > div {
+    padding: 15px;
+  }
+  #poster svg {
+    right: -15px;
+    height: auto;
+    width: 53%;
+  }
+  #poster small {
+    font-size: 10px;
+  }
+  #tabs button {
+    font-size: 12px;
+  }
+  #rank {
+    top: 128px;
+    left: 16px;
+    transform: none;
+  }
+  #raceCue {
+    top: 27%;
+  }
+  #again {
+    left: 16px;
+    top: 167px;
+    transform: none;
+  }
+  #bayLink {
+    gap: 7px;
+    padding: 10px;
+  }
+  #bayLink svg {
+    width: 26px;
+    min-width: 24px;
+  }
+}

@@ -1,0 +1,1 @@
+{"name":"agent-loop-cinema","type":"module","private":true,"scripts":{"test":"node --test","still":"node film/shoot.mjs","build":"node publish.mjs"},"dependencies":{"three":"0.170.0","puppeteer-core":"23.11.1"}}

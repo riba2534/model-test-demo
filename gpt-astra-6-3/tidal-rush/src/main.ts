@@ -1,0 +1,5 @@
+import '@fontsource/barlow-condensed/latin-700.css'
+import '@fontsource/barlow/latin-900-italic.css'
+import './style.css'
+import './game.css'
+import './controller'

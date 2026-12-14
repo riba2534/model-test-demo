@@ -1,0 +1,7 @@
+node_modules
+dist
+public/stream/
+.wrangler
+*.pyc
+__pycache__/
+.DS_Store

@@ -1,0 +1,82 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="utf-8" />
+    <meta
+      name="viewport"
+      content="width=device-width,initial-scale=1,maximum-scale=1,viewport-fit=cover,user-scalable=no"
+    />
+    <meta name="theme-color" content="#0a141c" />
+    <link rel="icon" href="/crest.svg" type="image/svg+xml" />
+    <link rel="preload" as="image" href="/tidebreak.webp" />
+    <title>破潮行动 · TIDEBREAK | 运输船 4v4 团队竞技</title>
+    <meta
+      name="description"
+      content="登上运输船，在集装箱之间与队友并肩作战。第一人称 3D 团队竞技，4 对 4 人机对战，先获 40 次淘汰的队伍胜出。"
+    />
+  </head>
+  <body>
+    <main id="lobby">
+      <div class="art"></div>
+      <div class="haze"></div>
+      <div id="embers"></div>
+      <header>
+        <div class="brand"><img src="/crest.svg" alt="" />TIDEBREAK</div>
+        <nav>
+          <button id="sound" class="icon" aria-label="静音" title="静音"><i data-icon="volume"></i></button>
+          <button id="full" class="icon" aria-label="切换全屏" title="切换全屏"><i data-icon="full"></i></button>
+          <button id="settings" class="icon" aria-label="设置" title="设置"><i data-icon="gear"></i></button>
+        </nav>
+      </header>
+      <section class="intro">
+        <div class="eyebrow"><span class="stripes"></span> TEAM DEATHMATCH <span class="rule"></span></div>
+        <h1><img alt="破潮行动" src="/wordmark.svg" /></h1>
+        <div class="info">
+          <span><i data-icon="ship"></i>远洋运输船</span><b></b><span>团队竞技</span><b></b><span>4v4 人机对战</span>
+        </div>
+        <div class="launch">
+          <button id="start" class="primary">
+            <span>开始战斗</span
+            ><svg viewBox="0 0 52 30" fill="currentColor">
+              <path d="M1 1h8l10 14L9 29H1l10-14z" opacity=".25" />
+              <path d="M16 1h8l10 14-10 14h-8l10-14z" opacity=".5" />
+              <path d="M31 1h8l10 14-10 14h-8l10-14z" />
+            </svg>
+          </button>
+          <div class="choose">
+            <button id="difficulty" aria-expanded="false" aria-controls="choices">
+              <i data-icon="level"></i><span id="diff">标准难度</span><i data-icon="down"></i>
+            </button>
+            <div id="choices" hidden></div>
+          </div>
+        </div>
+        <div class="objective">
+          率先获得 <strong>40</strong> 次淘汰的队伍获胜<span class="sep">/</span>限时 <strong>5</strong> 分钟
+        </div>
+      </section>
+      <footer>
+        <button id="guide"><i data-icon="keyboard"></i>操作指南</button>
+        <button id="stats"><i data-icon="medal"></i>个人战绩</button>
+        <div class="position"><i data-icon="location"></i> 18°02′ N &nbsp; 114°43′ E</div>
+      </footer>
+    </main>
+    <section id="play" hidden>
+      <canvas id="world" aria-label="运输船战场"></canvas>
+      <canvas id="hud"></canvas>
+      <div id="touch">
+        <div id="pad"><div></div></div>
+        <button id="shot" aria-label="射击"><i data-icon="target"></i></button>
+        <button id="ads" aria-label="瞄准"><i data-icon="aim"></i></button>
+        <button id="hop" aria-label="跳跃"><i data-icon="jump"></i></button>
+        <button id="duck" aria-label="蹲下"><i data-icon="jump"></i></button>
+        <button id="load" aria-label="换弹"><i data-icon="reload"></i></button>
+        <button id="change" aria-label="切换装备"><i data-icon="swap"></i></button>
+        <button id="halt" aria-label="暂停"><i data-icon="pause"></i></button>
+        <button id="standings" aria-label="计分板"><i data-icon="list"></i></button>
+      </div>
+    </section>
+    <dialog id="modal"></dialog>
+    <div role="status" id="toast" hidden></div>
+    <script type="module" src="/src/main.ts"></script>
+  </body>
+</html>
