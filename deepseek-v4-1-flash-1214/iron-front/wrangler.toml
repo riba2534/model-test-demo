@@ -1,0 +1,2 @@
+name = "deepseek-v4-1-flash-1214-iron-front"
+pages_build_output_dir = "./dist"
