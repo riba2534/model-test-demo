@@ -1053,7 +1053,7 @@ export function createAudio(): AudioSystem {
       }
 
       if (active) tryCaptureAlarm()
-      if (active && running) scheduleMusic()
+      if (running && !paused && currentScene !== 'none') scheduleMusic()
     },
     onEvent(ev: BattleEvent, cameraPos: Vec3) {
       lastCamPos.x = cameraPos.x

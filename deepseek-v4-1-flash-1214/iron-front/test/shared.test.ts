@@ -100,9 +100,10 @@ test('collision helpers agree on blocking geometry', () => {
   assert.equal(r.hit, 'obstacle')
   assert.ok(Math.hypot(r.x - inside.x, r.z - inside.z) > 1, 'pushed outside the footprint')
   // segment through the church is blocked; a shot over its roof is clear
-  const hit = segmentObstacleHit(before.x, 3, before.z, inside.x, 3, inside.z, true)
+  const ground = terrainHeightAt(church!.x, church!.z)
+  const hit = segmentObstacleHit(before.x, ground + 3, before.z, inside.x, ground + 3, inside.z, true)
   assert.ok(hit)
-  const over = segmentObstacleHit(before.x, 40, before.z, inside.x, 40, inside.z, true)
+  const over = segmentObstacleHit(before.x, ground + church!.h + 8, before.z, inside.x, ground + church!.h + 8, inside.z, true)
   assert.equal(over, null)
   // spawn-to-spawn line of sight is broken by terrain / valley
   assert.equal(lineOfSight(0, 2.2, 454, 0, 2.2, -454), false)

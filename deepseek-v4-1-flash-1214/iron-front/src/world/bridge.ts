@@ -80,9 +80,8 @@ export function buildBridges(tex: WorldTextures): BridgeSystem {
     const add = (key: string, geo: THREE.BufferGeometry, local: THREE.Matrix4, color: Rgb3, remap = true) => {
       batch.add(key, geo, frame.clone().multiply(local), color, remap)
     }
+    // buildDeckGeometry already emits world-space vertices; do not apply the bridge frame again
     const deckGeo = buildDeckGeometry(b, 68)
-    // merge later by baking world transform into geometry
-    deckGeo.applyMatrix4(frame)
     deckGeos.push(deckGeo)
 
     // deck slab body + fascia

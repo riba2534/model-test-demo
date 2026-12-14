@@ -1,5 +1,5 @@
 import { BASE_RADIUS } from '../config.ts'
-import { BRIDGES, terrainHeightAt, type BridgeDef } from './heightfield.ts'
+import { BRIDGES, groundHeightAt, terrainHeightAt, type BridgeDef } from './heightfield.ts'
 
 /**
  * Hand-placed map layout for MALINOVKA: village on the west, windmill hill on the east,
@@ -56,6 +56,8 @@ export interface ObstacleDef {
   hd: number
   /** circle radius (0 for boxes) */
   r: number
+  /** world-space elevation of the obstacle base (terrain or bridge deck height) */
+  baseY: number
   height: number
   blocksLOS: boolean
   kind: ObstacleKind
@@ -151,6 +153,7 @@ function buildObstacles(): ObstacleDef[] {
       hw: b.w / 2,
       hd: b.d / 2,
       r: 0,
+      baseY: terrainHeightAt(b.x, b.z),
       height: b.h * 0.92,
       blocksLOS: true,
       kind: 'building',
@@ -165,6 +168,7 @@ function buildObstacles(): ObstacleDef[] {
       hw: 0,
       hd: 0,
       r: r.r * 0.88,
+      baseY: terrainHeightAt(r.x, r.z),
       height: r.h,
       blocksLOS: r.h >= 1.6 && r.r >= 2.3,
       kind: 'rock',
@@ -175,14 +179,17 @@ function buildObstacles(): ObstacleDef[] {
     const s = Math.sin(b.yaw)
     for (const side of [-1, 1]) {
       const off = side * (b.halfWidth - 0.2)
+      const rx = b.x + c * off
+      const rz = b.z - s * off
       list.push({
         shape: 'box',
-        x: b.x + c * off,
-        z: b.z - s * off,
+        x: rx,
+        z: rz,
         yaw: b.yaw,
         hw: 0.15,
         hd: b.halfLength,
         r: 0,
+        baseY: groundHeightAt(rx, rz),
         height: 1.15,
         blocksLOS: false,
         kind: 'rail',

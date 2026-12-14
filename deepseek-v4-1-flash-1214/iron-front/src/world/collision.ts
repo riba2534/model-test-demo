@@ -137,8 +137,8 @@ function segmentBoxHit(
   const ldz = dx * s + dz * c
   const minX = -o.hw
   const maxX = o.hw
-  const minY = 0
-  const maxY = o.height
+  const minY = o.baseY
+  const maxY = o.baseY + o.height
   const minZ = -o.hd
   const maxZ = o.hd
 
@@ -150,6 +150,29 @@ function segmentBoxHit(
   const dir = [ldx, dy, ldz]
   const lo = [minX, minY, minZ]
   const hi = [maxX, maxY, maxZ]
+
+  // ray starts inside the box (e.g. muzzle clipped into a wall, or camera inside a building):
+  // report an immediate hit with a normal pointing back along the ray
+  if (
+    origin[0] >= lo[0] && origin[0] <= hi[0] &&
+    origin[1] >= lo[1] && origin[1] <= hi[1] &&
+    origin[2] >= lo[2] && origin[2] <= hi[2]
+  ) {
+    let axis = 0
+    if (Math.abs(dir[1]) > Math.abs(dir[axis])) axis = 1
+    if (Math.abs(dir[2]) > Math.abs(dir[axis])) axis = 2
+    const sgn = dir[axis] >= 0 ? -1 : 1
+    let nlx = 0
+    let nly = 0
+    let nlz = 0
+    if (axis === 0) nlx = sgn
+    else if (axis === 1) nly = sgn
+    else nlz = sgn
+    const nx = nlx * c + nlz * s
+    const nz = -nlx * s + nlz * c
+    return { t: 0, x: ax, y: ay, z: az, nx, ny: nly, nz, kind: o.kind }
+  }
+
   for (let i = 0; i < 3; i++) {
     if (Math.abs(dir[i]) < 1e-9) {
       if (origin[i] < lo[i] || origin[i] > hi[i]) return null
@@ -210,7 +233,7 @@ function segmentCircleHit(
   if (t < 0) t = (-b + sq) / (2 * a)
   if (t < 0 || t > 1) return null
   const y = ay + (by - ay) * t
-  if (y < 0 || y > o.height) return null
+  if (y < o.baseY || y > o.baseY + o.height) return null
   const hx = ax + dx * t - o.x
   const hz = az + dz * t - o.z
   const len = Math.hypot(hx, hz) || 1

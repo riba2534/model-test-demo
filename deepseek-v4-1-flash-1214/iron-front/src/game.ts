@@ -231,6 +231,7 @@ export async function startGame(): Promise<void> {
   function startBattle(vehicle: VehicleId): void {
     if (!ready || !ui) return
     if (battle) disposeBattleViews()
+    effects?.reset()
     battleVehicle = vehicle
     const b = new Battle({ playerVehicle: vehicle, seed: 20261214 + battleCounter++ })
     battle = b
@@ -347,9 +348,11 @@ export async function startGame(): Promise<void> {
     }
 
     if (paused) {
-      rig.update(0, finalTime, player, 'third', aimYaw, aimPitch, zoom, 0)
+      rig.update(0, finalTime, player, sniper ? 'sniper' : 'third', aimYaw, aimPitch, zoom, 0)
       camera.updateMatrixWorld()
       world?.update(0, finalTime, camera)
+      const pv = tankViews.get(player.id)
+      if (pv && player.alive) pv.setVisible(!sniper)
       renderer.render(battleScene, camera, 0, finalTime)
       return
     }
@@ -464,7 +467,7 @@ export async function startGame(): Promise<void> {
       if (t.team === 'enemy' && t.spottedByPlayer) everSpotted.add(t.id)
       let visible: boolean
       if (t.team === 'ally') visible = true
-      else visible = t.spottedByPlayer || everSpotted.has(t.id)
+      else visible = t.spottedByPlayer || (!t.alive && everSpotted.has(t.id))
       if (t.isPlayer && sniper && t.alive && b.phase !== 'ended') visible = false
       view.setVisible(visible)
       view.update(t, dt, finalTime)

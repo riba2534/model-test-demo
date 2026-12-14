@@ -366,13 +366,16 @@ export class Battle implements BattleApi {
 
   private repairTank(tank: TankState): boolean {
     if (tank.repairCharges <= 0 || tank.repairCooldown > 0) return false
+    let repaired = false
     for (const moduleId of MODULE_IDS) {
       if (tank.modules[moduleId]) {
         tank.modules[moduleId] = false
+        repaired = true
         const ev: ModuleEvent = { type: 'module', tankId: tank.id, module: moduleId, damaged: false }
         this.emit(ev)
       }
     }
+    if (!repaired) return false
     tank.repairCharges -= 1
     tank.repairCooldown = REPAIR_COOLDOWN
     return true
@@ -472,12 +475,16 @@ export class Battle implements BattleApi {
       let hitObstacle: SegmentHit | null = null
       let hitGround: GroundHit | null = null
 
-      const midX = (prevX + nextX) * 0.5
-      const midY = (prevY + nextY) * 0.5
-      const midZ = (prevZ + nextZ) * 0.5
+      // broad phase: segment AABB expanded by the largest possible tank footprint / height
+      const segMinX = Math.min(prevX, nextX) - 14
+      const segMaxX = Math.max(prevX, nextX) + 14
+      const segMinY = Math.min(prevY, nextY) - 12
+      const segMaxY = Math.max(prevY, nextY) + 12
+      const segMinZ = Math.min(prevZ, nextZ) - 14
+      const segMaxZ = Math.max(prevZ, nextZ) + 14
       for (const t of this.tanks) {
         if (!t.alive || t.team === p.team) continue
-        if (Math.abs(t.x - midX) > 14 || Math.abs(t.z - midZ) > 14 || Math.abs(t.y + 1.5 - midY) > 9) {
+        if (t.x < segMinX || t.x > segMaxX || t.z < segMinZ || t.z > segMaxZ || t.y < segMinY || t.y > segMaxY) {
           continue
         }
         const h = segmentTankHit(t, prevX, prevY, prevZ, nextX, nextY, nextZ)

@@ -86,6 +86,8 @@ export interface EffectsSystem {
   onEvent(ev: BattleEvent): void
   /** per-frame tank emitters: dust, exhaust smoke, track marks, burning wreck fire */
   updateTank(tank: TankState, dt: number, time: number): void
+  /** clear per-battle state (track marks, emitter memory, tracers) when a new battle starts */
+  reset(): void
   setQuality(q: Quality): void
   dispose(): void
 }

@@ -1343,16 +1343,24 @@ export function createEffects(scene: THREE.Scene, initialQuality: Quality): Effe
     }
   }
 
+  function reset(): void {
+    // clear per-battle state: track marks, emitter memory, projectile trails / tracers
+    trackBirth.fill(-1e6)
+    trackBirthAttr.needsUpdate = true
+    trackHead = 0
+    tankStates.clear()
+    trailLast.clear()
+    seenProjectiles.clear()
+    playerOwnerIds.clear()
+    tracerMesh.count = 0
+    lastUpdateTime = 0
+  }
+
   function update(dt: number, time: number, camera: THREE.Camera): void {
     timeNow = time
     if (time + 0.5 < lastUpdateTime) {
       // scene clock restarted (new battle) — clear stale track marks and emitter state
-      trackBirth.fill(-1e6)
-      trackBirthAttr.needsUpdate = true
-      trackHead = 0
-      tankStates.clear()
-      trailLast.clear()
-      playerOwnerIds.clear()
+      reset()
     }
     lastUpdateTime = time
     const step = clamp(dt, 0, 0.1)
@@ -1428,6 +1436,7 @@ export function createEffects(scene: THREE.Scene, initialQuality: Quality): Effe
     syncProjectiles,
     onEvent,
     updateTank,
+    reset,
     setQuality,
     dispose,
   }

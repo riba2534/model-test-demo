@@ -28,14 +28,19 @@ export function rotateYaw(x: number, z: number, yaw: number): { x: number; z: nu
   return { x: x * c + z * s, z: -x * s + z * c }
 }
 
-/** Muzzle world position at the tank's current hull/turret yaw (ignores pitch for x/z). */
+/** Muzzle world position for the tank's current hull/turret yaw and gun elevation. */
 export function muzzleWorldPosition(tank: TankState): Vec3 {
   const m = tank.spec.hitbox.muzzle
+  const tb = tank.spec.hitbox.turret
   const yaw = tank.yaw + tank.turretYaw
+  // approximate trunnion position at the turret front; barrel pivots around it with gunPitch
+  const pivotZ = tb.cz + tb.sz * 0.45
+  const reach = Math.max(0, m.z - pivotZ)
+  const fwd = pivotZ + reach * Math.cos(tank.gunPitch)
   return {
-    x: tank.x + Math.sin(yaw) * m.z,
-    y: tank.y + m.y,
-    z: tank.z + Math.cos(yaw) * m.z,
+    x: tank.x + Math.sin(yaw) * fwd,
+    y: tank.y + m.y + reach * Math.sin(tank.gunPitch),
+    z: tank.z + Math.cos(yaw) * fwd,
   }
 }
 
