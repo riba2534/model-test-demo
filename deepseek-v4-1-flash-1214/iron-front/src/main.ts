@@ -1,4 +1,3 @@
-import { GAME_NAME } from './config.ts'
+import { startGame } from './game.ts'
 
-const root = document.getElementById('app')
-if (root) root.textContent = GAME_NAME
+void startGame()
