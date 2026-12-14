@@ -13,7 +13,7 @@
 </p>
 
 <p align="center">
-  <img src="https://img.shields.io/badge/Models-5-4F46E5?style=for-the-badge" alt="5 Models" />
+  <img src="https://img.shields.io/badge/Models-6-4F46E5?style=for-the-badge" alt="6 Models" />
   <img src="https://img.shields.io/badge/Demos-15-0EA5E9?style=for-the-badge" alt="15 Demos" />
   <img src="https://img.shields.io/badge/Three.js-WebGL-000000?style=for-the-badge&logo=three.js&logoColor=white" alt="Three.js WebGL" />
   <img src="https://img.shields.io/badge/TypeScript-strict-3178C6?style=for-the-badge&logo=typescript&logoColor=white" alt="TypeScript" />
@@ -49,6 +49,7 @@
 | **MiniMax M4** | 2026-12-04 | 1 | QQ飞车 3D | [minimax-m4/](./minimax-m4/) |
 | **Claude Opus 5.5** | 2026-09-23 | 3 | 鹈鹕骑自行车、穿越火线、QQ 飞车 | [claude-opus-5-5/](./claude-opus-5-5/) |
 | **Claude Fable 5.2** | 2026-11-12 | 2 | 豆包炫舞、豆包单车大作战 | [claude-fable-5-2/](./claude-fable-5-2/) |
+| **DeepSeek-V4.1-Flash-1214** | 2026-12-14 | 0 | 待补充 | [deepseek-v4-1-flash-1214/](./deepseek-v4-1-flash-1214/) |
 
 ## Demo 一览
 
@@ -102,6 +103,12 @@
 | **豆包炫舞 · Doubao Dance** | 3D 节奏舞蹈游戏 | Three.js + esbuild 单文件 HTML | [fable-5-2-doubao-dance.riba2534.cn](https://fable-5-2-doubao-dance.riba2534.cn/) | [doubao-dance/](./claude-fable-5-2/doubao-dance/) |
 | **豆包单车大作战 · Doubao Bike Blaster** | 3D 第三人称单车枪战 | Three.js + esbuild 单文件 HTML | [fable-5-2-doubao.riba2534.cn](https://fable-5-2-doubao.riba2534.cn/) | [doubao-bike-blaster/](./claude-fable-5-2/doubao-bike-blaster/) |
 
+### DeepSeek-V4.1-Flash-1214
+
+> 0 个 demo · 2026-12-14 发布 · 详见 [deepseek-v4-1-flash-1214/README.md](./deepseek-v4-1-flash-1214/README.md)
+
+目录已就绪，暂无 demo。
+
 ## 目录结构
 
 ```
@@ -126,9 +133,11 @@ model-test-demo/
 │   ├── pelican-bike/
 │   ├── cf-transport-ship/
 │   └── qq-speed/
-└── claude-fable-5-2/
-    ├── doubao-dance/
-    └── doubao-bike-blaster/
+├── claude-fable-5-2/
+│   ├── doubao-dance/
+│   └── doubao-bike-blaster/
+└── deepseek-v4-1-flash-1214/
+    └── README.md
 ```
 
 ## 新增模型
