@@ -2,14 +2,12 @@ import * as THREE from 'three'
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js'
 import { mulberry32, type Quality } from '../config.ts'
 import { BUSHES, HAYSTACKS, TREES, type BushDef, type TreeKind } from './cover.ts'
-import { terrainHeightAt } from './heightfield.ts'
+import { nearestRoad, terrainHeightAt } from './heightfield.ts'
 import type { WorldTextures } from './textures.ts'
 import {
   buildCropPlacements,
-  buildGroundMask,
-  sampleGroundMask,
+  grassBakeValue,
   worldQuality,
-  type GroundMaskData,
 } from './worldMath.ts'
 
 export interface VegetationSystem {
@@ -378,7 +376,6 @@ interface ScatterCfg {
 
 class StreamedScatter {
   mesh: THREE.InstancedMesh
-  private mask: GroundMaskData
   private cfg: ScatterCfg
   private px: Float32Array
   private pz: Float32Array
@@ -391,9 +388,8 @@ class StreamedScatter {
   private dummy = new THREE.Object3D()
   private color = new THREE.Color()
 
-  constructor(mesh: THREE.InstancedMesh, mask: GroundMaskData, cfg: ScatterCfg, seed: number) {
+  constructor(mesh: THREE.InstancedMesh, cfg: ScatterCfg, seed: number) {
     this.mesh = mesh
-    this.mask = mask
     this.cfg = cfg
     this.px = new Float32Array(cfg.capacity)
     this.pz = new Float32Array(cfg.capacity)
@@ -415,12 +411,12 @@ class StreamedScatter {
       const r = Math.sqrt(rng()) * R
       x = cx + Math.cos(a) * r
       z = cz + Math.sin(a) * r
-      if (sampleGroundMask(this.mask, x, z).allow) {
+      if (grassBakeValue(x, z) === 1) {
         ok = true
         break
       }
     }
-    if (!ok && sampleGroundMask(this.mask, x, z).allow) ok = true
+    if (!ok && grassBakeValue(x, z) === 1) ok = true
     this.px[i] = x
     this.pz[i] = z
     if (!ok) {
@@ -434,7 +430,10 @@ class StreamedScatter {
     }
     const dist = Math.hypot(x - cx, z - cz)
     const edgeFade = 1 - THREE.MathUtils.smoothstep(dist, R * 0.82, R)
-    const s = (cfg.scaleMin + rng() * (cfg.scaleMax - cfg.scaleMin)) * (0.55 + 0.45 * edgeFade)
+    const rn = nearestRoad(x, z)
+    const roadHalf = rn.road.width / 2
+    const feather = 0.28 + 0.72 * THREE.MathUtils.smoothstep(rn.d, roadHalf + 0.05, roadHalf + 2.6)
+    const s = (cfg.scaleMin + rng() * (cfg.scaleMax - cfg.scaleMin)) * (0.55 + 0.45 * edgeFade) * feather
     const y = terrainHeightAt(x, z) + cfg.yOffset
     this.dummy.position.set(x, y, z)
     this.dummy.rotation.set(0, rng() * Math.PI * 2, 0)
@@ -514,7 +513,6 @@ export function buildVegetation(tex: WorldTextures, quality: Quality): Vegetatio
   const barkBirch = makeBarkTexture('birch')
   disposables.push(barkBrown, barkBirch)
 
-  const mask = buildGroundMask()
 
   /* ---------------- Trees ---------------- */
   const kinds: TreeKind[] = ['pine', 'birch', 'oak', 'poplar']
@@ -795,15 +793,14 @@ export function buildVegetation(tex: WorldTextures, quality: Quality): Vegetatio
   grassMesh.setColorAt(0, tmpCol)
   const grassScatter = new StreamedScatter(
     grassMesh,
-    mask,
     {
       capacity: grassCap,
       radius: () => worldQuality(currentQuality).grassRadius,
       count: () => worldQuality(currentQuality).grassCount,
-      scaleMin: 0.55,
-      scaleMax: 1.1,
-      aspectY: 0.62,
-      colorBase: [0.96, 0.98, 0.88],
+      scaleMin: 0.48,
+      scaleMax: 0.98,
+      aspectY: 0.66,
+      colorBase: [0.9, 0.94, 0.82],
       colorVar: 0.1,
       batch: 1400,
       yOffset: -0.03,
@@ -838,7 +835,6 @@ export function buildVegetation(tex: WorldTextures, quality: Quality): Vegetatio
   flowerMesh.setColorAt(0, tmpCol)
   const flowerScatter = new StreamedScatter(
     flowerMesh,
-    mask,
     {
       capacity: flowerCap,
       radius: () => worldQuality(currentQuality).grassRadius * 0.62,
@@ -876,7 +872,6 @@ export function buildVegetation(tex: WorldTextures, quality: Quality): Vegetatio
   stoneMesh.setColorAt(0, tmpCol)
   const stoneScatter = new StreamedScatter(
     stoneMesh,
-    mask,
     {
       capacity: stoneCap,
       radius: () => worldQuality(currentQuality).grassRadius * 0.55,

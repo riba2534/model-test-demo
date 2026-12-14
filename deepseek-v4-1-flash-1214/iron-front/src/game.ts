@@ -24,6 +24,7 @@ declare global {
       getBattle(): Battle | null
       getAim(): AimRayResult | null
       getCamera(): THREE.PerspectiveCamera
+      getScene(): THREE.Scene
       getSettings(): Settings
       startBattle(v?: VehicleId): void
       quitToGarage(): void
@@ -33,6 +34,9 @@ declare global {
       teleportPlayer(x: number, z: number, yaw?: number): void
       setPaused(p: boolean): void
       damageTank(tankId: number, amount: number): void
+      setHp(tankId: number, hp: number): void
+      aimAt(tankId: number | null): void
+      getRuntime(): { paused: boolean; sniper: boolean; zoom: number; resultsShown: boolean }
     }
   }
 }
@@ -154,6 +158,8 @@ export async function startGame(): Promise<void> {
   let observedTankId: number | null = null
   let lastAim: AimRayResult | null = null
   let ready = false
+  let lastPauseToggle = -1e9
+  let debugAimTarget: number | null = null
 
   const tmpVec = new THREE.Vector3()
 
@@ -209,6 +215,7 @@ export async function startGame(): Promise<void> {
   function setPaused(p: boolean): void {
     if (state !== 'battle' || resultsShown || !ui) return
     if (paused === p) return
+    lastPauseToggle = performance.now()
     paused = p
     ui.showPause(p)
     audio?.setPaused(p)
@@ -246,6 +253,7 @@ export async function startGame(): Promise<void> {
     lockReleasedForEnd = false
     observedTankId = null
     lastAim = null
+    debugAimTarget = null
     input?.reset()
     lastTime = performance.now()
     state = 'battle'
@@ -317,6 +325,7 @@ export async function startGame(): Promise<void> {
       garageTank.update(garageDummy, dt, finalTime)
       garageTank.root.position.set(0, 0, 0)
       garageTank.root.quaternion.identity()
+      garageTank.root.scale.setScalar(0.68)
     }
     hangar.update(dt, finalTime, camera)
     audio?.update(dt, finalTime, null, camera.position, 0)
@@ -330,12 +339,17 @@ export async function startGame(): Promise<void> {
     const inp = input.consume()
 
     if (inp.escape && !resultsShown && b.phase !== 'ended') {
-      if (paused) setPaused(false)
-      else if (document.pointerLockElement !== canvas) setPaused(true)
+      // Esc unlocks pointer lock, which pauses via pointerlockchange; ignore the echo of that same keypress
+      if (performance.now() - lastPauseToggle > 350) {
+        if (paused) setPaused(false)
+        else setPaused(true)
+      }
     }
 
     if (paused) {
       rig.update(0, finalTime, player, 'third', aimYaw, aimPitch, zoom, 0)
+      camera.updateMatrixWorld()
+      world?.update(0, finalTime, camera)
       renderer.render(battleScene, camera, 0, finalTime)
       return
     }
@@ -354,11 +368,20 @@ export async function startGame(): Promise<void> {
         idx = clamp(idx + (inp.wheel < 0 ? 1 : -1), 0, levels.length - 1)
         zoom = levels[idx]
       }
-      const sens = settings.sensitivity * 0.0021 * (sniper ? 1 / Math.pow(zoom, 0.72) : 1)
-      aimYaw -= inp.mouseDX * sens
-      const dy = settings.invertY ? -inp.mouseDY : inp.mouseDY
-      aimPitch -= dy * sens
-      aimPitch = clamp(aimPitch, sniper ? -0.34 : -0.5, sniper ? 0.34 : 0.52)
+      const dbgTarget = debugAimTarget != null ? findTank(b, debugAimTarget) : undefined
+      if (dbgTarget && dbgTarget.alive) {
+        const dx = dbgTarget.x - player.x
+        const dz = dbgTarget.z - player.z
+        aimYaw = Math.atan2(dx, dz)
+        aimPitch = clamp(Math.atan2(dbgTarget.y + 1.2 - (player.y + 2.2), Math.hypot(dx, dz)), -0.5, 0.52)
+      } else {
+        if (debugAimTarget != null && !dbgTarget) debugAimTarget = null
+        const sens = settings.sensitivity * 0.0021 * (sniper ? 1 / Math.pow(zoom, 0.72) : 1)
+        aimYaw -= inp.mouseDX * sens
+        const dy = settings.invertY ? -inp.mouseDY : inp.mouseDY
+        aimPitch -= dy * sens
+        aimPitch = clamp(aimPitch, sniper ? -0.34 : -0.5, sniper ? 0.34 : 0.52)
+      }
     }
 
     let mode: CameraMode
@@ -392,6 +415,7 @@ export async function startGame(): Promise<void> {
 
     rig.update(dt, finalTime, camTarget, mode, aimYaw, aimPitch, zoom, 0)
     camera.updateMatrixWorld()
+    world?.update(dt, finalTime, camera)
 
     let aim: AimRayResult | null = null
     if (player.alive && b.phase !== 'ended') {
@@ -611,6 +635,7 @@ export async function startGame(): Promise<void> {
     getBattle: () => battle,
     getAim: () => lastAim,
     getCamera: () => camera as THREE.PerspectiveCamera,
+    getScene: () => battleScene,
     getSettings: () => settings,
     startBattle: (v?: VehicleId) => {
       if (v) selectedVehicle = v
@@ -646,5 +671,13 @@ export async function startGame(): Promise<void> {
       const t = battle ? findTank(battle, tankId) : undefined
       if (t && t.alive) t.hp = Math.max(1, t.hp - amount)
     },
+    setHp: (tankId: number, hp: number) => {
+      const t = battle ? findTank(battle, tankId) : undefined
+      if (t && t.alive) t.hp = Math.max(1, Math.min(t.maxHp, hp))
+    },
+    aimAt: (tankId: number | null) => {
+      debugAimTarget = tankId
+    },
+    getRuntime: () => ({ paused, sniper, zoom, resultsShown }),
   }
 }

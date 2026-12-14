@@ -117,8 +117,8 @@ export class Input {
       useRepair: this.repairQueued,
       toggleSniper: this.sniperQueued,
       escape: this.escapeQueued,
-      mouseDX: this.dx,
-      mouseDY: this.dy,
+      mouseDX: Math.max(-160, Math.min(160, this.dx)),
+      mouseDY: Math.max(-160, Math.min(160, this.dy)),
       wheel: this.wheelDelta,
     }
     this.fireQueued = false
