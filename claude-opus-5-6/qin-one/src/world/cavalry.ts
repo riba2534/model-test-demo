@@ -3,11 +3,15 @@ import { person, type Person, type Troupe } from './people.ts'
 import { routeTo, sample, SPINE_HALF_M, type Route } from './routes.ts'
 import { cellZ, CPU, DISK, DISPLAY } from './board.ts'
 
+/** 沿主驰道成建制行进的马队，匀速，不受执行节奏影响 */
+export interface Column { z: number; dir: 1 | -1; speed: number; until: number; riders: Person[]; cols: number }
+
 interface Squad { route: Route; start: number; duration: number; back: boolean; color: number; riders: Person[]; cols: number; done: boolean }
 
 /** 系统总线上的轻骑兵：驰道两侧列队待命，奉令成队出发 */
 export class Cavalry {
   private squads: Squad[] = []
+  private columns: Column[] = []
   private idle: Person[] = []
   private river: { p: Person; route: Route; s: number; speed: number; lane: number; back: boolean }[] = []
   /** 急流强度 0–1：快速执行时驰道上的骑兵密度 */
@@ -48,7 +52,16 @@ export class Cavalry {
     return real + a * m * (1 - m) * (1 - 2 * m) + (length - 2 * real) * e
   }
 
-  clear(): void { this.squads = []; this.river = [] }
+  /** 派一支大队自 z 处沿驰道奔行 seconds 秒。dir 为 1 朝塔，-1 离塔 */
+  charge(z: number, dir: 1 | -1, seconds: number, size = 260, speed = 17): Column {
+    const riders: Person[] = []
+    for (let i = 0; i < size; i++) riders.push(person({ tint: 3, flagR: [3, 1, 3, 6][(i >> 4) & 3]!, flagL: 2, stride: 3, lean: 0.24, yaw: dir > 0 ? 0 : Math.PI, scale: 0.96 + Math.random() * 0.08 }))
+    const c: Column = { z, dir, speed, until: seconds, riders, cols: 13 }
+    this.columns.push(c)
+    return c
+  }
+
+  clear(): void { this.squads = []; this.river = []; this.columns = [] }
 
   update(time: number, clock: number, dt: number): void {
     const out: Person[] = [...this.idle]
@@ -71,6 +84,18 @@ export class Cavalry {
       Object.assign(this.lead, { x: this.o.x, z: this.o.z, dx: s.back ? -this.o.dx : this.o.dx, dz: s.back ? -this.o.dz : this.o.dz, active: k < 1, speed })
     }
     this.squads = this.squads.filter(s => !s.done)
+    for (const c of this.columns) {
+      c.z += c.dir * c.speed * dt; c.until -= dt
+      c.riders.forEach((p, i) => {
+        const row = Math.floor(i / c.cols), col = (i % c.cols) - (c.cols - 1) / 2, drift = Math.sin(time * (0.5 + p.seed * 0.5) + p.seed * 50)
+        p.x = col * 2.9 + (p.seed - 0.5) * 1.5 + drift * 0.35
+        p.z = c.z - c.dir * (row * 4.9 + Math.abs(col) * 0.7 + p.seed * 2.6 + drift * 0.7)
+        p.walk = (c.z * c.dir / 4.4 + p.seed * 7) * Math.PI * 2 * 0.62; p.headYaw = drift * 0.15
+        if (Math.random() < dt * 2.2) this.dust.emit(p.x, 0.15, p.z, 0.9 + Math.random() * 2, 2.2 + Math.random() * 1.4, 0.3)
+        out.push(p)
+      })
+    }
+    this.columns = this.columns.filter(c => c.until > 0)
     // 急流：随机地址间往来的骑兵
     const want = Math.floor(this.flow * 900)
     while (this.river.length < want && this.river.length < 900) {

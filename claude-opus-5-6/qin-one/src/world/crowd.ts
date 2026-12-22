@@ -220,6 +220,8 @@ ${fig.pose}`,
   t.cord=mix(vec3(.38,.03,.02),vec3(.28,.05,.03),h); t.trouser=mix(vec3(.08,.07,.06),vec3(.05,.07,.09),fract(h*7.)); t.flagR=vFlagW.rgb; t.flagL=vFlagB.rgb; t.skin=fract(h*13.); t.wear=fract(h*29.);
   figureSurface(vMat,vRest,normalize(vRestN),vPaint,t,1.,s);
   if(fSnow>0.){ float w=fSnow*smoothstep(.45,.8,s.N.y)*smoothstep(.9,1.5,vHigh)*(vMat==8||vMat==9?0.:1.); s.albedo=mix(s.albedo,vec3(.75,.78,.82),w*.8); }
+  // 入夜后显示旗阵脚下点灯，灯光透过旗面
+  if(man.kind==K_SHOW&&(vMat==8||vMat==9)) s.emissive+=vFlagW.rgb*uTorch*LANTERN*2.2;
   // 前后左右的袍泽彼此遮挡：级联阴影之外用解析近似
   float el=max(uSunDir[0].y,.0)/max(length(uSunDir[0].xz),.05); float lit=1.68-CS*1.25*el; float dense=man.kind==K_LEAVING?.6:1.;
   float self=smoothstep(lit-.22,lit+.16,vP.y); float farMix=smoothstep(70.,125.,vInfo.y); if(fLift.y<=0.) s.sunVis=mix(1.,mix(1.,self,dense),farMix);

@@ -10,7 +10,7 @@ export class Dust {
   private head = 0
   private readonly capacity: number
 
-  constructor(capacity = 4000) {
+  constructor(capacity = 7000) {
     this.capacity = capacity
     const g = new InstancedBufferGeometry(), q = new PlaneGeometry(1, 1)
     g.setAttribute('position', q.attributes.position!); g.setIndex(q.index)

@@ -110,7 +110,7 @@ export async function chapterGates(g: Game, s: Scope): Promise<void> {
 // ———— 二　计算机队列 ————
 
 export async function chapterFormation(g: Game, s: Scope, direct: boolean): Promise<void> {
-  const w = g.world, c = w.court, ui = g.ui, f = w.formation.uniforms, chip = w.chip
+  const w = g.world, c = w.court, ui = g.ui, chip = w.chip
   if (direct) { g.reset(false); w.weather({ ...SKY.morning, el: 0.12 }); w.setFire(0.12, true) }
   ui.clear(); ui.chapter(1); ui.skippable(true); g.music('command')
   g.shoot(S.wide, 20, direct ? 0 : 1.4)
@@ -142,20 +142,7 @@ export async function chapterFormation(g: Game, s: Scope, direct: boolean): Prom
   await s.wait(Math.min(5, Math.max(3.2, len)))
   ui.hush(); g.music('run')
 
-  // 成阵：自塔前向远处推开
-  const wave = g.tween(s, 26, k => { f.fForm.value = k }, true)
-  w.weather(SKY.morning, 26)
-  g.shoot(dolly(shot(0, 306, -20, 0, 60, -800, 50), shot(0, 420, -120, 0, 0, -1300, 50)), 8)
-  await s.wait(6.4)
-  g.shoot(dolly(shot(150, 11, -2880, 40, 0, -2990, 44), shot(96, 5.5, -2925, -10, 1, -3030, 44)), 8)
-  await s.wait(5.6)
-  g.shoot(dolly(shot(-420, 190, -2560, 60, 0, -3260, 44), shot(-180, 330, -2560, 60, 0, -3400, 44)), 9)
-  await s.wait(6.4)
-  g.shoot(dolly(shot(0, 1500, -900, 0, 0, -2600, 46), shot(0, 2500, -1500, 0, 0, -3400, 48)), 12)
-  await wave
-  f.fForm.value = 1
-  g.sound.drum(1); g.sound.cheer(1)
-  await s.wait(1.6)
+  await march(g, s)
 
   // 巡览五处部件
   const zc = cellZ(CPU.v + CPU.h / 2), ram = 65536 * 225
@@ -175,6 +162,26 @@ export async function chapterFormation(g: Game, s: Scope, direct: boolean): Prom
     await s.wait(7.4)
   }
   ui.caption(null)
+}
+
+/** 成阵：自塔前向远处推开 */
+export async function march(g: Game, s: Scope, notes: readonly string[] = []): Promise<void> {
+  const w = g.world, f = w.formation.uniforms, say = (i: number) => { if (notes[i]) g.ui.say('', notes[i]!) }
+  const wave = g.tween(s, 22, k => { f.fForm.value = k }, true)
+  w.weather({ ...SKY.morning, el: 0.15 }, 22)
+  g.film(dolly(shot(0, 306, -20, 0, 60, -800, 50), shot(0, 420, -120, 0, 0, -1300, 50)), 7); say(0)
+  await s.wait(3.6)
+  g.film(dolly(shot(-30, 2.6, -905, -4, 2, -960, 42), shot(-16, 3.4, -925, 14, 2, -985, 44)), 6); say(1)
+  await s.wait(4.2)
+  g.film(dolly(shot(150, 11, -2880, 40, 0, -2990, 46), shot(80, 30, -2910, -30, 0, -3060, 48)), 6.4); say(2)
+  await s.wait(4.8)
+  g.film(dolly(shot(-460, 130, -2500, 40, 0, -3160, 46), shot(-200, 300, -2520, 60, 0, -3400, 46)), 7); say(3)
+  await s.wait(5.2)
+  g.film(dolly(shot(0, 1100, -1100, 0, 0, -2700, 46), shot(0, 2500, -1500, 0, 0, -3400, 48)), 9); say(4)
+  await wave
+  f.fForm.value = 1
+  g.sound.drum(1); g.sound.cheer(1)
+  await s.wait(1.8)
 }
 
 // ———— 三　自检 ————
@@ -287,7 +294,7 @@ async function repair(g: Game, s: Scope, spot: Spot): Promise<void> {
 
 /** 机器待命，玩家自由下诏 */
 export async function ready(g: Game, s: Scope, enter: boolean): Promise<void> {
-  const w = g.world, ui = g.ui, first = g.issued === 0
+  const w = g.world, ui = g.ui
   if (enter && g.conductor.state !== 'done') { g.reset(true); w.setFire(1, true); w.weather(SKY.morning) }
   w.court.pose(w.court.emperor, { raiseR: 0 }, 2)
   if (enter) ui.clear()
@@ -296,17 +303,14 @@ export async function ready(g: Game, s: Scope, enter: boolean): Promise<void> {
   if (enter || !g.director.manual) g.view(0)
   g.open = true
   if (w.stage.pipeline.fade > 0) await g.fadeIn(s, 1)
-  if (first) {
-    ui.say('冯·诺伊曼', '机器听你的了。写一道诏令，或挑一支竹简。')
-    await s.wait(7); ui.hush()
-  }
+  if (enter || g.lesson) { ui.say('冯·诺伊曼', '机器听你的了。写一道诏令，或挑一支竹简。'); await s.wait(6); ui.hush() }
   await s.until(() => false)
 }
 
 // ———— 五　三体 ————
 
 export async function finale(g: Game, s: Scope): Promise<void> {
-  const w = g.world, c = w.court, ui = g.ui, f = w.formation.uniforms, p = w.stage.pipeline
+  const w = g.world, c = w.court, ui = g.ui
   ui.clear(); if (ui.at !== 4) ui.chapter(4)
   ui.skippable(true); g.flow.fast = false
   await g.fadeOut(s, 0.5)
@@ -326,13 +330,21 @@ export async function finale(g: Game, s: Scope): Promise<void> {
   await g.line(s, '始皇', '记下：自今日起，恒纪元。', S.emperor)
   await g.line(s, '信号官', '报！天文台来报，不是一颗。另外两颗，在它后面。', dolly(shot(c.officer.x - 2, c.officer.y + 1.9, c.officer.z - 4.4, c.officer.x, c.officer.y + 1.75, c.officer.z, 34), shot(c.officer.x - 1.4, c.officer.y + 1.9, c.officer.z - 3.6, c.officer.x, c.officer.y + 1.75, c.officer.z, 32)))
 
+  await syzygy(g, s)
+  ui.ending(['三颗太阳连成一线，这一轮文明到此为止。', '大地上留着一台计算机的印子：门、走线、营房，一处不缺。', '很久以后，会有人从这些印子里，重新读出加法。'], () => g.chapter(0), () => g.chapter(3))
+  await s.until(() => false)
+}
+
+/** 三日连珠，引力把人与塔一起提起来。brief 时略去塔上的对白 */
+export async function syzygy(g: Game, s: Scope, brief = false): Promise<void> {
+  const w = g.world, c = w.court, ui = g.ui, f = w.formation.uniforms, p = w.stage.pipeline
   // 三日连珠
   g.music('syzygy'); ui.say('', '三日连珠。')
   w.extra = [{ dx: 0, dy: 0, angular: 0.0095, power: 0.02, tint: new Color(1, 0.72, 0.5) }, { dx: 0, dy: 0, angular: 0.0075, power: 0.02, tint: new Color(1, 0.55, 0.38) }]
   w.weather({ ...SKY.day, el: 0.62, az: 0.12, haze: 0.8, clouds: 0.5, power: 1.1 }, 7)
   // 镜头推近日面：三颗太阳叠成一只眼睛
   const eye = (k: number) => new Vector3(Math.sin(w.sky.az) * Math.cos(w.sky.el), Math.sin(w.sky.el), -Math.cos(w.sky.az) * Math.cos(w.sky.el)).multiplyScalar(1000).add(new Vector3(-40 * k, -70 * (1 - k), 0))
-  void g.director.play((_t, k, o) => { const e = Math.min(1, k * 1.25), q = e * e * (3 - 2 * e); o.pos.set(-3, 301.4, -10); o.look.copy(o.pos).add(eye(q)); o.fov = 46 - 30 * q }, 9.5, 0)
+  g.film((_t, k, o) => { const e = Math.min(1, k * 1.25), q = e * e * (3 - 2 * e); o.pos.set(-3, 301.4, -10); o.look.copy(o.pos).add(eye(q)); o.fov = 46 - 30 * q }, 9.5)
   void g.tween(s, 14, k => {
     const [a, b] = w.extra as [typeof w.extra[0], typeof w.extra[0]], q = Math.min(1, k * 1.9)
     w.sunSize = 0.012 + 0.016 * q
@@ -341,8 +353,11 @@ export async function finale(g: Game, s: Scope): Promise<void> {
     g.director.shake = k * 0.9; g.sound.rumble(k * 0.8)
   }, false).catch(() => {})
   await s.wait(8.4)
-  await g.line(s, '牛顿', '四者连成一线……我们在这条线的顶端。', S.newton)
-  await g.line(s, '冯·诺伊曼', '陛下，您有没有觉得，身子变轻了？', S.neumann)
+  if (brief) ui.hush()
+  else {
+    await g.line(s, '牛顿', '四者连成一线……我们在这条线的顶端。', S.newton)
+    await g.line(s, '冯·诺伊曼', '陛下，您有没有觉得，身子变轻了？', S.neumann)
+  }
 
   // 上升
   ui.hush(); g.flow.fast = false; ui.skippable(false)
@@ -370,7 +385,4 @@ export async function finale(g: Game, s: Scope): Promise<void> {
   await s.wait(9.5, false)
   g.music('end')
   await g.tween(s, 2.6, k => { p.saturation = 1 - 0.75 * k }, false)
-  ui.ending(['三颗太阳连成一线，这一轮文明到此为止。', '大地上留着一台计算机的印子：门、走线、营房，一处不缺。', '很久以后，会有人从这些印子里，重新读出加法。'], () => g.chapter(0), () => g.chapter(3))
-  g.issued = Math.max(g.issued, 1)
-  await s.until(() => false)
 }

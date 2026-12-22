@@ -6,6 +6,10 @@ import type { Formation } from '../world/formation.ts'
 /** 演示节奏：auto 由慢到快，其余固定。数值为每条指令的秒数 */
 export type Pace = 'auto' | 'beat' | 'steady' | 'quick' | 'rush'
 const PACE_SECONDS = { beat: 24, steady: 5.5, quick: 1.3 } as const
+/** 「由缓入急」开头几条军令各用多少秒，之后成批执行。讲解用的细，演示用的短 */
+export const OVERTURE = { lesson: [24, 5.5, 5.5, 1.3, 1.3, 1.3, 1.3, 1.3, 1.3], brisk: [5.5, 1.3, 1.3, 1.3], none: [] } as const satisfies Record<string, readonly number[]>
+/** 成批执行时，旗语每传一人的秒数与两次取样的间隔。波前每秒走约一公里，肉眼正好跟得上 */
+const WAVE = { step: 0.001, every: 0.3 }
 
 type Action = { t: number; run: () => void }
 
@@ -28,6 +32,7 @@ export class Conductor {
   onPhase: ((phase: number, beat: Beat, seconds: number) => void) | null = null
   onDone: (() => void) | null = null
   onFault: ((why: string) => void) | null = null
+  overture: readonly number[] = OVERTURE.lesson
   /** 快速执行的目标总时长（秒） */
   rushSeconds = 16
   readonly machine: Machine
@@ -60,6 +65,9 @@ export class Conductor {
     this.cavalry.clear()
   }
 
+  /** 已执行的比例，按预估条数折算 */
+  get progress(): number { return this.job ? this.machine.stats.instructions / this.job.estimate : 0 }
+
   /** 换节奏。正在细演的一条军令当即落到结果，不必等它演完 */
   setPace(p: Pace): void {
     this.pace = p
@@ -73,10 +81,7 @@ export class Conductor {
   private seconds(): number {
     if (this.pace === 'rush') return 0
     if (this.pace !== 'auto') return PACE_SECONDS[this.pace]
-    if (this.shown === 0) return PACE_SECONDS.beat
-    if (this.shown < 3) return PACE_SECONDS.steady
-    if (this.shown < 9) return PACE_SECONDS.quick
-    return 0
+    return this.overture[this.shown] ?? 0
   }
 
   update(dt: number): void {
@@ -135,19 +140,19 @@ export class Conductor {
   }
 
   private rush(dt: number): void {
-    if (!this.rushing) { this.rushing = true; this.rushTime = 0; this.phase = -1; this.instr = null; this.f.uniforms.fStep.value = 0.00025 }
+    if (!this.rushing) { this.rushing = true; this.rushTime = 0; this.phase = -1; this.instr = null; this.f.uniforms.fStep.value = WAVE.step; this.f.uniforms.fTraceStep.value = WAVE.step }
     this.rushTime += dt
     const m = this.machine, est = this.job!.estimate
     const cap = Math.max(1, (est / this.rushSeconds) * dt * 1.25)
-    const n = Math.max(1, Math.min(cap, est * 0.00002 * Math.exp(this.rushTime * 2.4) + this.rushTime * 2))
+    const n = Math.max(1, Math.min(cap, est * 0.0002 * Math.exp(this.rushTime * 2.4) + this.rushTime * 2))
     const t0 = performance.now()
     let left = Math.floor(n)
     // 单帧执行不超过 7 毫秒，掉帧时宁可晚些算完
     while (left > 0 && !m.halted && !m.fault && performance.now() - t0 < 7) { const c = Math.min(left, 200000), r = m.run(c); this.rushed += r; left -= Math.max(r, 1) }
     this.applyDirty(m.takeDirty(), this.clock)
-    if (this.clock - this.lastSync > 0.09 || this.clock < this.lastSync) {
+    if (this.clock - this.lastSync > WAVE.every || this.clock < this.lastSync) {
       this.lastSync = this.clock
-      this.f.setNets(m.syncGates(), this.clock, 0.1)
+      this.f.setNets(m.syncGates(), this.clock, WAVE.every)
       const p = m.peek(); this.f.setBus((p.word ^ (this.rushed * 2654435761)) >>> 0, p.pc, this.clock)
       if (Math.random() < 0.4) this.f.uniforms.fDisk.value.set(this.clock, 0.8, Math.random(), 0.25)
     }
