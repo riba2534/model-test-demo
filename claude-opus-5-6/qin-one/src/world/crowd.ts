@@ -14,6 +14,8 @@ const TILE = [4, 4, 16, 32] as const
 /** 近处逐人挑选时最多的 4×4 块数；第 2、3 级各自最多的块数 */
 const NEAR_TILES = 6000, FAR_TILES = [2600, 2400] as const
 const ROLL_W = 2048
+/** 成阵途中一个人最多离开站位多远（米） */
+const STRAY = 14 * 1.6 * S
 
 /** 中远处：整块站位一批，由着色器查点名册决定谁在 */
 interface Batch { mesh: Mesh; geometry: InstancedBufferGeometry; tiles: Float32Array; n: number; lod: number; /** x 为点名册起始行，y 为首块在块表中的序号 */ base: IUniform<Vector2> }
@@ -299,17 +301,17 @@ ${fig.pose}`,
   }
 
   /**
-   * 逐人挑选：先以 16×16 的块、再以 4×4 的块按视锥筛，最后逐人判断距离与视锥，把名字记到所穿各件的名单上。
+   * 逐人挑选：先以 16×16 的块、再以 4×4 的块按视锥筛，最后逐人判断距离与视锥（按人此刻的位置，不是站位），把名字记到所穿各件的名单上。
    * far 为特写级与第 0、1 级的最远距离；from 为起用的级（投影不用特写级）。
    */
   private pick(racks: Rack[], roll: Roll, eye: Vector3, far: readonly [number, number, number], from: 0 | 1): void {
     for (const r of racks) for (const l of r.rails) for (const q of l) q.n = 0
-    const max = far[2], h2 = max * max - eye.y * eye.y, F = this.frustum, s = this.sphere, live = this.formation.uniforms.fForm.value >= 1, lift = this.formation.uniforms.fLift.value.y > 0
+    const max = far[2], h2 = max * max - eye.y * eye.y, F = this.frustum, s = this.sphere, live = this.formation.uniforms.fForm.value >= 1, astray = !live || this.formation.uniforms.fLift.value.y > 0, slack = live ? 0 : STRAY, o = this.off.set(0, 0, 0), reach = astray ? 2.7 : 1.75 // 升空时人在翻转，旗梢扫得更远
     if (h2 > 0) {
       const R = Math.sqrt(h2), big = 16 * S, u0 = Math.max(0, Math.floor(worldU(eye.x - R) / 16)), u1 = Math.min(CELLS / 16 - 1, Math.floor(worldU(eye.x + R) / 16)), v0 = Math.max(0, Math.floor(worldV(eye.z + R) / 16)), v1 = Math.min(CELLS / 16 - 1, Math.floor(worldV(eye.z - R) / 16)), side = CELLS / 4
       const occ = live ? this.occupied : [], masks = live ? this.masks : null, tiles = this.tiles
       let k = 0
-      const seen = (x: number, z: number, half: number): boolean => { const top = this.rise(x, z, half), d = Math.sqrt((x - eye.x) ** 2 + (z - eye.z) ** 2 + eye.y * eye.y); s.center.set(x, 1.35 + top / 2, z); s.radius = half + 1.7 + top * 0.62; return d - half <= max && F.intersectsSphere(s) }
+      const seen = (x: number, z: number, half: number): boolean => { const top = this.rise(x, z, half), d = Math.sqrt((x - eye.x) ** 2 + (z - eye.z) ** 2 + eye.y * eye.y); s.center.set(x, 1.35 + top / 2, z); s.radius = half + 1.7 + slack + top * 0.62; return d - half <= max && F.intersectsSphere(s) }
       for (let v = v0; v <= v1; v++) for (let u = u0; u <= u1; u++) {
         if (occ[2] && !occ[2][v * (CELLS / 16) + u]) continue
         if (!seen((u + 0.5) * big - 3000, BOARD_Z0 - (v + 0.5) * big, big * 0.7072)) continue
@@ -326,13 +328,36 @@ ${fig.pose}`,
           if (!(m >> i & 1)) continue
           const u = a * 4 + (i & 3), v = b * 4 + (i >> 2), x = (u - cx + 0.5) * S - fr.x, z = -((v - cy + 0.5) * S) - fr.z, d = Math.sqrt(x * x + z * z + fr.y * fr.y)
           if (d >= max) continue
-          if (!lift) { s.center.set((u + 0.5) * S - 3000, 1.35, BOARD_Z0 - (v + 0.5) * S); s.radius = 1.75; if (!F.intersectsSphere(s)) continue }
-          const scribe = v >= DISK.v, level = Math.max(from, d < far[0] ? 0 : d < far[1] ? 1 : 2), { costume, rails: { [level]: rails } } = racks[scribe ? 1 : 0]!
-          for (const p of costume.pick(cellHash(u + DRESS_AT[0], v + DRESS_AT[1]), cellHash(u + 17, v + 71))) { const r = rails![p]!, o = r.n * 4, q = r.men.array as Uint16Array; if (o >= q.length) continue; q[o] = u; q[o + 1] = v; q[o + 2] = rx + (i & 3); q[o + 3] = ry + (i >> 2); r.n++ }
+          if (astray) this.stray(u, v)
+          s.center.set((u + 0.5) * S - 3000 + o.x, 1.35 + o.y, BOARD_Z0 - (v + 0.5) * S + o.z); s.radius = reach
+          if (!F.intersectsSphere(s)) continue
+          const near = astray ? s.center.distanceTo(eye) : d, scribe = v >= DISK.v, level = Math.max(from, near < far[0] ? 0 : near < far[1] ? 1 : 2), { costume, rails: { [level]: rails } } = racks[scribe ? 1 : 0]!
+          const worn = costume.pick(cellHash(u + DRESS_AT[0], v + DRESS_AT[1]), cellHash(u + 17, v + 71))
+          // 名单满了就整个人不画，免得缺手少脚
+          if (worn.some(p => rails![p]!.n >= rails![p]!.men.count)) continue
+          for (const p of worn) { const r = rails![p]!; r.men.setXYZW(r.n++, u, v, rx + (i & 3), ry + (i >> 2)) }
         }
       }
     }
     for (const r of racks) for (const l of r.rails) for (const q of l) { q.geometry.instanceCount = q.n; q.mesh.visible = q.n > 0; if (q.n) { q.men.clearUpdateRanges(); q.men.addUpdateRange(0, q.n * 4); q.men.needsUpdate = true } }
+  }
+
+  private readonly off = new Vector3()
+  /** 成阵、升空途中，这个站位上的人离开站位多远。与着色器里的 formShift、fly 是同一套算式 */
+  private stray(u: number, v: number): void {
+    const f = this.formation.uniforms, form = f.fForm.value, rise = f.fLift.value, o = this.off.set(0, 0, 0)
+    if (form < 1) {
+      const k = Math.min(1, Math.max(0, (form * 1.32 - Math.hypot(u - CELLS / 2, v) / 6870) / 0.32 + (cellHash(u, v) - 0.5) * 0.05))
+      if (k > 0 && k < 1) {
+        const gu = u >> 4, gv = v >> 4, a = cellHash(gu, gv) * Math.PI * 2, stays = this.masks && this.masks[(v >> 2) * (CELLS / 4) + (u >> 2)]! >> ((v & 3) * 4 + (u & 3)) & 1
+        const far = (5 + 9 * cellHash(gu + 7, gv + 7)) * (stays ? Math.sin(k * Math.PI) : 1.6 * k) * S
+        if (Math.abs(Math.cos(a)) > 0.7) o.x = Math.sign(Math.cos(a)) * far; else o.z = -Math.sign(Math.sin(a)) * far
+      }
+    }
+    if (rise.y > 0) {
+      const h1 = cellHash(u + 37, v + 11), t = Math.max(0, rise.x - cellHash(u, v) * 5 - Math.hypot(u - CELLS / 2, v - CELLS / 2) * 0.0009), y = t * t * (0.35 + 0.5 * h1) * rise.y
+      o.x += Math.sin(h1 * 40 + t * 0.2) * y * 0.12; o.y = y; o.z += Math.cos(cellHash(u + 5, v + 83) * 40 + t * 0.17) * y * 0.12
+    }
   }
 
   /** 升空时一块站位里的人散布在地面到这个高度之间（与着色器中 lift 的上限一致） */
@@ -346,7 +371,7 @@ ${fig.pose}`,
 
   private fill(b: Batch, eye: Vector3, near: number, far: number, scribe: boolean, roll = this.roll): void {
     const n = b.n, w = n * S, half = w * 0.7072 + 3
-    const arr = b.tiles, max = arr.length / 2, occ = this.formation.uniforms.fForm.value >= 1 ? this.occupied[b.lod] : undefined, side = CELLS / n
+    const live = this.formation.uniforms.fForm.value >= 1, arr = b.tiles, max = arr.length / 2, occ = live ? this.occupied[b.lod] : undefined, slack = live ? 0 : STRAY, side = CELLS / n
     let k = 0
     const h2 = far * far - eye.y * eye.y
     if (h2 > 0) {
@@ -363,7 +388,7 @@ ${fig.pose}`,
           const dx = x - eye.x, dz = z - eye.z, d = Math.sqrt(dx * dx + dz * dz + eye.y * eye.y)
           if (d - half > far || d + half < near) continue
           const top = this.rise(x, z, half)
-          s.center.set(x, 1.3 + top / 2, z); s.radius = half + top * 0.62
+          s.center.set(x, 1.3 + top / 2, z); s.radius = half + slack + top * 0.62
           if (!this.frustum.intersectsSphere(s)) continue
           arr[k * 2] = u; arr[k * 2 + 1] = v; k++
         }

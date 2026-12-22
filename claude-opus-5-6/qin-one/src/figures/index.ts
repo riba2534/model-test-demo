@@ -7,14 +7,18 @@ import type { CastId } from './catalog.ts'
 import { decode, unpack } from './pack.ts'
 import type { FigureMesh, Sculpt } from './types.ts'
 
-
 async function pull(url: string, onProgress?: (k: number) => void): Promise<Uint8Array> {
   const res = await fetch(url)
   if (!res.ok || !res.body) throw new Error(`人物模型没有取到（${res.status}）`)
   const total = Number(res.headers.get('content-length')) || 2e6
   let got = 0
-  const count = new TransformStream<Uint8Array<ArrayBuffer>, Uint8Array<ArrayBuffer>>({ transform(c, out) { got += c.length; onProgress?.(Math.min(0.95, got / total)); out.enqueue(c) } })
-  return new Uint8Array(await new Response(res.body.pipeThrough(count).pipeThrough(new DecompressionStream('gzip'))).arrayBuffer())
+  const parts: Uint8Array<ArrayBuffer>[] = [], from = res.body.getReader()
+  for (let r; !(r = await from.read()).done;) { parts.push(r.value); got += r.value.length; onProgress?.(Math.min(0.95, got / total)) }
+  const packed = new Blob(parts)
+  if (typeof DecompressionStream === 'function') return new Uint8Array(await new Response(packed.stream().pipeThrough(new DecompressionStream('gzip'))).arrayBuffer())
+  // Safari 16.4 之前没有内置的解压
+  const { gunzipSync } = await import('three/examples/jsm/libs/fflate.module.js')
+  return gunzipSync(new Uint8Array(await packed.arrayBuffer()))
 }
 /** 开演所需的各级 */
 export async function loadFigures(onProgress?: (k: number) => void): Promise<FigureLibrary> {
