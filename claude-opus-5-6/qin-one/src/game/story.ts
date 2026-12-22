@@ -351,7 +351,7 @@ export async function finale(g: Game, s: Scope): Promise<void> {
   g.ticker = dt => {
     strength = Math.min(1, strength + dt * 0.08); up += dt
     f.fLift.value.set(up, 0.6 + strength * 0.8); w.crack = Math.min(1, up / 16); if (up > 4) c.lift(dt, strength * 2.4)
-    g.director.shake = 1.2; g.sound.rumble(0.8 + 0.2 * Math.sin(up))
+    g.director.shake = 1.2; g.sound.rumble(up > 15 && up < 26 ? 1 : 0.62 + 0.06 * Math.sin(up))
     w.sky.haze = Math.max(0.12, 1 - up * 0.05); w.sky.stars = Math.min(0.9, Math.max(0, up - 7) * 0.09); w.sky.clouds = Math.max(0, 0.5 - up * 0.04)
   }
   const cu = cellX(CPU.u + 420), cv = cellZ(CPU.v + 300)
@@ -362,6 +362,7 @@ export async function finale(g: Game, s: Scope): Promise<void> {
   ui.say('', '几千万人离开地面，像倒流的雨。')
   await s.wait(8, false)
   g.shoot(dolly(shot(-640, 250, -900, 0, 190, -60, 44), shot(-520, 420, -860, 0, 330, -60, 44)), 10)
+  g.sound.drum(1)
   ui.say('冯·诺伊曼', '……陛下，我想到了，用电！用电做门，那样的机器只要一幢小楼……')
   await s.wait(7.6, false)
   ui.hush()
