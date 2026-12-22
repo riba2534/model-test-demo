@@ -77,7 +77,7 @@ async function boot(): Promise<void> {
       game.update(dt)
       world.render(game.conductor.clock, dt)
       if (frames++ > 90 && ms < 400) world.adapt(ms)
-      if (frames === 3) document.title = '秦一号 · QIN ONE'
+      if (frames === 3) document.title = '万旗 · MYRIAD BANNERS'
     })
     const jump = new URLSearchParams(location.search).get('chapter')
     if (jump) game.chapter(Number(jump) - 1); else game.title()

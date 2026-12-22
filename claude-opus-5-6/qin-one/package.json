@@ -1,5 +1,5 @@
 {
-  "name": "qin-one",
+  "name": "myriad-banners",
   "version": "1.0.0",
   "private": true,
   "type": "module",
@@ -9,7 +9,7 @@
     "build": "npm run check && vite build",
     "test": "node --test test/*.test.ts",
     "preview": "vite preview",
-    "deploy": "npm run build && npx wrangler pages deploy dist --project-name claude-opus-5-6-qin-one --branch main"
+    "deploy": "npm run build && npx wrangler pages deploy dist --project-name claude-opus-5-6-myriad-banners --branch main"
   },
   "dependencies": {
     "@fontsource/ma-shan-zheng": "^5.3.2",

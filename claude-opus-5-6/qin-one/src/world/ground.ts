@@ -3,6 +3,7 @@ import { BUMP, surfaceMaterial, type LitMaterial } from '../render/lit.ts'
 import { NOISE } from '../render/shared.ts'
 import { FORMATION, type Formation } from './formation.ts'
 import { CPU } from './board.ts'
+import { riverX } from './river.ts'
 
 /**
  * 地面与远处的方阵。
@@ -47,7 +48,7 @@ export class Ground {
 ${NOISE}
 ${FORMATION}
 void main(){ ivec2 c=ivec2(uOrigin+floor(gl_FragCoord.xy)*uScale+floor(uScale*.5)); Man m=manAt(c,true); float up=max(m.white,m.black);
-  vec3 f; float a; if(m.kind==K_CHIP||m.kind==K_TRACE){ f=vec3(.82,.79,.72)*m.white+vec3(.012)*m.black; a=up; } else { f=m.color*up; a=up*(m.kind==K_SHOW?1.:.85); }
+  vec3 f; float a; if(m.kind==K_CHIP||m.kind==K_TRACE){ f=vec3(.86,.56,.17)*m.white+vec3(.018,.075,.27)*m.black; a=up; } else { f=m.color*up; a=up*(m.kind==K_SHOW?1.:.85); }
   if(m.glow>0.){ f=mix(f,vec3(1.,.5,.05),m.glow); a=max(a,m.glow); }
   bool on=m.kind!=K_NONE; vec3 r=on?robeOf(c,m):vec3(0); if(on){ float keep=m.kind==K_LEAVING?smoothstep(.96,.86,m.form):1.; r=mix(r,vec3(.05,.037,.03),m.kind==K_SCRIBE?.15:.5)*keep; oBody=vec4(sqrt(r),keep); } else oBody=vec4(0);
   oFlag=vec4(sqrt(f),a); }`,
@@ -96,7 +97,9 @@ function terrain(): BufferGeometry {
     let n = 0, a = 1, f = 1 / 5200
     for (let i = 0; i < 6; i++) { n += a * Math.abs(noise(x * f + 31, z * f + 17) * 2 - 1); a *= 0.5; f *= 2.03 }
     const r = Math.max(0, 1.55 - n)
-    return k * k * (r * 150 + noise(x / 900, z / 900) * 50) + far * r * r * 900
+    // 衍河穿过的谷地保持平坦
+    const q = Math.min(1, Math.max(0, (Math.abs(x - riverX(z)) - 700) / 2400)), valley = q * q * (3 - 2 * q)
+    return valley * (k * k * (r * 150 + noise(x / 900, z / 900) * 50) + far * r * r * 900)
   }
   for (let i = 0; i < rings.length; i++) for (let j = 0; j <= seg; j++) {
     const a = (j / seg) * Math.PI * 2, x = cx + Math.sin(a) * rings[i]!, z = cz + Math.cos(a) * rings[i]!, y = height(x, z)

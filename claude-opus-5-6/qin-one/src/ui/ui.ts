@@ -45,8 +45,8 @@ export interface Handlers {
   close(): void
   tap(kind: 'hover' | 'click' | 'confirm' | 'error' | 'type'): void
 }
-export const CHAPTERS = ['三人成门', '计算机队列', '自检', '下诏', '三体'] as const
-export const VIEWS = ['塔顶', '木鸢', '中军', '驰道', '阵中', '显示', '随军'] as const
+export const CHAPTERS = ['认旗', '列阵', '试水', '下令', '洪峰'] as const
+export const VIEWS = ['台顶', '高天', '中军', '驰道', '阵中', '旗幕', '随军'] as const
 const PACES: [Pace, string][] = [['auto', '由缓入急'], ['beat', '逐拍'], ['steady', '徐行'], ['quick', '疾行'], ['rush', '全速']]
 const PHASES = ['取令', '译令', '取数', '演算', '访存', '归档']
 
@@ -58,7 +58,7 @@ export class UI {
   private readonly cap = h('div', 'caption')
   private readonly tagsBox = h('div', 'tags')
   private readonly table = h('div', 'gate')
-  private readonly hold_ = button('hold', '长按举剑')
+  private readonly hold_ = button('hold', '长按擂鼓')
   private readonly composer = h('div', 'composer')
   private readonly input = h('input')
   private readonly samples = h('div', 'samples')
@@ -98,9 +98,9 @@ export class UI {
 
   // ———— 片头 ————
 
-  /** 开场的部署进度：一排旗由白翻黑 */
+  /** 开场的部署进度：一排旗由黄翻蓝 */
   loading(): { set(p: number, label: string): void; fail(text: string): void; done(): Promise<void> } {
-    const flags = Array.from({ length: 40 }, () => h('i')), label = h('p', '', '列阵'), box = h('div', 'boot', h('div', 'boot-name', '秦一号'), h('div', 'boot-flags', ...flags), label)
+    const flags = Array.from({ length: 40 }, () => h('i')), label = h('p', '', '列阵'), box = h('div', 'boot', h('div', 'boot-name', '万旗'), h('div', 'boot-flags', ...flags), label)
     this.root.append(box)
     return {
       set: (p, t) => { flags.forEach((f, i) => f.classList.toggle('on', i < p * flags.length)); label.textContent = t },
@@ -110,12 +110,12 @@ export class UI {
   }
 
   title(): void {
-    const story = button('slip big', '登塔', h('b', '', '登塔'), h('span', '', '从三名士兵讲起')), free = button('slip big', '直接下诏', h('b', '', '下诏'), h('span', '', '机器已就绪'))
+    const story = button('slip big', '登台', h('b', '', '登台'), h('span', '', '从一道水闸讲起')), free = button('slip big', '直接下令', h('b', '', '下令'), h('span', '', '机器已就绪'))
     const box = h('section', 'title',
-      h('h1', '', '秦一号'),
-      h('div', 'title-lines', h('p', '', '始皇帝的大军，排成一台计算机。'), h('p', '', '每一面旗，是一个比特。')),
+      h('h1', '', '万旗'),
+      h('div', 'title-lines', h('p', '', '大河将汛，沧国把一座城的人排成算阵。'), h('p', '', '一面旗记一位数，万面旗推一条河。')),
       h('div', 'title-go', story, free),
-      h('footer', '', '取材自刘慈欣《三体》，非官方同人作品。戴上耳机更好。'))
+      h('footer', '', '原创作品，人物与国名均为虚构。戴上耳机更好。'))
     const go = (k: 'story' | 'free') => { this.on.tap('confirm'); box.classList.add('out'); setTimeout(() => box.remove(), 900); this.on.start(k) }
     story.onclick = () => go('story'); free.onclick = () => go('free')
     this.root.append(box)
@@ -158,17 +158,17 @@ export class UI {
     const flag = (b: 0 | 1 | null) => h('i', `flag ${b === null ? 'none' : b ? 'black' : 'white'}`)
     const rows = v.out.map((o, i) => {
       const a = (i >> 1) as 0 | 1, b = (i & 1) as 0 | 1
-      const cell = button('cell', `第 ${i + 1} 行，出举${o === null ? '未定' : o ? '黑旗' : '白旗'}，点按更换`, flag(o), h('em', '', o === null ? '待定' : o ? '黑' : '白'))
+      const cell = button('cell', `第 ${i + 1} 行，田头举${o === null ? '未定' : o ? '蓝旗' : '黄旗'}，点按更换`, flag(o), h('em', '', o === null ? '待定' : o ? '蓝' : '黄'))
       cell.disabled = v.locked
       cell.onclick = e => { e.stopPropagation(); act.cell(i) }
-      const r = h('div', `row${i === v.active ? ' active' : ''}${i === v.wrong ? ' wrong' : ''}`, h('span', '', flag(a), h('em', '', a ? '黑' : '白')), h('span', '', flag(b), h('em', '', b ? '黑' : '白')), cell)
+      const r = h('div', `row${i === v.active ? ' active' : ''}${i === v.wrong ? ' wrong' : ''}`, h('span', '', flag(a), h('em', '', a ? '蓝' : '黄')), h('span', '', flag(b), h('em', '', b ? '蓝' : '黄')), cell)
       r.onclick = () => { if (!v.locked) act.row(i) }
       return r
     })
     const go = button('seal wide', '操演', '操演')
     go.disabled = v.locked || v.out.includes(null)
     go.onclick = () => act.drill()
-    this.table.replaceChildren(h('div', 'gate-name', h('h3', '', v.name), h('p', '', v.rule)), h('div', 'gate-table', h('div', 'row headrow', h('span', '', '入一'), h('span', '', '入二'), h('span', '', '出')), ...rows), go)
+    this.table.replaceChildren(h('div', 'gate-name', h('h3', '', v.name), h('p', '', v.rule)), h('div', 'gate-table', h('div', 'row headrow', h('span', '', '甲闸'), h('span', '', '乙闸'), h('span', '', '田头')), ...rows), go)
   }
 
   /** 长按。返回松手函数由调用方轮询 progress */
@@ -217,10 +217,10 @@ export class UI {
 
   private buildComposer(): void {
     const form = h('form', 'edict'), seal = h('button', 'seal', '颁')
-    seal.type = 'submit'; seal.setAttribute('aria-label', '颁诏')
-    this.input.maxLength = 48; this.input.placeholder = '写下诏令，例如：算 365×24'; this.input.setAttribute('aria-label', '诏令'); this.input.autocomplete = 'off'; this.input.spellcheck = false; this.input.enterKeyHint = 'send'
+    seal.type = 'submit'; seal.setAttribute('aria-label', '颁令')
+    this.input.maxLength = 48; this.input.placeholder = '写下令书，例如：算 365×24'; this.input.setAttribute('aria-label', '令书'); this.input.autocomplete = 'off'; this.input.spellcheck = false; this.input.enterKeyHint = 'send'
     this.input.oninput = () => this.on.tap('type')
-    form.append(h('i', 'roller'), h('span', 'zhao', '诏'), this.input, seal, h('i', 'roller'))
+    form.append(h('i', 'roller'), h('span', 'zhao', '令'), this.input, seal, h('i', 'roller'))
     form.onsubmit = e => { e.preventDefault(); const t = this.input.value.trim(); if (t) { this.input.blur(); this.on.issue(t) } else this.input.focus() }
     this.composer.append(this.samples, form)
     for (const [p, name] of PACES) { const b = button('', name, name); b.dataset.p = p; b.onclick = () => { this.on.tap('click'); this.setPace(p); this.on.pace(p) }; this.paceBox.append(b) }
@@ -295,7 +295,7 @@ export class UI {
   // ———— 菜单 ————
 
   private buildHead(): void {
-    const mark = button('mark', '菜单', h('span', '', '秦一'), h('span', '', '号')), mute = button('txt', '静音', '有声')
+    const mark = button('mark', '菜单', h('span', '', '万'), h('span', '', '旗')), mute = button('txt', '静音', '有声')
     mark.onclick = () => { this.on.tap('click'); this.toggleMenu() }
     mute.onclick = () => { this.muted = !this.muted; mute.textContent = this.muted ? '无声' : '有声'; this.pushVolume() }
     this.head.append(mark, this.headName, mute)
@@ -306,7 +306,7 @@ export class UI {
     this.menu.append(h('div', 'paper',
       h('h3', '', '章节'), h('div', 'chaps', ...CHAPTERS.map((c, i) => { const b = button('slip', c, h('small', '', '一二三四五'[i]!), h('b', '', c)); b.onclick = () => { this.on.tap('confirm'); this.toggleMenu(false); this.on.chapter(i) }; return b })),
       h('h3', '', '画质'), seg, h('h3', '', '声音'), slide('总音量', 'master'), slide('配乐', 'music'),
-      h('h3', '', '操作'), h('ul', '', ...['拖动转动视角，滚轮或双指缩放', 'W A S D 或右键拖动平移', '1–7 换视角，回车写诏令', '空格跳过对白，P 暂停，H 隐藏界面'].map(t => h('li', '', t))), x))
+      h('h3', '', '操作'), h('ul', '', ...['拖动转动视角，滚轮或双指缩放', 'W A S D 或右键拖动平移', '1–7 换视角，回车写令书', '空格跳过对白，P 暂停，H 隐藏界面'].map(t => h('li', '', t))), x))
     this.menu.onclick = e => { if (e.target === this.menu) this.toggleMenu(false) }
   }
   toggleMenu(on = this.menu.hidden): void { this.menu.hidden = !on }
@@ -320,7 +320,7 @@ export class UI {
   }
 
   ending(lines: string[], again: () => void, free: () => void): void {
-    const a = button('slip big', '再入', h('b', '', '再入'), h('span', '', '回到长夜将尽时')), b = button('slip big', '下诏', h('b', '', '下诏'), h('span', '', '继续使唤这台机器'))
+    const a = button('slip big', '再入', h('b', '', '再入'), h('span', '', '回到汛期之前')), b = button('slip big', '下令', h('b', '', '下令'), h('span', '', '继续使唤这台机器'))
     const box = h('section', 'ending', ...lines.map((l, i) => { const p = h('p', '', l); p.style.animationDelay = `${0.6 + i * 2.6}s`; return p }), h('div', 'title-go', a, b))
     ;(box.lastElementChild as HTMLElement).style.animationDelay = `${1 + lines.length * 2.6}s`
     a.onclick = () => { this.on.tap('confirm'); box.remove(); again() }; b.onclick = () => { this.on.tap('confirm'); box.remove(); free() }

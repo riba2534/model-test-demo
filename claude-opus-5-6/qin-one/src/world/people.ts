@@ -21,15 +21,15 @@ export function person(p: Partial<Person>): Person {
 
 /** 服色：袍、甲、绦、袴 */
 export const TINTS: { robe: string; armor: string; cord: string; trouser: string }[] = [
-  { robe: '#5e1c14', armor: '#2a211d', cord: '#a3241a', trouser: '#3d3a36' }, // 0 步卒
-  { robe: '#3a2c24', armor: '#332720', cord: '#8a3020', trouser: '#3c3f45' }, // 1 合唱
+  { robe: '#8a5a2c', armor: '#1c3444', cord: '#b9793a', trouser: '#4a4538' }, // 0 步卒
+  { robe: '#2f4a52', armor: '#22323a', cord: '#c08a4a', trouser: '#3f4644' }, // 1 合唱
   { robe: '#7d7365', armor: '#4a4036', cord: '#5b5146', trouser: '#54504a' }, // 2 文吏
-  { robe: '#54331f', armor: '#30241c', cord: '#9c2b1c', trouser: '#4a3a2a' }, // 3 轻骑
-  { robe: '#17130f', armor: '#1b1613', cord: '#8f1f17', trouser: '#6d1a13' }, // 4 始皇
-  { robe: '#2c3038', armor: '#3a3e46', cord: '#5a1f1f', trouser: '#2b2f36' }, // 5 冯·诺伊曼
-  { robe: '#43291f', armor: '#6b4a2c', cord: '#c9b48a', trouser: '#3b3026' }, // 6 牛顿
-  { robe: '#6b1b14', armor: '#39302a', cord: '#c08a2e', trouser: '#2c2a2a' }, // 7 信号官
-  { robe: '#6a2c18', armor: '#3a2a20', cord: '#a62a1a', trouser: '#40362c' }, // 8 鼓手
+  { robe: '#6d5230', armor: '#24404c', cord: '#b9793a', trouser: '#4a4030' }, // 3 轻骑
+  { robe: '#3d5a58', armor: '#6b5a3a', cord: '#b98a4a', trouser: '#3a3d38' }, // 4 水正陆衡
+  { robe: '#a9824a', armor: '#5d4a2e', cord: '#2f5a6a', trouser: '#4a4a40' }, // 5 算师阿筹
+  { robe: '#c9c0a8', armor: '#8a8068', cord: '#2f5a6a', trouser: '#77705e' }, // 6 沧君
+  { robe: '#24566a', armor: '#2a3a40', cord: '#d09a42', trouser: '#2f3432' }, // 7 旗官
+  { robe: '#7a4e28', armor: '#2c3c40', cord: '#c08a4a', trouser: '#40403a' }, // 8 鼓手
 ]
 
 interface Bucket { mesh: Mesh; geometry: InstancedBufferGeometry; pos: InstancedBufferAttribute; pose: InstancedBufferAttribute; poseB: InstancedBufferAttribute; misc: InstancedBufferAttribute; count: number }

@@ -202,7 +202,7 @@ ${fig.pose}`,
   vec3 off=rel+p+vec3((h0-.5)*.16+shift.x*CS,lift,(h1-.5)*.16-shift.y*CS)+fly;
   vHigh=position.y; vRest=position; vRestN=normal; vPaint=aPaint; vMat=int(aRig.w); vCell=cell;
   bool dual=man.kind==K_CHIP||man.kind==K_TRACE;
-  vFlagW=vec4(dual?vec3(.82,.79,.72):man.color,1.); vFlagB=vec4(dual?vec3(.012,.012,.014):man.color,1.);
+  vFlagW=vec4(dual?vec3(.86,.56,.17):man.color,1.); vFlagB=vec4(dual?vec3(.018,.075,.27):man.color,1.);
   if(man.kind==K_RESERVE||man.kind==K_LEAVING||man.kind==K_SCRIBE){ vFlagW.rgb=vec3(.7,.66,.58); vFlagB.rgb=vec3(.015); }
   vInfo=vec4(float(man.kind)+.125*float(man.block),man.busy,man.glow,dist);
   P=off+uCam; N=normalize(n);

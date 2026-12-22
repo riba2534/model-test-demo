@@ -11,12 +11,12 @@ const ease = (a: number, b: number, k: number) => a + (b - a) * k
 /** 旗语：每一拍左右两旗的举落 */
 const SEMAPHORE = [[1, 0], [0, 1], [1, 1], [0.55, 1], [1, 0.55], [0, 0.6], [0.6, 0], [0.55, 0.55]] as const
 
-/** 塔上诸人：始皇、两位西洋学者、信号官、旗手、合唱士兵、鼓手，以及演示门部件的三名士兵 */
+/** 塔上诸人：水正陆衡、算师阿筹、沧君、旗官、旗手、合唱士兵、鼓手，以及演示门部件的三名士兵 */
 export class Court {
   readonly group = new Group()
-  readonly emperor: Person
-  readonly neumann: Person
-  readonly newton: Person
+  readonly warden: Person
+  readonly reckoner: Person
+  readonly ruler: Person
   readonly officer: Person
   /** 演示门部件的三人：入一、入二、出 */
   readonly trio: [Person, Person, Person]
@@ -38,9 +38,9 @@ export class Court {
     const make = (k: FigureKind, cap: number, ranges: number[]) => { const t = new Troupe(k, lib[k].map(toGeometry), glsl, cap, ranges, shared); this.group.add(t.group); return t }
     const at = (v: Vector3, p: Partial<Person>) => person({ x: v.x, y: v.y, z: v.z, yaw: Math.PI, ...p })
     const a = m.anchors
-    this.emperor = at(a.emperor, { tint: 4, seed: 0.31, flagR: 1 })
-    this.neumann = at(a.neumann, { tint: 5, seed: 0.52, yaw: Math.PI * 0.86 })
-    this.newton = at(a.newton, { tint: 6, seed: 0.13, yaw: Math.PI * 1.12 })
+    this.warden = at(a.emperor, { tint: 4, seed: 0.31, flagR: 1 })
+    this.reckoner = at(a.neumann, { tint: 5, seed: 0.52, yaw: Math.PI * 0.86 })
+    this.ruler = at(a.newton, { tint: 6, seed: 0.13, yaw: Math.PI * 1.12 })
     this.officer = person({ x: a.emperor.x + 13.5, y: m.heightAt(a.emperor.x + 13.5, a.emperor.z - 9), z: a.emperor.z - 9, yaw: Math.PI, tint: 7, seed: 0.77, flagR: 3, flagL: 6 })
     // 三人都面朝塔心听令：两名入在前，出在后居中，看着前面两人高举的旗
     const d = a.drill, tri = (x: number, z: number, p: Partial<Person>) => person({ x: d.x + x, y: m.heightAt(d.x + x, d.z + z), z: d.z + z, yaw: 0, tint: 0, ...p })
@@ -48,7 +48,7 @@ export class Court {
     this.signals = a.signals.map((v, i) => at(v, { tint: 7, seed: (i * 0.618) % 1, flagR: 3, flagL: 6, scale: 1.05 }))
     this.choir = a.choir.map((v, i) => at(v, { tint: 1, seed: (i * 0.618) % 1, flagR: 3, flagL: 3 }))
     this.drummers = a.drums.map((v, i) => { return person({ x: v.x, y: v.y, z: v.z, yaw: Math.PI, tint: 8, seed: i * 0.23 }) })
-    const heroes = [[make('emperor', 1, [26, 900]), [this.emperor]], [make('neumann', 1, [26, 900]), [this.neumann]], [make('newton', 1, [26, 900]), [this.newton]], [make('officer', 32, [26, 1600]), [this.officer, ...this.signals]], [make('drummer', 8, [26, 900]), this.drummers]] as [Troupe, Person[]][]
+    const heroes = [[make('emperor', 1, [26, 900]), [this.warden]], [make('neumann', 1, [26, 900]), [this.reckoner]], [make('newton', 1, [26, 900]), [this.ruler]], [make('officer', 32, [26, 1600]), [this.officer, ...this.signals]], [make('drummer', 8, [26, 900]), this.drummers]] as [Troupe, Person[]][]
     for (const [t, p] of heroes) t.people = p
     this.soldiers = make('soldier', 1000, [16, 60, 200, 1800])
     this.soldiers.people = [...this.trio, ...this.choir]
@@ -57,7 +57,7 @@ export class Court {
   }
 
   private readonly home: { p: Person; v: Person }[] = []
-  /** 诸人回到原位，放下旗与剑 */
+  /** 诸人回到原位，放下旗槌 */
   rest(): void {
     if (!this.home.length) return
     for (const { p, v } of this.home) Object.assign(p, v)
@@ -96,15 +96,8 @@ export class Court {
     for (const x of this.troupes) x.update(camera)
   }
 
-  /** 三人演示：黑旗为 1。null 为双旗放下 */
+  /** 三人演示：蓝旗为 1。null 为双旗放下 */
   show(which: 0 | 1 | 2, bit: 0 | 1 | null): void {
     this.pose(this.trio[which], { raiseR: bit === 0 ? 1 : 0, raiseL: bit === 1 ? 1 : 0 }, 8)
   }
-
-  /** 引力上托时塔上诸人随之飘起 */
-  lift(dt: number, strength: number): void {
-    const all = [this.emperor, this.neumann, this.newton, this.officer, ...this.trio, ...this.signals, ...this.choir, ...this.drummers]
-    for (const p of all) { p.y += strength * dt * (1.2 + 5 * p.seed); p.yaw += dt * (p.seed - 0.5) * 0.7 * Math.min(1, strength); p.lean += dt * (p.seed - 0.4) * 0.25 * Math.min(1, strength); p.raiseR = ease(p.raiseR, 0.4 + 0.5 * Math.sin(t2(this.time, p.seed)), dt); p.raiseL = ease(p.raiseL, 0.4 + 0.5 * Math.cos(t2(this.time, p.seed)), dt) }
-  }
 }
-const t2 = (t: number, s: number) => t * 1.7 + s * 30

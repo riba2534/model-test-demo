@@ -10,15 +10,15 @@ import { Conductor, type Pace } from './conductor.ts'
 import { Director, dolly, drift, shot, type Shot, type ShotFn, type View } from './director.ts'
 import { Flow, type Scope } from './flow.ts'
 import { SAMPLES } from './samples.ts'
-import { chapterFormation, chapterGates, chapterSelftest, finale, ready } from './story.ts'
+import { chapterFormation, chapterGates, chapterTrial, finale, ready, sluiceOrder } from './story.ts'
 import { SKY, type Tier, type World } from './world.ts'
 
 const E = 301.7
 /** 塔上的固定机位 */
 export const S = {
-  emperor: shot(2.2, 302.1, -14.4, 0, 302.2, -8.5, 27),
-  neumann: shot(-3.4, 301.75, -18.4, -5.5, 301.6, -14.6, 27),
-  newton: shot(3.4, 301.75, -18.4, 5.5, 301.6, -14.6, 27),
+  warden: shot(2.2, 302.1, -14.4, 0, 302.2, -8.5, 27),
+  reckoner: shot(-3.4, 301.75, -18.4, -5.5, 301.6, -14.6, 27),
+  ruler: shot(3.4, 301.75, -18.4, 5.5, 301.6, -14.6, 27),
   trio: shot(0, 302.2, -16.3, 0, 301.45, -24, 40),
   wide: shot(15, 308, 12, 0, 298, -40, 46),
   tower: shot(0, E + 0.6, -33.2, 0, 40, -900, 50),
@@ -104,9 +104,9 @@ export class Game {
       await this.fadeOut(s, 0.5)
       if (n === 0) await chapterGates(this, s)
       if (n <= 1) await chapterFormation(this, s, n === 1)
-      if (n <= 2) await chapterSelftest(this, s, n === 2)
+      if (n <= 2) await chapterTrial(this, s, n === 2)
       if (n <= 3) await ready(this, s, n === 3)
-      if (n === 4) await this.freeEdict(s, '推演三日')
+      if (n === 4) await this.freeEdict(s, '推演洪峰')
     })
   }
 
@@ -115,7 +115,7 @@ export class Game {
     const w = this.world, f = w.formation.uniforms
     this.conductor.stop(); this.machine.setStuck(null)
     f.fForm.value = built ? 1 : 0; f.fLive.value = 1; f.fLift.value.set(0, 0); f.fMark.value.set(0, 0, 0, 0); f.fTrace.value = 0
-    w.crack = 0; w.extra = []; w.sunSize = 0.012; w.ground.uniforms.gImprint.value = 0
+    w.crack = 0; w.river.reset(); w.sunSize = 0.012; w.ground.uniforms.gImprint.value = 0
     w.formation.setAllWords(new Uint32Array(65536), this.conductor.clock)
     w.court.rest()
     this.conductor.pace = 'auto'; this.conductor.rushSeconds = 16; this.ui.setPace('auto')
@@ -185,27 +185,27 @@ export class Game {
     this.ui.setView(6); this.ui.views(true); this.ui.skippable(true); this.ui.clearEdict()
     this.music('command')
     // 信号官
-    this.sound.scroll(); this.ui.say('诏', `「${job.edict}」`)
+    this.sound.scroll(); this.ui.say('令', `「${job.edict}」`)
     c.signal(9); this.sound.horn('call')
     this.shoot(dolly(wide(new Vector3(c.officer.x, c.officer.y, c.officer.z), -2.6, 1.9, -4.6, 0, 1.75, 0, 38), wide(new Vector3(c.officer.x, c.officer.y, c.officer.z), -1.4, 2.1, -4.4, 0, 1.8, 0, 38)), 6)
     await s.wait(first ? 3 : 2)
     // 塔腰一排旗手
     const sg = a.signals[15]!
     this.shoot(dolly(wide(sg, 16, 5, -15, -14, 1, 3, 44), wide(sg, 2, 4, -15, -26, 1, 3, 44)), 5)
-    if (first) this.ui.say('', '塔腰上二十四名旗手，把诏令译成旗语。')
+    if (first) this.ui.say('', '台腰上二十四名旗手，把令书译成旗语。')
     await s.wait(first ? 3.4 : 2)
     // 合唱
     const ch = a.choir[a.choir.length >> 1]!, words = ['feng', 'zhao']
     c.sing(6); const len = this.sound.chorus(words, { size: 1 })
     this.shoot(dolly(shot(Math.sign(ch.x || 1) * 12, ch.y + 6, ch.z - 24, Math.sign(ch.x || 1) * 34, ch.y - 1, ch.z, 46), shot(Math.sign(ch.x || 1) * 2, ch.y + 10, ch.z - 40, Math.sign(ch.x || 1) * 30, ch.y - 4, ch.z, 46)), 6)
-    if (first) this.ui.say('', '合唱队齐声重复，声音一层层递下塔去。')
+    if (first) this.ui.say('', '合唱队齐声重复，一层接一层，把令传下台去。')
     await s.wait(first ? Math.max(3, len) : 2)
     // 三通鼓
     this.sound.horn('answer')
     this.shoot(dolly(shot(0, 318, 20, 0, 180, -500, 48), shot(0, 340, -60, 0, 0, -1500, 48)), 6)
     for (let i = 0; i < 3; i++) { this.sound.drum(0.6 + i * 0.2); c.strike(); await s.wait(0.55) }
     this.ui.hush(); this.ui.skippable(false); this.flow.fast = false
-    this.music(job.kind === 'threebody' ? 'night' : 'run')
+    this.music(job.kind === 'flood' ? 'night' : 'run')
     this.begin(job)
     await s.until(() => !this.running)
     this.finishRun()
@@ -213,39 +213,39 @@ export class Game {
 
   begin(job: Job): void {
     this.running = true; this.startedAt = this.flow.time; this.beatShot = 0; this.rollAt = 0
-    this.conductor.rushSeconds = job.kind === 'threebody' ? 34 : MathUtils.clamp(6 + Math.log10(Math.max(10, job.estimate)) * 2, 8, 20)
+    this.conductor.rushSeconds = job.kind === 'flood' ? 34 : MathUtils.clamp(6 + Math.log10(Math.max(10, job.estimate)) * 2, 8, 20)
     this.ui.setListing(job.title, job.listing)
     this.ui.running(true); this.ui.instruction(null)
     this.conductor.start(job)
-    if (job.kind === 'threebody') { this.timelapse = 0.001; if (this.issued > 0) this.ui.setPace('auto') }
+    if (job.kind === 'flood') { this.timelapse = 0.001; if (this.issued > 0) this.ui.setPace('auto') }
   }
   private finishRun(): void {
     this.ui.running(false); this.timelapse = 0
   }
 
   private async aftermath(s: Scope, job: Job): Promise<void> {
-    if (this.conductor.state === 'fault') { this.sound.horn('alarm'); this.ui.toast(this.machine.fault ?? '系统锁死', 6); await ready(this, s, false); return }
+    if (this.conductor.state === 'fault') { this.sound.horn('alarm'); this.ui.toast(this.machine.fault ?? '全阵停旗', 6); await ready(this, s, false); return }
     this.issued++
-    const seconds = this.flow.time - this.startedAt, three = job.kind === 'threebody'
-    if (three) this.world.weather(SKY.night, 2)
+    const seconds = this.flow.time - this.startedAt, flood = job.kind === 'flood'
+    if (flood) this.world.weather(SKY.night, 2)
     else if (this.world.sky.torch > 0.3) this.world.weather(SKY.dusk, 3)
     this.sound.bell(0, 0.9); this.sound.bell(4, 0.7, 0.25); this.sound.bell(7, 0.8, 0.5)
     if (!this.director.manual) this.shoot(dolly(shot(0, 640, 60, 0, 0, -800, 48), shot(0, 780, -40, 0, 0, -830, 48)), 9, 2.4)
-    this.music('result'); this.sound.cheer(three ? 0.4 : 0.7)
+    this.music('result'); this.sound.cheer(flood ? 0.4 : 0.7)
     await s.wait(1.6)
     const r: Report = { title: job.title, edict: job.edict, answer: job.readout(this.machine.output), about: job.about, stats: this.machine.stats, seconds }
     this.sound.scroll()
-    if (three) {
+    if (flood) {
       let go = false
       this.ui.on.close = () => { go = true }
       this.ui.report(r)
       await s.until(() => go)
-      this.ui.report(null); await finale(this, s); return
+      this.ui.report(null); await finale(this, s, sluiceOrder(this.machine.output)); return
     }
     let closed = false
     this.ui.on.close = () => { closed = true }
     this.ui.views(true)
-    this.ui.report(r, this.issued >= 1 ? { name: '推演三日', run: () => { this.open = true; this.issue('推演三日') } } : undefined)
+    this.ui.report(r, this.issued >= 1 ? { name: '推演洪峰', run: () => { this.open = true; this.issue('推演洪峰') } } : undefined)
     this.open = true
     await s.until(() => closed)
     this.ui.report(null)
@@ -453,14 +453,14 @@ export class Game {
   }
   private wasRushing = false
 
-  /** 一年零四个月：昼夜、风雪、火炬快速流转 */
+  /** 推演期间昼夜与阵雨快速流转 */
   private lapse(dt: number): void {
     if (this.conductor.paused) return
     this.timelapse += dt
     const t = this.timelapse, s = this.world.sky, a = t * 1.25, chaos = Math.sin(t * 0.37 + 1)
     s.el = Math.sin(a) * (0.42 + 0.2 * chaos) - 0.04; s.az = Math.cos(a) * 1.5 * (chaos > 0 ? 1 : 0.7); s.power = 1 + 0.4 * chaos
     s.torch = MathUtils.smoothstep(0.1 - s.el, 0, 0.16); s.stars = MathUtils.smoothstep(-s.el, 0.02, 0.2)
-    s.snow = MathUtils.smoothstep(Math.sin(t * 0.3 - 1.2), 0.15, 0.6); s.clouds = 0.4 + 0.35 * Math.sin(t * 0.9); s.wind = 1.2
+    s.rain = MathUtils.smoothstep(Math.sin(t * 0.3 - 1.2), 0.15, 0.6); s.clouds = 0.4 + 0.35 * Math.sin(t * 0.9); s.wind = 1.2
   }
 
   private soundscape(dt: number): void {
