@@ -5,7 +5,7 @@ import type { Formation } from '../world/formation.ts'
 
 /** 演示节奏：auto 由慢到快，其余固定。数值为每条指令的秒数 */
 export type Pace = 'auto' | 'beat' | 'steady' | 'quick' | 'rush'
-export const PACE_SECONDS = { beat: 17, steady: 5.5, quick: 1.3 } as const
+export const PACE_SECONDS = { beat: 24, steady: 5.5, quick: 1.3 } as const
 export const PHASE_NAMES = ['取令', '译令', '取数', '演算', '访存', '归档'] as const
 
 type Action = { t: number; run: () => void }
@@ -93,7 +93,7 @@ export class Conductor {
     this.shown++
     const dirty = m.takeDirty()
     // 六拍按信号稳定所需的人次分配时长，有传令骑兵的拍子另加行程
-    const weight = beats.map(b => 0.35 + b.settle / 700 + (b.bus ? 1.6 : 0)), total = weight.reduce((a, b) => a + b, 0)
+    const weight = beats.map(b => 0.35 + b.settle / 700 + (b.bus ? (seconds > 10 ? 2.6 : 1.6) : 0)), total = weight.reduce((a, b) => a + b, 0)
     const longest = Math.max(1, ...beats.map((b, i) => (b.settle / weight[i]!) * total))
     const step = (seconds * 0.82) / longest
     this.f.uniforms.fStep.value = step

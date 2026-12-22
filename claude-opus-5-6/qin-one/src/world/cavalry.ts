@@ -16,7 +16,7 @@ export class Cavalry {
   private readonly troupe: Troupe
   private readonly dust: Dust
   /** 最近出发的一队，供镜头跟随 */
-  lead: { x: number; z: number; dx: number; dz: number; active: boolean } = { x: 0, z: 0, dx: 0, dz: -1, active: false }
+  lead: { x: number; z: number; dx: number; dz: number; active: boolean; speed: number } = { x: 0, z: 0, dx: 0, dz: -1, active: false, speed: 0 }
 
   constructor(troupe: Troupe, dust: Dust) {
     this.troupe = troupe; this.dust = dust
@@ -36,6 +36,18 @@ export class Cavalry {
     return route.length
   }
 
+  /** 行程随时间的分配：起步与到达按真实马速，中段快进 */
+  private pace(k: number, length: number, duration: number): number {
+    const real = 13 * duration * 0.32
+    if (k <= 0) return k * 13 * duration
+    if (duration < 2 || length < real * 3) return k * length
+    if (k < 0.32) return (k / 0.32) * real
+    if (k > 0.68) return length - Math.max(0, (1 - k) / 0.32) * real + Math.max(0, k - 1) * 13 * duration
+    const m = (k - 0.32) / 0.36, e = m * m * m * (m * (m * 6 - 15) + 10), a = 13 * duration * 0.36
+    // 首尾速度与两端衔接
+    return real + a * m * (1 - m) * (1 - 2 * m) + (length - 2 * real) * e
+  }
+
   clear(): void { this.squads = []; this.river = [] }
 
   update(time: number, clock: number, dt: number): void {
@@ -44,20 +56,19 @@ export class Cavalry {
     for (const s of this.squads) {
       const k = (clock - s.start) / s.duration
       if (k < 0) continue
-      const speed = s.route.length / s.duration
-      const e = k * s.route.length
-      if (k > 1.02 + 30 / s.route.length) { s.done = true; continue }
+      const e = this.pace(k, s.route.length, s.duration), speed = Math.abs(this.pace(k + 0.004, s.route.length, s.duration) - e) / (0.004 * s.duration)
+      if (k > 1.02 && e > s.route.length + 34) { s.done = true; continue }
       s.riders.forEach((p, i) => {
         const row = Math.floor(i / s.cols), col = i % s.cols - (s.cols - 1) / 2
         const d = e - row * 4.6 - Math.abs(col) * 0.5 - p.seed * 1.4
         this.place(p, s.route, s.back ? s.route.length - d : d, col * 2.1 + Math.sin(p.seed * 40) * 0.4, s.back)
         p.walk = (d / 4.4 + p.seed) * Math.PI * 2 * Math.min(1, 26 / Math.max(speed, 1)) + (speed > 26 ? time * 14 : 0)
         p.stride = d <= 0 || d >= s.route.length ? 0.3 : 3; p.lean = 0.2
-        if (d > 0 && d < s.route.length && Math.random() < dt * 5) this.dust.emit(p.x, 0.2, p.z, 1.6 + Math.random() * 1.6, 2.4)
+        if (d > 0 && d < s.route.length && Math.random() < (dt * 9) / (1 + speed / 30)) this.dust.emit(p.x, 0.15, p.z, 0.7 + Math.random() * 1.3, 1.8 + Math.random(), 0.26)
         out.push(p)
       })
       sample(s.route, s.back ? s.route.length - e : e, this.o)
-      Object.assign(this.lead, { x: this.o.x, z: this.o.z, dx: s.back ? -this.o.dx : this.o.dx, dz: s.back ? -this.o.dz : this.o.dz, active: k < 1 })
+      Object.assign(this.lead, { x: this.o.x, z: this.o.z, dx: s.back ? -this.o.dx : this.o.dx, dz: s.back ? -this.o.dz : this.o.dz, active: k < 1, speed })
     }
     this.squads = this.squads.filter(s => !s.done)
     // 急流：随机地址间往来的骑兵

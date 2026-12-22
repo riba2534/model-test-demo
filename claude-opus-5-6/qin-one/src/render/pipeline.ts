@@ -151,7 +151,7 @@ export class Pipeline {
       const m = this.raysMask.mat.uniforms; m.tDepth!.value = depth; m.t!.value = color; (m.sun!.value as Vector3).set(sp.x * 0.5 + 0.5, sp.y * 0.5 + 0.5, 0)
       this.raysMask.render(r, this.raysT[0]!)
       const b = this.raysBlur.mat.uniforms; (b.sun!.value as Vector3).copy(m.sun!.value as Vector3)
-      ;[0.95, 0.3, 0.08].forEach((k, i) => { b.k!.value = k; b.t!.value = this.raysT[i & 1]!.texture; this.raysBlur.render(r, this.raysT[1 - (i & 1)]!) })
+      ;[0.9, 0.075, 0.00625].forEach((k, i) => { b.k!.value = k; b.t!.value = this.raysT[i & 1]!.texture; this.raysBlur.render(r, this.raysT[1 - (i & 1)]!) })
       u.rays!.value = this.raysT[1]!.texture
     }
     u.raysOn!.value = raysOn ? 1 : 0

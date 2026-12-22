@@ -37,12 +37,13 @@ em { font-style: normal }
 /* —— 材料：竹、绢、朱印 —— */
 .slip {
   position: relative; display: flex; align-items: center; justify-content: center; gap: 6px; color: #22170a;
-  writing-mode: vertical-rl; padding: 12px 6px; min-width: 34px;
+  writing-mode: vertical-rl; white-space: nowrap; padding: 12px 6px; min-width: 34px;
   background: linear-gradient(90deg, rgb(0 0 0 / .35), transparent 12%, rgb(255 240 200 / .16) 45%, transparent 82%, rgb(0 0 0 / .4)), repeating-linear-gradient(90deg, transparent 0 5px, rgb(80 50 10 / .13) 5px 6px), linear-gradient(#b89a60, #9c7d45);
   box-shadow: 0 6px 16px rgb(0 0 0 / .4); transition: transform .35s var(--ease), filter .25s;
 }
 .slip::before, .slip::after { content: ''; position: absolute; left: -2px; right: -2px; height: 3px; background: linear-gradient(#5f1c12, #35100a); box-shadow: 0 1px 1px rgb(0 0 0 / .5) }
 .slip::before { top: 7px } .slip::after { bottom: 7px }
+.slip > * { flex: none }
 .slip b { font: 400 19px/1 var(--brush); letter-spacing: .08em }
 .slip small { font-size: 11px; line-height: 1; opacity: .7; text-orientation: upright }
 .slip:hover { filter: brightness(1.13) }
@@ -103,17 +104,19 @@ em { font-style: normal }
 
 /* —— 叙述 —— */
 .say { position: absolute; left: 50%; bottom: clamp(26px, 6vh, 64px); translate: -50% 0; width: min(780px, 88vw); text-align: center; pointer-events: none !important; text-shadow: var(--shade) }
+.say::before { content: ''; position: absolute; z-index: -1; inset: -26px -40px; background: radial-gradient(closest-side, rgb(12 8 4 / .5), rgb(12 8 4 / .27) 60%, transparent) }
 .say.in { animation: rise .5s var(--ease) both }
 .say p { font-size: clamp(17px, 2.35vh, 22px); line-height: 1.75; text-wrap: balance }
 .say .who { display: inline-block; font: 400 20px/1 var(--brush); color: #f3c9a0; letter-spacing: .1em; margin-bottom: 6px }
 #ui:has(.composer:not([hidden])) .say { bottom: 250px }
 #ui:has(.runbar:not([hidden])) .say { bottom: 92px }
-#ui:has(.gate:not([hidden])) .say { bottom: auto; top: 9vh }
+#ui:has(.gate:not([hidden])) .say { bottom: 258px }
 #ui:has(.hold:not([hidden])) .say { bottom: 220px }
 #ui:has(.choices) .say { bottom: 190px }
 .skip { position: absolute; right: var(--edge); bottom: var(--edge) }
 .task { position: absolute; left: 50%; top: var(--edge); translate: -50% 0; padding: 9px 22px; max-width: 84vw; background: rgb(18 12 7 / .74); border-block: 1px solid rgb(245 234 211 / .22); font-size: 15px; text-align: center; animation: rise .5s var(--ease) both }
 .caption { position: absolute; left: clamp(24px, 7vw, 120px); bottom: 17vh; width: min(460px, 82vw); pointer-events: none !important; text-shadow: var(--shade) }
+.caption::before { content: ''; position: absolute; z-index: -1; inset: -50px -110px; background: radial-gradient(closest-side, rgb(12 8 4 / .46), rgb(12 8 4 / .22) 65%, transparent) }
 .caption.in { animation: rise .9s var(--ease) both }
 .caption h3 { font-size: clamp(44px, 7.4vh, 76px) }
 .caption small { display: block; margin: 8px 0 10px; font-size: 15px; color: #f3c9a0; letter-spacing: .06em }
@@ -150,6 +153,8 @@ em { font-style: normal }
 .tags { position: absolute; inset: 0; overflow: hidden; pointer-events: none !important }
 .tag { position: absolute; left: 0; top: 0; padding: 3px 11px; font-size: 15px; line-height: 1.6; background: rgb(18 12 7 / .76); white-space: nowrap }
 .tag::after { content: ''; position: absolute; left: 50%; bottom: -7px; border: 4px solid transparent; border-top-color: rgb(18 12 7 / .76); translate: -50% 0 }
+.tag.below { font-size: 12.5px; padding: 1px 7px; opacity: .85 }
+.tag.below::after { bottom: auto; top: -7px; border-color: transparent transparent rgb(18 12 7 / .76) }
 .tag.live { pointer-events: auto; border-bottom: 2px solid #e8b45c }
 .tag.live:hover { background: var(--cinnabar) }
 .tag.hot { background: var(--cinnabar) } .tag.hot::after { border-top-color: var(--cinnabar) }
@@ -177,9 +182,10 @@ em { font-style: normal }
 .paces button[aria-pressed=true] { opacity: 1; background: var(--cinnabar) }
 .runops { display: flex; white-space: nowrap }
 
+.run::before { content: ''; position: absolute; z-index: -1; inset: -40px calc(var(--edge) * -1) -40px -90px; background: linear-gradient(270deg, rgb(12 8 4 / .58), rgb(12 8 4 / .4) 55%, transparent); mask: linear-gradient(transparent, #000 14%, #000 86%, transparent) }
 .run { position: absolute; right: var(--edge); top: 50%; translate: 0 -50%; width: 216px; text-shadow: var(--shade) }
 .drums { list-style: none; padding: 0; display: grid; gap: 9px }
-.drums li { display: flex; align-items: center; justify-content: flex-end; gap: 12px; font-size: 15px; opacity: .56; transition: opacity .2s }
+.drums li { display: flex; align-items: center; justify-content: flex-end; gap: 12px; font-size: 15px; opacity: .7; transition: opacity .2s }
 .drums i { order: 2; width: 30px; height: 30px; border-radius: 50%; background: radial-gradient(circle at 45% 40%, #d8c194 0 52%, #7a2318 56% 74%, #2c130c 78%); box-shadow: 0 2px 8px rgb(0 0 0 / .6) }
 .drums li.on { opacity: 1; font-weight: 700 }
 .drums li.on i { animation: beat .55s var(--ease); box-shadow: 0 0 0 3px rgb(232 180 92 / .8), 0 0 26px rgb(232 150 60 / .7) }
@@ -188,7 +194,7 @@ em { font-style: normal }
 .instr p { font-size: 14px; line-height: 1.6; opacity: .92 }
 .run dl { display: grid; gap: 3px; font-size: 13.5px }
 .run dl div { display: flex; justify-content: space-between; border-top: 1px solid rgb(245 234 211 / .18); padding-top: 4px }
-.run dt { opacity: .74 } .run dd { font-variant-numeric: tabular-nums } .run b { font-weight: 700; font-size: 16px; margin-right: 4px }
+.run dt { opacity: .86 } .run dd { font-variant-numeric: tabular-nums } .run b { font-weight: 700; font-size: 16px; margin-right: 4px }
 
 .listing { position: absolute; left: calc(var(--edge) + 50px); top: 96px; bottom: 96px; width: min(400px, 80vw); display: flex; flex-direction: column; box-shadow: 0 14px 44px rgb(0 0 0 / .5); z-index: 6 }
 .listing-head { display: flex; justify-content: space-between; align-items: center; padding: 14px 18px 8px; border-bottom: 1px solid rgb(27 19 12 / .35) }
@@ -197,8 +203,10 @@ em { font-style: normal }
 .listing-body code { display: block; padding: 0 18px; font: 400 13px/1.7 ui-monospace, 'SF Mono', Consolas, 'Noto Serif SC', monospace; white-space: pre }
 .listing-body code.on { background: var(--cinnabar); color: var(--bone) }
 
-.views { position: absolute; left: var(--edge); top: 50%; translate: 0 -50%; display: grid; gap: 4px }
-.views .slip { height: 84px; min-width: 36px; padding: 13px 4px }
+.views { position: absolute; left: var(--edge); top: calc(50% + 24px); translate: 0 -50%; display: grid; gap: 4px }
+.views .slip { height: clamp(66px, 9.8vh, 86px); min-width: 36px; padding: 9px 4px; gap: 4px }
+.views .slip b { font-size: 16.5px } .views .slip small { font-size: 10px }
+.views .slip::before { top: 3px } .views .slip::after { bottom: 3px }
 .views .slip[aria-pressed=true] { transform: translateX(9px) }
 
 /* —— 捷报立轴 —— */
@@ -242,12 +250,12 @@ em { font-style: normal }
   .title > .title-go { right: 6vw; bottom: 9vh } .slip.big { height: 190px; min-width: 56px } .slip.big b { font-size: 29px }
   .title footer { left: 5vw; right: 5vw; bottom: 2vh; font-size: 11.5px }
   .views { left: auto; right: var(--edge); top: var(--edge); translate: none; grid-auto-flow: column; gap: 2px } .views .slip { height: 60px; min-width: 27px; padding: 11px 1px } .views .slip b { font-size: 15px } .views small { display: none } .views .slip[aria-pressed=true] { transform: translateY(5px) }
-  .run { top: auto; bottom: 122px; left: var(--edge); right: var(--edge); width: auto; translate: none } .drums { grid-auto-flow: column; justify-content: space-between } .drums li { flex-direction: column; gap: 3px; font-size: 11.5px } .drums i { order: 0; width: 23px; height: 23px } .instr { margin: 8px 0 4px; min-height: 0; text-align: left } .instr p { font-size: 13px } .run dl { grid-auto-flow: column; gap: 12px } .run dl div { display: block } .run b { font-size: 14px }
+  .run::before { inset: -14px calc(var(--edge) * -1); background: rgb(12 8 4 / .6); mask: none } .run { top: auto; bottom: 122px; left: var(--edge); right: var(--edge); width: auto; translate: none } .drums { grid-auto-flow: column; justify-content: space-between } .drums li { flex-direction: column; gap: 3px; font-size: 11.5px } .drums i { order: 0; width: 23px; height: 23px } .instr { margin: 8px 0 4px; min-height: 0; text-align: left } .instr p { font-size: 13px } .run dl { grid-auto-flow: column; gap: 12px } .run dl div { display: block } .run b { font-size: 14px }
   .runbar { flex-direction: column; gap: 2px; bottom: 8px } .paces button { padding: 6px 9px; font-size: 13px }
   .composer { gap: 10px } .edict { height: 64px; padding: 0 14px; gap: 9px } .edict input { font-size: 17px } .zhao { font-size: 30px } .edict .seal { width: 46px; height: 46px; font-size: 27px }
   .samples { overflow-x: auto; justify-content: flex-start; padding: 8px 4px 2px; scrollbar-width: none } .samples .slip { height: 92px; padding: 15px 3px; min-width: 34px; flex: none } .samples .slip b { font-size: 16px }
   #ui:has(.composer:not([hidden])) .say { bottom: 196px } #ui:has(.runbar:not([hidden])) .say { bottom: 268px }
-  .gate { flex-direction: column; gap: 10px; padding: 12px 16px; bottom: 10px } .gate-name { width: auto; text-align: center } .gate-name h3 { font-size: 29px } .gate-name p { font-size: 13.5px; margin-top: 2px } #ui:has(.gate:not([hidden])) .say { top: 76px }
+  .gate { flex-direction: column; gap: 10px; padding: 12px 16px; bottom: 10px } .gate-name { width: auto; text-align: center } .gate-name h3 { font-size: 29px } .gate-name p { font-size: 13.5px; margin-top: 2px } #ui:has(.gate:not([hidden])) .say { bottom: 336px }
   .scroll { right: 50%; translate: 50% 0; top: auto; bottom: 14px; width: 90vw } .scroll .paper { max-height: 58vh; padding: 16px 20px 12px } .paper h3 { font-size: 27px } .answer { font-size: 18px; margin: 8px 0 }
   .chapter { right: 7vw; top: 14vh } .caption { left: 20px; bottom: 12vh } .caption p { font-size: 15px } .task { top: 78px; font-size: 14px }
   .chaps .slip { height: 126px; min-width: 38px } .menu .paper { padding: 18px 20px }

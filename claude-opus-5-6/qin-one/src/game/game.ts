@@ -19,7 +19,7 @@ export const S = {
   emperor: shot(2.2, 302.1, -14.4, 0, 302.2, -8.5, 27),
   neumann: shot(-3.4, 301.75, -18.4, -5.5, 301.6, -14.6, 27),
   newton: shot(3.4, 301.75, -18.4, 5.5, 301.6, -14.6, 27),
-  trio: shot(0, 302.25, -16.9, 0, 301.2, -24, 38),
+  trio: shot(0, 302.2, -16.3, 0, 301.45, -24, 40),
   wide: shot(15, 308, 12, 0, 298, -40, 46),
   tower: shot(0, E + 0.6, -33.2, 0, 40, -900, 50),
 }
@@ -46,10 +46,8 @@ export class Game {
   private rollAt = 0
   private roll = 0
   private beatShot = 0
-  private viewId = 0
   private startedAt = 0
   private running = false
-  private job: Job | null = null
   private timelapse = 0
   /** 信号编号 → 驱动它的门 */
   readonly driver: Int32Array
@@ -117,7 +115,7 @@ export class Game {
     const w = this.world, f = w.formation.uniforms
     this.conductor.stop(); this.machine.setStuck(null)
     f.fForm.value = built ? 1 : 0; f.fLive.value = 1; f.fLift.value.set(0, 0); f.fMark.value.set(0, 0, 0, 0); f.fTrace.value = 0
-    w.crack = 0; w.extra = []; w.ground.uniforms.gImprint.value = 0
+    w.crack = 0; w.extra = []; w.sunSize = 0.012; w.ground.uniforms.gImprint.value = 0
     w.formation.setAllWords(new Uint32Array(65536), this.conductor.clock)
     w.court.rest()
     this.conductor.pace = 'auto'; this.conductor.rushSeconds = 16; this.ui.setPace('auto')
@@ -183,7 +181,7 @@ export class Game {
   /** 传令 → 执行 → 收工 */
   async execute(s: Scope, job: Job): Promise<void> {
     const w = this.world, c = w.court, a = w.monument.anchors, first = this.issued === 0
-    this.job = job; this.machine.setStuck(null); this.director.manual = false; this.autoCam = true
+    this.machine.setStuck(null); this.director.manual = false; this.autoCam = true
     this.ui.setView(6); this.ui.views(true); this.ui.skippable(true); this.ui.clearEdict()
     this.music('command')
     // 信号官
@@ -214,7 +212,7 @@ export class Game {
   }
 
   begin(job: Job): void {
-    this.job = job; this.running = true; this.startedAt = this.flow.time; this.beatShot = 0; this.rollAt = 0
+    this.running = true; this.startedAt = this.flow.time; this.beatShot = 0; this.rollAt = 0
     this.conductor.rushSeconds = job.kind === 'threebody' ? 34 : MathUtils.clamp(6 + Math.log10(Math.max(10, job.estimate)) * 2, 8, 20)
     this.ui.setListing(job.title, job.listing)
     this.ui.running(true); this.ui.instruction(null)
@@ -282,20 +280,22 @@ export class Game {
     else this.netShot(b, seconds)
   }
 
-  /** 跟着传令骑兵 */
+  /** 跟着传令骑兵。镜头与马队同速，快进时贴地掠过 */
   private rideShot(seconds: number): void {
-    const lead = this.world.cavalry.lead, p = new Vector3(0, 4, cellZ(CPU.v)), l = new Vector3()
+    const lead = this.world.cavalry.lead, p = new Vector3(0, 4, cellZ(CPU.v)), l = new Vector3(), d = new Vector3(0, 0, -1)
     let init = false
     void this.director.play((t, _k, o) => {
-      const side = Math.sin(t * 0.5 + 0.6)
-      if (lead.active) {
-        const tx = lead.x - lead.dx * 15 - lead.dz * side * 8, tz = lead.z - lead.dz * 15 + lead.dx * side * 8
-        if (!init) { p.set(tx, 4, tz); init = true }
-        p.x += (tx - p.x) * 0.14; p.z += (tz - p.z) * 0.14; p.y = 3.6 + 1.6 * Math.sin(t * 0.4)
-        l.set(lead.x + lead.dx * 9, 1.6, lead.z + lead.dz * 9)
-      }
-      o.pos.copy(p); o.look.copy(l); o.fov = 48
+      if (lead.active) this.chase(p, l, d, t, !init)
+      init ||= lead.active
+      o.pos.copy(p); o.look.copy(l); o.fov = 48 + Math.min(12, lead.speed * 0.02)
     }, seconds + 2, 0)
+  }
+  private chase(p: Vector3, l: Vector3, d: Vector3, t: number, snap: boolean): void {
+    const q = this.world.cavalry.lead, k = snap ? 1 : 0.09
+    d.x += (q.dx - d.x) * k; d.z += (q.dz - d.z) * k
+    const side = 8.5 * Math.cos(t * 0.35 + 0.5), back = 9 + 3 * Math.sin(t * 0.3)
+    p.set(q.x - d.x * back - d.z * side, 3 + 1.1 * Math.sin(t * 0.45 + 1), q.z - d.z * back + d.x * side)
+    l.set(q.x - d.x * 1.5, 1.5, q.z - d.z * 1.5)
   }
 
   /** 找到这一拍里正在翻旗的地方，低空掠过 */
@@ -343,7 +343,7 @@ export class Game {
   // ———— 视角与输入 ————
 
   view(id: number): void {
-    this.viewId = id; this.ui.setView(id)
+    this.ui.setView(id)
     if (id === 6) { this.autoCam = true; this.director.manual = false; this.rollAt = 0; if (!this.running) this.shoot(drift(S.tower, S.tower), 4, 1.6); return }
     this.autoCam = false
     const o = (x: number, z: number, yaw: number, pitch: number, dist: number, max = 5200, min = 3): View => ({ kind: 'orbit', anchor: new Vector3(x, 1.2, z), yaw, pitch, dist, fov: 45, min, max })
@@ -353,12 +353,10 @@ export class Game {
     else if (id === 2) this.director.go(o(0, zc, 0.12, -0.95, 1500))
     else if (id === 3) {
       this.director.go(o(6, cellZ(CPU.v) + 60, 0.2, -0.12, 26))
-      const lead = this.world.cavalry.lead, p = new Vector3(), l = new Vector3(); let init = false
+      const lead = this.world.cavalry.lead, p = new Vector3(), l = new Vector3(), d = new Vector3(0, 0, -1); let init = false
       this.director.follow = out => {
         if (!lead.active) { init = false; return false }
-        const tx = lead.x - lead.dx * 17 - lead.dz * 7, tz = lead.z - lead.dz * 17 + lead.dx * 7
-        if (!init) { p.set(tx, 5, tz); init = true }
-        p.x += (tx - p.x) * 0.12; p.z += (tz - p.z) * 0.12; l.set(lead.x + lead.dx * 8, 1.5, lead.z + lead.dz * 8)
+        this.chase(p, l, d, this.flow.time, !init); init = true
         out.pos.copy(p); out.look.copy(l); out.fov = 48; return true
       }
     } else if (id === 4) { const g = this.gateAt(Math.floor(this.world.chip.gateCount * 0.43)); this.director.go(o(g.x, g.z, 0.5, -0.2, 11)) }
@@ -367,10 +365,9 @@ export class Game {
   }
 
   private handlers(): Handlers {
-    const g = this
     return {
       start: k => { void this.sound.start(); this.ui.pushVolume(); if (k === 'story') this.chapter(0); else this.chapter(3) },
-      chapter: n => { void this.sound.start(); g.root().querySelector('.title')?.remove(); this.chapter(n) },
+      chapter: n => { void this.sound.start(); this.chapter(n) },
       issue: t => this.issue(t),
       view: i => this.view(i),
       pace: (p: Pace) => { this.conductor.pace = p },
@@ -383,7 +380,6 @@ export class Game {
       tap: k => this.sound.ui(k),
     }
   }
-  private root(): HTMLElement { return this.ui.root }
 
   private bindInput(): void {
     const el = this.world.stage.renderer.domElement, pts = new Map<number, { x: number; y: number }>()

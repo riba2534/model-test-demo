@@ -41,7 +41,7 @@ export class Court {
     this.emperor = at(a.emperor, { tint: 4, seed: 0.31, flagR: 1 })
     this.neumann = at(a.neumann, { tint: 5, seed: 0.52, yaw: Math.PI * 0.86 })
     this.newton = at(a.newton, { tint: 6, seed: 0.13, yaw: Math.PI * 1.12 })
-    this.officer = person({ x: a.emperor.x + 7.5, y: m.heightAt(a.emperor.x + 7.5, a.emperor.z - 5), z: a.emperor.z - 5, yaw: Math.PI, tint: 7, seed: 0.77, flagR: 3, flagL: 6 })
+    this.officer = person({ x: a.emperor.x + 13.5, y: m.heightAt(a.emperor.x + 13.5, a.emperor.z - 9), z: a.emperor.z - 9, yaw: Math.PI, tint: 7, seed: 0.77, flagR: 3, flagL: 6 })
     // 三人都面朝塔心听令：两名入在前，出在后居中，看着前面两人高举的旗
     const d = a.drill, tri = (x: number, z: number, p: Partial<Person>) => person({ x: d.x + x, y: m.heightAt(d.x + x, d.z + z), z: d.z + z, yaw: 0, tint: 0, ...p })
     this.trio = [tri(-1.35, 0.7, { seed: 0.21 }), tri(1.35, 0.7, { seed: 0.64 }), tri(0, -1.0, { seed: 0.43 })]
@@ -53,6 +53,15 @@ export class Court {
     this.soldiers = make('soldier', 1000, [16, 60, 200, 1800])
     this.soldiers.people = [...this.trio, ...this.choir]
     this.troupes = [...heroes.map(h => h[0]), this.soldiers]
+    for (const t of this.troupes) for (const p of t.people) this.home.push({ p, v: { ...p } })
+  }
+
+  private readonly home: { p: Person; v: Person }[] = []
+  /** 诸人回到原位，放下旗与剑 */
+  rest(): void {
+    if (!this.home.length) return
+    for (const { p, v } of this.home) Object.assign(p, v)
+    this.goal.clear(); this.signalUntil = 0; this.singing = 0
   }
 
   /** 让某人缓动到给定姿态，rate 越大越快 */

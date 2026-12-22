@@ -17,7 +17,8 @@ export function count(n: number): string {
   if (n < 1e5) return Math.round(n).toLocaleString('en-US')
   if (n < 1e8) return `${+(n / 1e4).toFixed(n < 1e6 ? 1 : 0)} 万`
   if (n < 1e12) return `${+(n / 1e8).toFixed(n < 1e10 ? 2 : 0)} 亿`
-  return `${+(n / 1e12).toFixed(2)} 万亿`
+  if (n < 1e16) return `${+(n / 1e12).toFixed(2)} 万亿`
+  return `${+(n / 1e16).toFixed(1)} 亿亿`
 }
 export function span(s: number): string {
   if (s < 90) return `${Math.round(s)} 秒`
@@ -208,7 +209,7 @@ export class UI {
       const p = this.v.copy(t.at).project(camera), off = p.x < -1.05 || p.x > 1.05 || p.y < -1.05 || p.y > 1.05 || this.v.copy(t.at).sub(camera.position).dot(camera.getWorldDirection(FWD)) < 0
       t.el.style.display = off ? 'none' : ''
       p.copy(t.at).project(camera)
-      if (!off) t.el.style.transform = `translate(-50%,-100%) translate(${((p.x + 1) / 2) * innerWidth}px,${((1 - p.y) / 2) * innerHeight}px)`
+      if (!off) t.el.style.transform = `translate(-50%,${t.el.classList.contains('below') ? 0 : -100}%) translate(${((p.x + 1) / 2) * innerWidth}px,${((1 - p.y) / 2) * innerHeight}px)`
     }
   }
 
@@ -279,7 +280,7 @@ export class UI {
     const row = (k: string, v: string, n = '') => h('div', '', h('dt', '', k), h('dd', '', v, n ? h('small', '', n) : null))
     this.scroll.replaceChildren(h('i', 'rod'), h('div', 'paper',
       h('small', 'edict-src', r.edict), h('h3', '', r.title), h('p', 'answer', r.answer), h('p', 'about', r.about),
-      h('dl', '', row('军令', `${count(s.instructions)} 条`), row('旗语', `${count(s.flags)} 人次`), row('传骑', `${count(s.trips)} 趟`, `合计 ${count(s.meters / 1000)} 公里`), row('若是真人', span(s.humanSeconds), '反应 0.25 秒，轻骑每秒 12 米'), row('今日所见', span(r.seconds), '节奏经过快进')),
+      h('dl', '', row('军令', `${count(s.instructions)}条`), row('旗语', `${count(s.flags)}人次`), row('传骑', `${count(s.trips)}趟`, `合计 ${count(s.meters / 1000)} 公里`), row('若是真人', span(s.humanSeconds), '反应 0.25 秒，轻骑每秒 12 米'), row('今日所见', span(r.seconds), '节奏经过快进')),
       h('div', 'paper-foot', next, x)), h('i', 'rod'))
   }
 
@@ -315,7 +316,7 @@ export class UI {
   /** 回到干净的画面 */
   clear(): void {
     this.hush(); this.task(null); this.caption(null); this.gate(null); this.hold(null); this.clearTags(); this.compose(false); this.running(false); this.report(null); this.skippable(false); this.views(false)
-    for (const e of this.root.querySelectorAll('.choices,.ending')) e.remove()
+    for (const e of this.root.querySelectorAll('.choices,.ending,.title:not(.out)')) e.remove()
   }
 
   ending(lines: string[], again: () => void, free: () => void): void {
