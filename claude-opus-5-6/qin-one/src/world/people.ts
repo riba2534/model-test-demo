@@ -3,6 +3,7 @@ import { BUMP, surfaceMaterial } from '../render/lit.ts'
 import { FIGURE_KIND, TINTS } from '../figures/tint.ts'
 import { toGeometry } from '../figures/index.ts'
 import type { FigureKind, Sculpt } from '../figures/types.ts'
+import { outfit } from '../figures/wardrobe.ts'
 import { TOWER_GLSL, TOWER_UNIFORMS } from '../monument/index.ts'
 
 /** 单个人物。pose 与 figures 的 Pose 一一对应，未列出的由着色器按 seed 推得 */
@@ -27,6 +28,8 @@ interface Bucket { mesh: Mesh; geometry: InstancedBufferGeometry; pos: Instanced
 
 /** 特写级的最远距离（米） */
 const CLOSE = 6
+/** 一类人物的造型：whole 为整个人；pieces 为近处拼装的各件，此时 whole 只用其中远处的几级 */
+export interface Model { whole: Sculpt; pieces?: Sculpt[] }
 
 /** 成群人物：每帧按距离分配到各级 LOD */
 export class Troupe {
@@ -34,26 +37,38 @@ export class Troupe {
   people: Person[] = []
   /** 各级 LOD 的最远距离，长度与网格级数一致。特写级另算，不在其中 */
   ranges: number[]
-  private readonly close: number
-  private buckets: Bucket[] = []
+  /** [级][件]，第 0 级为特写 */
+  private readonly racks: Bucket[][]
+  private readonly pieced: boolean
 
-  constructor(kind: FigureKind, sculpt: Sculpt, glsl: { pose: string; surface: string }, capacity: number, ranges: number[], shared: Record<string, IUniform>) {
-    this.ranges = ranges; this.close = sculpt.fine ? 1 : 0
-    const all = sculpt.fine ? [sculpt.fine, ...sculpt.lods] : sculpt.lods
-    all.map(toGeometry).forEach((src, i) => {
-      const l = i - this.close, fine = l < 0
-      const g = new InstancedBufferGeometry()
-      for (const k of Object.keys(src.attributes)) g.setAttribute(k, src.attributes[k]!)
-      g.setIndex(src.index)
-      const make = (name: string, size: number) => { const a = new InstancedBufferAttribute(new Float32Array(capacity * size), size); a.setUsage(35048); g.setAttribute(name, a); return a }
-      const b: Bucket = { geometry: g, pos: make('iPos', 4), pose: make('iPose', 4), poseB: make('iPoseB', 4), misc: make('iMisc', 4), count: 0, mesh: null as never }
-      const lod = fine ? 0 : sculpt.lods.length > 2 ? l : l * 2
-      const mat = surfaceMaterial({
-        name: `people-${kind}${l}`, side: DoubleSide, defines: { FIGURE_LOD: lod, FIGURE_KIND: FIGURE_KIND[kind], ...(fine ? { FINE: 1 } : {}) },
-        uniforms: { ...shared, ...TOWER_UNIFORMS, pTint: { value: WEAR.flatMap(k => [TINTS[k].robe, TINTS[k].armor, TINTS[k].cord, TINTS[k].trouser].map(c => new Color().setRGB(c[0], c[1], c[2]))) } },
-        varyings: 'VARY vec3 vRest; VARY vec3 vRestN; VARY vec4 vPaint; flat VARY int vMat; flat VARY vec4 vMisc;',
-        vertexHead: `in uvec4 aRig; in vec4 aPaint; in vec4 iPos; in vec4 iPose; in vec4 iPoseB; in vec4 iMisc;\n${glsl.pose}`,
-        vertex: /* glsl */ `
+  constructor(kind: FigureKind, model: Model, glsl: { pose: string; surface: string }, capacity: number, ranges: number[], shared: Record<string, IUniform>) {
+    const { whole, pieces } = model, levels = whole.lods.length
+    this.ranges = ranges; this.pieced = !!pieces
+    this.racks = Array.from({ length: levels + 1 }, (_, i) => {
+      const l = i - 1, fine = l < 0, near = pieces && l < 2, list = near ? pieces.map(p => fine ? p.fine ?? p.lods[0]! : p.lods[l]!) : fine ? whole.fine ? [whole.fine] : [] : [whole.lods[l]!]
+      if (!list.length) return []
+      const mat = this.material(kind, fine ? 0 : levels > 2 ? l : l * 2, fine, `${kind}${l}`, glsl, shared)
+      return list.map(m => {
+        const src = toGeometry(m), g = new InstancedBufferGeometry()
+        for (const k of Object.keys(src.attributes)) g.setAttribute(k, src.attributes[k]!)
+        g.setIndex(src.index)
+        const make = (name: string, size: number) => { const a = new InstancedBufferAttribute(new Float32Array(capacity * size), size); a.setUsage(35048); g.setAttribute(name, a); return a }
+        const b: Bucket = { geometry: g, pos: make('iPos', 4), pose: make('iPose', 4), poseB: make('iPoseB', 4), misc: make('iMisc', 4), count: 0, mesh: new Mesh(g, mat) }
+        b.mesh.frustumCulled = false; b.mesh.castShadow = l <= 2
+        g.instanceCount = 0
+        this.group.add(b.mesh)
+        return b
+      })
+    })
+  }
+
+  private material(kind: FigureKind, lod: number, fine: boolean, name: string, glsl: { pose: string; surface: string }, shared: Record<string, IUniform>) {
+    return surfaceMaterial({
+      name: `people-${name}`, side: DoubleSide, defines: { FIGURE_LOD: lod, FIGURE_KIND: FIGURE_KIND[kind], ...(fine ? { FINE: 1 } : {}) },
+      uniforms: { ...shared, ...TOWER_UNIFORMS, pTint: { value: WEAR.flatMap(k => [TINTS[k].robe, TINTS[k].armor, TINTS[k].cord, TINTS[k].trouser].map(c => new Color().setRGB(c[0], c[1], c[2]))) } },
+      varyings: 'VARY vec3 vRest; VARY vec3 vRestN; VARY vec4 vPaint; flat VARY int vMat; flat VARY vec4 vMisc;',
+      vertexHead: `in uvec4 aRig; in vec4 aPaint; in vec4 iPos; in vec4 iPose; in vec4 iPoseB; in vec4 iMisc;\n${glsl.pose}`,
+      vertex: /* glsl */ `
   Pose q; float seed=fract(iMisc.x); q.raiseR=iPose.x; q.raiseL=iPose.y; q.walk=iPose.z; q.stride=iPose.w; q.headYaw=iPoseB.x+sin(uTime*.5+seed*40.)*.05; q.headPitch=iPoseB.y; q.lean=iPoseB.z; q.kneel=iPoseB.w;
   q.swayR=sin(uTime*1.7+seed*40.)*.05; q.swayL=sin(uTime*1.5+seed*70.)*.05; q.breathe=uTime*1.4+seed*6.28; q.wind=length(uWind)*(.8+.4*vnoise(vec2(seed*90.,uTime*.7))); q.seed=seed;
   vec3 p=position,n=normal; poseFigure(p,n,aRig,aPaint,q); float sc=floor(iMisc.x)*.01; float c=cos(iPos.w),sn=sin(iPos.w); p.xz=mat2(c,-sn,sn,c)*p.xz; n.xz=mat2(c,-sn,sn,c)*n.xz;
@@ -61,19 +76,15 @@ export class Troupe {
   #ifndef DEPTH_PASS
   mat4 vr=viewMatrix; vr[3]=vec4(0,0,0,1); vP=P; vN=N; vO=p*sc+(iPos.xyz-uCam); gl_Position=projectionMatrix*vr*vec4(vO,1.); return;
   #endif`,
-        fragmentHead: `uniform vec3 pTint[${WEAR.length * 4}]; uniform vec3 fPalette[16];\n${BUMP}\n${TOWER_GLSL}\n${glsl.surface}`,
-        surface: /* glsl */ `
-  FigureTint t; int k=int(vMisc.y)*4; float h=fract(vMisc.x*7.3); t.robe=pTint[k]*(.8+.4*h); t.armor=pTint[k+1]*(.85+.3*fract(h*9.)); t.cord=pTint[k+2]; t.trouser=pTint[k+3]*(.8+.4*fract(h*5.)); t.flagR=fPalette[int(vMisc.z)]; t.flagL=fPalette[int(vMisc.w)]; t.skin=fract(h*13.); t.wear=fract(h*29.);
+      fragmentHead: `uniform vec3 pTint[${WEAR.length * 4}]; uniform vec3 fPalette[16];\n${BUMP}\n${TOWER_GLSL}\n${glsl.surface}`,
+      surface: /* glsl */ `
+  FigureTint t; int k=int(vMisc.y)*4; float h=fract(vMisc.x*7.3); t.robe=pTint[k]*(.8+.4*h); t.armor=pTint[k+1]*(.85+.3*fract(h*9.)); t.cord=pTint[k+2]; t.trouser=pTint[k+3]*(.8+.4*fract(h*5.)); t.flagR=fPalette[int(vMisc.z)]; t.flagL=fPalette[int(vMisc.w)]; t.skin=fract(h*13.); t.wear=fract(h*29.); t.fade=fract(h*53.);
   figureSurface(vMat,vRest,normalize(vRestN),vPaint,t,1.,s); s.emissive+=s.albedo*brazierLight(P,s.N);`,
-      })
-      b.mesh = new Mesh(g, mat); b.mesh.frustumCulled = false; b.mesh.castShadow = l <= 2
-      g.instanceCount = 0
-      this.buckets.push(b); this.group.add(b.mesh)
     })
   }
 
   update(camera: PerspectiveCamera): void {
-    for (const b of this.buckets) b.count = 0
+    for (const l of this.racks) for (const b of l) b.count = 0
     const e = camera.position, d = this.forward
     camera.getWorldDirection(d)
     const n = this.ranges.length, last = this.ranges[n - 1]!
@@ -82,18 +93,22 @@ export class Troupe {
       if (r > last || dx * d.x + dy * d.y + dz * d.z < -25) continue
       let l = 0
       while (l < n - 1 && r > this.ranges[l]!) l++
-      const b = this.buckets[this.close && r < CLOSE ? 0 : l + this.close]!, i = b.count
-      if (i >= b.pos.count) continue
-      b.count++
-      b.pos.setXYZW(i, p.x, p.y, p.z, p.yaw)
-      b.pose.setXYZW(i, p.raiseR, p.raiseL, p.walk, p.stride)
-      b.poseB.setXYZW(i, p.headYaw, p.headPitch, p.lean, p.kneel)
-      b.misc.setXYZW(i, Math.round(p.scale * 100) + Math.min(p.seed, 0.999), p.tint, p.flagR, p.flagL)
+      const rack = r < CLOSE && this.racks[0]!.length ? this.racks[0]! : this.racks[l + 1]!, seed = Math.min(p.seed, 0.999)
+      for (const k of this.pieced && rack.length > 1 ? outfit((seed * 57.31) % 1, (seed * 23.17) % 1) : ONE) {
+        const b = rack[k]!, i = b.count
+        if (i >= b.pos.count) continue
+        b.count++
+        b.pos.setXYZW(i, p.x, p.y, p.z, p.yaw)
+        b.pose.setXYZW(i, p.raiseR, p.raiseL, p.walk, p.stride)
+        b.poseB.setXYZW(i, p.headYaw, p.headPitch, p.lean, p.kneel)
+        b.misc.setXYZW(i, Math.round(p.scale * 100) + seed, p.tint, p.flagR, p.flagL)
+      }
     }
-    for (const b of this.buckets) {
+    for (const l of this.racks) for (const b of l) {
       b.geometry.instanceCount = b.count; b.mesh.visible = b.count > 0
       if (b.count) for (const a of [b.pos, b.pose, b.poseB, b.misc]) { a.clearUpdateRanges(); a.addUpdateRange(0, b.count * 4); a.needsUpdate = true }
     }
   }
   private readonly forward = new Vector3()
 }
+const ONE = [0] as const

@@ -1,5 +1,5 @@
 import { Color, MathUtils, Vector3 } from 'three'
-import { toGeometry, type FigureLibrary } from '../figures/index.ts'
+import type { FigureLibrary } from '../figures/index.ts'
 import { FIGURE_POSE, FIGURE_SURFACE } from '../figures/glsl.ts'
 import type { Monument } from '../monument/types.ts'
 import type { PipelineQuality } from '../render/pipeline.ts'
@@ -75,10 +75,10 @@ export class World {
     this.stage = new Stage({ canvas, shadowSize: q.shadow, quality: { ...q.pipe }, pixelRatio: Math.min(devicePixelRatio, q.ratio) })
     this.formation = new Formation(chip)
     const f = this.formation.uniforms
-    this.crowd = new Crowd(this.stage.renderer, this.formation, { soldier: lib.soldier.lods.map(toGeometry), scribe: lib.scribe.lods.map(toGeometry), pose: FIGURE_POSE, surface: FIGURE_SURFACE })
+    this.crowd = new Crowd(this.stage.renderer, this.formation, lib, { pose: FIGURE_POSE, surface: FIGURE_SURFACE })
     this.ground = new Ground(this.stage.renderer, this.formation, q.board)
     this.court = new Court(lib, monument, f)
-    const riders = new Troupe('rider', lib.rider, { pose: FIGURE_POSE, surface: FIGURE_SURFACE }, 2600, [16, 70, 260, 3200], f)
+    const riders = new Troupe('rider', { whole: lib.rider }, { pose: FIGURE_POSE, surface: FIGURE_SURFACE }, 2600, [16, 70, 260, 3200], f)
     this.cavalry = new Cavalry(riders, this.dust)
     this.stage.scene.add(this.ground.mesh, this.crowd.group, this.court.group, riders.group, this.dust.mesh, new Torches(f).group, monument.group)
     this.riders = riders

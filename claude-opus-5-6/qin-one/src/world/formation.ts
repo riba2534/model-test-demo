@@ -186,7 +186,7 @@ vec2 formShift(ivec2 c, Man m, out float moving){
 vec3 robeOf(ivec2 c, Man m){ float h=cellHash(c+ivec2(91,17));
   if(m.kind==K_SCRIBE) return mix(vec3(.34,.30,.24),vec3(.16,.17,.2),h*h);
   // 五个军团各有服色：旌节赤、虎贲黄、筹算青、辎重白、轻车黑
-  if(m.kind==K_CHIP) return (m.block==0?vec3(.17,.022,.014):m.block==1?vec3(.175,.098,.026):m.block==2?vec3(.026,.062,.135):m.block==3?vec3(.20,.18,.145):vec3(.058,.036,.042))*(.72+.5*h);
+  if(m.kind==K_CHIP) return (m.block==0?vec3(.15,.027,.018):m.block==1?vec3(.155,.092,.034):m.block==2?vec3(.03,.056,.098):m.block==3?vec3(.185,.165,.132):vec3(.054,.037,.04))*(.66+.62*h);
   if(m.kind==K_SHOW) return mix(vec3(.028,.026,.03),vec3(.05,.04,.04),h);
   if(m.kind==K_RESERVE) return m.block==0?mix(vec3(.12,.028,.02),vec3(.08,.03,.02),h):m.block==1?mix(vec3(.04,.065,.045),vec3(.06,.07,.04),h):mix(vec3(.05,.06,.085),vec3(.07,.06,.06),h);
   return h<.4?mix(vec3(.13,.075,.04),vec3(.09,.05,.03),h*2.5):h<.75?vec3(.105,.032,.022):h<.9?vec3(.045,.06,.042):vec3(.15,.12,.085); }
