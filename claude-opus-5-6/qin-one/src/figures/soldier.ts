@@ -1,7 +1,7 @@
-/** 沧国步卒：靛青漆甲、赭色下裳、铜扣，头戴铜脊分水盔 */
-import { chinCord, FACE, fist, hairline, HEAD_Y, headParts, onHead, plainHead, scalp } from './human.ts'
+/** 秦军步卒 */
+import { FACE, fist, hairline, HEAD_Y, headParts, onHead, plainHead, scalp } from './human.ts'
 import { emptyRaw, faced, facets, join, mirrored, rigid, rod, shard, type BoneFn, type FigureDef, type Part, type Raw, type RawPart } from './part.ts'
-import { ball, box, cap, Clay, clamp, ell, fn, loft, ring, smax, smooth, tube, type V3 } from './sdf.ts'
+import { ball, box, cap, Clay, clamp, ell, fn, loft, ring, smax, smooth, tube, type Box, type F3, type V3 } from './sdf.ts'
 import { Bone, Mat } from './types.ts'
 
 /** 左侧关节（右侧镜像），与着色器中的常量一致 */
@@ -24,11 +24,11 @@ export const armBone: BoneFn = (x, y, z, o) => {
 }
 export const legBone: BoneFn = (_x, y, _z, o) => { o[0] = Bone.THIGH_L; o[1] = Bone.SHIN_L; o[2] = smooth(0.545, 0.455, y) }
 
-/** 横札的分排：腰线以上每排上压下，腰线以下下压上；下缘的水波纹由着色器给出 */
+/** 札甲的分排：腰线以上每排上压下，腰线以下下压上 */
 export const PLATE = { waist: 1.02, up: 0.058, down: 0.052, cols: 20, arm: 0.046 }
 const lames = (y: number) => {
-  if (y > PLATE.waist) { const t = (y - PLATE.waist) / PLATE.up; return 0.0042 * (1 - (t - Math.floor(t))) }
-  const t = (PLATE.waist - y) / PLATE.down; return 0.0042 * (1 - (t - Math.floor(t)))
+  if (y > PLATE.waist) { const t = (y - PLATE.waist) / PLATE.up; return 0.0065 * (1 - (t - Math.floor(t))) }
+  const t = (PLATE.waist - y) / PLATE.down; return 0.0065 * (1 - (t - Math.floor(t)))
 }
 export const CUIRASS: [number, number, number, number][] = [
   [0.79, 0.212, 0.172, 0.004], [0.88, 0.2, 0.16, 0.004], [0.96, 0.184, 0.143, 0.004], [1.03, 0.173, 0.13, 0.004], [1.12, 0.18, 0.132, 0.004],
@@ -43,20 +43,19 @@ export function cuirass(): Clay {
   c.sub(ell([0, 1.49, 0.012], [0.083, 0.075, 0.088]), 0.006)
   c.sub(ell([0, 1.475, 0.1], [0.062, 0.062, 0.06]), 0.012)
   c.sub(ball([0.262, 1.385, -0.012], 0.098), 0.008, true)
-  // 甲裙下缘成弧，两侧高起
-  return c.shape((x, y, z, d) => smax(d, (0.785 + 2.9 * x * x - (z > 0 ? 0.03 : 0) - y) * 0.75, 0.004))
+  return c
 }
 
-/** 肩甲：随上臂的筒甲，下口外张 */
+/** 披膊：随上臂的筒甲 */
 export function pauldron(): Clay {
   const [sx, sy, sz] = J.shoulder, dx = J.elbow[0] - sx, dy = J.elbow[1] - sy, dz = J.elbow[2] - sz, l = Math.hypot(dx, dy, dz)
   const at = (t: number): V3 => [sx + dx * t / l, sy + dy * t / l, sz + dz * t / l]
   const c = new Clay()
   c.add(cap(at(0.012), at(0.24), 0.0715, 0.0735))
-  c.add(ell([0.148, 1.447, -0.014], [0.07, 0.041, 0.076], [0, 0, -26]), 0.035)
+  c.add(ell([0.148, 1.445, -0.014], [0.066, 0.036, 0.07], [0, 0, -26]), 0.035)
   c.shape((x, y, z, d) => {
     const s = ((x - sx) * dx + (y - sy) * dy + (z - sz) * dz) / l, t = (s + 0.08) / PLATE.arm
-    const o = 0.0045 * (t - Math.floor(t)) * smooth(-0.075, -0.03, s) + 0.013 * smooth(0.06, 0.19, s), e = s - 0.186
+    const o = 0.007 * (t - Math.floor(t)) * smooth(-0.075, -0.03, s), e = s - 0.196
     return Math.max(d - o, e)
   })
   c.sub(cap(at(0.12), at(0.3), 0.062, 0.066), 0.004)
@@ -135,22 +134,41 @@ export function shoe(): Clay {
   return c
 }
 
-/** 盔脊的外廓：自额前贴着盔顶，向后渐高如鱼鳍，至枕上收束 */
-const finTop = (a: number) => 0.0055 + 0.046 * smooth(0.55, 1.95, a) * (1 - smooth(2.02, 2.55, a))
-/** 分水盔：漆皮圆盔，正中一道铜脊 */
-export function helm(): { shell: Clay; fin: Clay; nape: Clay; roll: Clay } {
-  const shell = scalp(hairline(0.05, 0.036, -0.03), 0.0135).add(cap([0.079, 0.028, 0.006], [0.082, -0.012, 0.004], 0.0115, 0.0075, [1, 0, 0], 0.45), 0.012, true)
-  const fin = new Clay().add(fn((x, y, z) => {
-    const v = y - 0.026, w = z + 0.01, a = Math.atan2(v, w), r = Math.hypot(v, w), base = 1 / Math.hypot(Math.cos(a) / 0.109, Math.sin(a) / 0.1025)
-    return Math.max(smax(r - base - finTop(a), Math.abs(x) - 0.0042, 0.004), base - 0.012 - r, (0.064 - y) * (z > 0 ? 1 : 0) - (z > 0 ? 0 : 1), a > 2.75 ? 0.02 : -1)
-  }, [-0.012, 0.03, -0.17, 0.012, 0.19, 0.115]))
-  // 护颈：枕后两层外张的甲裙
-  const A = loft([[-0.1, 0.108, 0.128, -0.012], [-0.05, 0.094, 0.115, -0.012], [0.005, 0.0845, 0.106, -0.012]], 0.003, y => 0.005 * (1 - ((y + 0.1) / 0.047) % 1)).f, B = loft([[-0.12, 0.103, 0.122, -0.012], [-0.05, 0.085, 0.106, -0.012], [0.03, 0.075, 0.096, -0.012]], 0).f
-  const nape = new Clay().add(fn((x, y, z) => smax(smax(A(x, y, z), -B(x, y, z), 0.003), (z + 0.018 + Math.abs(y + 0.05) * 0.25) * 0.95, 0.005), [-0.125, -0.1, -0.15, 0.125, 0.006, 0]))
-  // 额上缠的布带，左后系结，垂两短尾
-  const roll = new Clay().add(ring([0, 0.052, -0.012], 0.0885, 0.0058, [-7, 0, 0], 1, 1.17, 1.5)).add(ell([0.074, 0.043, -0.066], [0.011, 0.01, 0.012]), 0.004)
-    .add(tube([[0.077, 0.04, -0.07], [0.094, 0.008, -0.088], [0.1, -0.035, -0.094]], [0.0052, 0.0075, 0.0085]), 0.003).add(tube([[0.074, 0.038, -0.074], [0.08, 0.0, -0.108], [0.078, -0.022, -0.118]], [0.0052, 0.0075, 0.0085]), 0.003)
-  return { shell, fin, nape, roll }
+/** 髻的底与顶（头部坐标）：秦步卒椎髻偏右 */
+export const BUN = { base: [-0.026, 0.108, -0.016] as V3, tip: [-0.04, 0.18, -0.022] as V3 }
+
+export function topknot(): Clay {
+  const c = new Clay(), [bx, by, bz] = BUN.base, [tx, ty, tz] = BUN.tip
+  c.add(cap(BUN.base, [bx + (tx - bx) * 0.35, by + (ty - by) * 0.35, bz], 0.019, 0.0165))
+  c.add(ring([bx - 0.004, by + 0.033, bz - 0.002], 0.0155, 0.0135, [8, 0, 14]), 0.004)
+  c.add(ring([bx - 0.01, by + 0.053, bz - 0.004], 0.0095, 0.0115, [-10, 0, 20]), 0.004)
+  c.add(ball([tx, ty - 0.008, tz], 0.0095), 0.008)
+  return c
+}
+
+/** 自鬓角与枕后收向髻的细辫 */
+function braids(sk: F3): Clay {
+  const c = new Clay()
+  const snug = (p: V3): V3 => {
+    let [x, y, z] = p
+    for (let i = 0; i < 6; i++) { const e = 0.002, d = sk(x, y, z) - 0.0025, gx = sk(x + e, y, z) - sk(x - e, y, z), gy = sk(x, y + e, z) - sk(x, y - e, z), gz = sk(x, y, z + e) - sk(x, y, z - e), l = Math.hypot(gx, gy, gz) || 1; x -= gx / l * d; y -= gy / l * d; z -= gz / l * d }
+    return [x, y, z]
+  }
+  const path = (pts: V3[]) => {
+    const N = 26
+    let last: V3 | null = null
+    for (let i = 0; i <= N; i++) {
+      const t = i / N * (pts.length - 1), k = Math.min(Math.floor(t), pts.length - 2), u = t - k, a = pts[k]!, b = pts[k + 1]!
+      const p = snug([a[0] + (b[0] - a[0]) * u, a[1] + (b[1] - a[1]) * u, a[2] + (b[2] - a[2]) * u])
+      const r = 0.0052 + 0.0016 * Math.abs(Math.sin(i * 1.57))
+      if (last) c.add(cap(last, p, r, r), 0.002)
+      last = p
+    }
+  }
+  path([[0.078, 0.03, 0.012], [0.079, 0.055, -0.02], [0.062, 0.092, -0.035], [0.03, 0.118, -0.03], [-0.01, 0.12, -0.02]])
+  path([[-0.079, 0.03, 0.012], [-0.079, 0.055, -0.012], [-0.066, 0.092, -0.018], [-0.044, 0.112, -0.016]])
+  path([[0.0, -0.03, -0.108], [0.004, 0.02, -0.114], [0, 0.07, -0.1], [-0.012, 0.106, -0.07], [-0.022, 0.12, -0.035]])
+  return c
 }
 
 export function moustache(len = 1, r = 1): Clay {
@@ -193,13 +211,13 @@ export function handFlags(o: { x: number; z: number; y0: number; y1: number; h: 
 export function bodyParts(): Part[] {
   const list: Part[] = [], add = (p: Part) => list.push(p)
   const cu = cuirass()
-  add({ name: 'cuirass', mat: Mat.ARMOR, f: cu.build(), box: cu.box, h: 0.0075, tris: [900, 176, 0], bone: torsoBone, eps: 0.0026 })
+  add({ name: 'cuirass', mat: Mat.ARMOR, f: cu.build(), box: cu.box, h: 0.0075, tris: [1000, 180, 0], bone: torsoBone, eps: 0.0026 })
   const c2 = new Clay().add(loft(CUIRASS.map(([y, a, b, z]) => [y, a + 0.002, b + 0.002, z] as const), 0.012))
   add({ name: 'cuirass2', mat: Mat.ARMOR, f: c2.build(), box: c2.box, h: 0.018, tris: [0, 0, 36], bone: torsoBone, solid: false })
   const pa = pauldron()
   add({ name: 'pauldron', mat: Mat.ARMOR, f: pa.build(), box: pa.box, h: 0.0075, tris: [235, 52, 0], bone: armBone, pair: true, paint: (_x, _y, _z, p) => { p[0] = 1 }, eps: 0.0026 })
   const sk = skirt(0.43)
-  add({ name: 'skirt', mat: Mat.ROBE, f: sk.build(), box: sk.box, h: 0.0095, tris: [610, 156, 0], bone: skirtBone, margin: 0.004, paint: (_x, y, _z, p) => { p[2] = 0.5 + (0.447 - y) * 2 } })
+  add({ name: 'skirt', mat: Mat.ROBE, f: sk.build(), box: sk.box, h: 0.0095, tris: [710, 160, 0], bone: skirtBone, margin: 0.004, paint: (_x, y, _z, p) => { p[2] = 0.5 + (0.447 - y) * 2 } })
   const k2 = new Clay().add(loft([[0.43, 0.25, 0.215, 0.002], [0.7, 0.216, 0.177, 0.002], [0.81, 0.178, 0.138, 0.004]], 0.008))
   add({ name: 'skirt2', mat: Mat.ROBE, f: k2.build(), box: k2.box, h: 0.018, tris: [0, 0, 28], bone: skirtBone, solid: false })
   const sl = sleeve()
@@ -220,12 +238,11 @@ export function bodyParts(): Part[] {
   add({ name: 'leg2', mat: Mat.TROUSER, f: l2.build(), box: l2.box, h: 0.012, tris: [0, 0, 8], bone: legBone, pair: true, solid: false })
   const s2 = new Clay().add(box([0.114, 0.04, 0.045], [0.043, 0.04, 0.135], 0.012, [6, 7, 0]))
   add({ name: 'shoe2', mat: Mat.LEATHER, f: s2.build(), box: s2.box, h: 0.012, tris: [0, 0, 8], bone: rigid(Bone.SHIN_L), pair: true, solid: false })
-  // 革带与铜扣
+  // 革带与带钩
   const bt = new Clay().add(loft([[1.0, 0.1875, 0.1455, 0.004], [1.022, 0.1885, 0.1465, 0.004], [1.044, 0.187, 0.1445, 0.004]], 0.004)).sub(loft([[0.98, 0.168, 0.126, 0.004], [1.07, 0.168, 0.126, 0.004]], 0))
   add({ name: 'belt', mat: Mat.LEATHER, f: bt.build(), box: bt.box, h: 0.006, tris: [150, 30, 0], bone: torsoBone, margin: 0.003 })
-  // 带上一枚圆扣，两肩各一枚
-  const hk = new Clay().add(ell([0, 1.022, 0.1525], [0.0225, 0.0225, 0.0062])).add(ring([0, 1.022, 0.1555], 0.0195, 0.0028, [90, 0, 0]), 0.002).add(ell([0.098, 1.408, 0.0985], [0.0145, 0.0145, 0.0062], [-36, 24, 0]), 0, true)
-  add({ name: 'hook', mat: Mat.BRONZE, f: hk.build(), box: hk.box, h: 0.003, tris: [150, 0, 0], bone: torsoBone })
+  const hk = new Clay().add(box([0.004, 1.022, 0.1535], [0.03, 0.0085, 0.0045], 0.004)).add(ell([-0.026, 1.022, 0.157], [0.009, 0.0135, 0.007]), 0.006).add(cap([0.03, 1.022, 0.155], [0.047, 1.024, 0.1585], 0.0055, 0.004), 0.004)
+  add({ name: 'hook', mat: Mat.BRONZE, f: hk.build(), box: hk.box, h: 0.003, tris: [90, 0, 0], bone: torsoBone })
   // 腿、履
   const tr = trousers()
   add({ name: 'legs', mat: Mat.TROUSER, f: tr.build(), box: tr.box, h: 0.0075, tris: [235, 44, 0], bone: legBone, pair: true })
@@ -243,24 +260,26 @@ export function fistParts(at: V3 = J.hand, bone: BoneFn = (_x, _y, z, o) => { o[
   ]
 }
 
-/** 盔与须发 */
-export function headgearParts(): Part[] {
-  const base: V3 = [0, HEAD_Y, 0], sc = scalp(hairline(0.06, 0.036, -0.075), 0.005), { shell, fin, nape, roll } = helm(), cc = chinCord(0.0036, 0.03), mo = moustache()
-  const h2 = new Clay().add(shell.prim).add(cap([0, 0.12, -0.03], [0, 0.145, -0.075], 0.012, 0.012), 0.02).add(ell([0, -0.03, -0.085], [0.085, 0.05, 0.035]), 0.02), lac = (_x: number, _y: number, _z: number, p: [number, number, number]) => { p[1] = 1 }
-  return [
-    { name: 'scalp', mat: Mat.HAIR, f: sc.build(), box: sc.box, h: 0.0046, tris: [150, 24, 0], at: base, bone: onHead, margin: 0.003 },
-    { name: 'helm', mat: Mat.LEATHER, f: shell.build(), box: shell.box, h: 0.0044, tris: [410, 66, 0], at: base, bone: onHead, margin: 0.004, paint: lac },
-    { name: 'helm2', mat: Mat.LEATHER, f: h2.build(), box: h2.box, h: 0.011, tris: [0, 0, 24], at: base, bone: onHead, solid: false, paint: lac },
-    { name: 'fin', mat: Mat.BRONZE, f: fin.build(), box: fin.box, h: 0.0032, tris: [190, 26, 0], at: base, bone: onHead, eps: 0.0014, margin: 0.003 },
-    { name: 'nape', mat: Mat.ARMOR, f: nape.build(), box: nape.box, h: 0.0046, tris: [190, 26, 0], at: base, bone: onHead, margin: 0.006 },
-    { name: 'roll', mat: Mat.CORD, f: roll.build(), box: roll.box, h: 0.003, tris: [190, 26, 0], at: base, bone: onHead, margin: 0.002 },
-    { name: 'chin', mat: Mat.CORD, f: cc.build(), box: cc.box, h: 0.0028, tris: [110, 0, 0], at: base, bone: onHead, margin: 0.0015 },
-    { name: 'moustache', mat: Mat.HAIR, f: mo.build(), box: mo.box, h: 0.0016, tris: [80, 0, 0], at: base, bone: onHead, margin: 0.001, eps: 0.0006 },
+export function hairParts(): Part[] {
+  const hl = hairline(0.077, 0.04), sc = scalp(hl), sb = sc.box, base: V3 = [0, HEAD_Y, 0], tk = topknot(), br = braids(sc.build())
+  const bx: Box = [sb[0], sb[1], sb[2], sb[3], sb[4], sb[5]]
+  const band = new Clay().add(ring([BUN.base[0] - 0.0015, BUN.base[1] + 0.0135, BUN.base[2]], 0.0185, 0.0048, [6, 0, 12], 1, 1, 1.5))
+  band.add(tube([[-0.036, 0.121, -0.034], [-0.047, 0.106, -0.052], [-0.058, 0.083, -0.07]], [0.0036, 0.0042, 0.003]), 0.003)
+  band.add(tube([[-0.022, 0.121, -0.036], [-0.024, 0.114, -0.062], [-0.03, 0.094, -0.088]], [0.0036, 0.0042, 0.003]), 0.003)
+  const h2 = new Clay().add(sc.prim).add(cap(BUN.base, BUN.tip, 0.024, 0.016), 0.012)
+  const mo = moustache(), list: Part[] = [
+    { name: 'scalp', mat: Mat.HAIR, f: sc.build(), box: bx, h: 0.0042, tris: [400, 84, 0], at: base, bone: onHead, margin: 0.003 },
+    { name: 'hair2', mat: Mat.HAIR, f: h2.build(), box: h2.box, h: 0.011, tris: [0, 0, 24], at: base, bone: onHead, solid: false },
+    { name: 'topknot', mat: Mat.HAIR, f: tk.build(), box: tk.box, h: 0.0032, tris: [220, 28, 0], at: base, bone: onHead },
+    { name: 'braids', mat: Mat.HAIR, f: br.build(), box: br.box, h: 0.0032, tris: [240, 0, 0], at: base, bone: onHead, margin: 0.002 },
+    { name: 'band', mat: Mat.CORD, f: band.build(), box: band.box, h: 0.0026, tris: [120, 16, 0], at: base, bone: onHead, margin: 0.002 },
+    { name: 'moustache', mat: Mat.HAIR, f: mo.build(), box: mo.box, h: 0.0016, tris: [96, 0, 0], at: base, bone: onHead, margin: 0.001, eps: 0.0006 },
   ]
+  return list
 }
 
 /** 菱形头：前两片为面，其余为发或冠 */
-export function farHead(r: Raw, put: (p: V3, n: V3, bone: number, mat: number, ao?: number) => number, cone: (a: number[], apex: number) => void, dy = 0, mat: number = Mat.LEATHER, top: V3 = [0, 1.835, -0.055], dz = 0): void {
+export function farHead(r: Raw, put: (p: V3, n: V3, bone: number, mat: number, ao?: number) => number, cone: (a: number[], apex: number) => void, dy = 0, mat: number = Mat.HAIR, top: V3 = [-0.028, 1.86, -0.02], dz = 0): void {
   const c: V3[] = [[0.075, 1.675 + dy, 0.05 + dz], [0.075, 1.675 + dy, -0.09 + dz], [-0.075, 1.675 + dy, -0.09 + dz], [-0.075, 1.675 + dy, 0.05 + dz]]
   const f = [put([0, 1.51 + dy, 0.045 + dz], [0, -0.1, 1], Bone.HEAD, Mat.SKIN), put(c[0]!, [0.5, 0, 0.85], Bone.HEAD, Mat.SKIN), put(c[3]!, [-0.5, 0, 0.85], Bone.HEAD, Mat.SKIN), put([0, 1.75 + dy, 0.075 + dz], [0, 0.2, 1], Bone.HEAD, Mat.SKIN)]
   r.idx.push(f[0]!, f[1]!, f[2]!, f[2]!, f[1]!, f[3]!)
@@ -284,5 +303,5 @@ export function farSoldier(): Raw {
 }
 
 export function soldier(): FigureDef {
-  return { kind: 'soldier', lods: 4, parts: [...headParts(FACE), plainHead(), ...headgearParts(), ...bodyParts(), ...fistParts()], raws: [handFlags()], far: farSoldier, radius: 1.5 }
+  return { kind: 'soldier', lods: 4, parts: [...headParts(FACE), plainHead(), ...hairParts(), ...bodyParts(), ...fistParts()], raws: [handFlags()], far: farSoldier, radius: 1.5 }
 }

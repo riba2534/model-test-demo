@@ -1,4 +1,4 @@
-/** 轻骑：短鬃束尾的矮壮河曲马，骑手短甲漆盔、盔后拖一束长缨，背负令旗 */
+/** 秦军轻骑：陶马体型（头大颈粗、鬃毛剪齐、尾束结），骑手短甲皮帽，背负令旗 */
 import { armParts, FACE, hairline, headParts, HEAD_Y, onHead, plainHead, scalp } from './human.ts'
 import { emptyRaw, faced, join, lifted, mirrored, rigid, rod, shard, type BoneFn, type FigureDef, type Part, type Raw } from './part.ts'
 import { ball, box, cap, Clay, clamp, ell, loft, ring, smooth, tube, type V3 } from './sdf.ts'
@@ -173,19 +173,16 @@ const RL = { hip: [0.105, 0.9, 0.02] as V3, knee: [0.305, 0.66, 0.32] as V3, ank
 function riderParts(): Part[] {
   const list: Part[] = [], add = (p: Part) => list.push(p), base: V3 = [0, HEAD_Y, 0]
   list.push(...headParts({ ...FACE, jaw: 0.98, eye: 0.9, age: 0.5, stubble: 0.45 }, { tris: [1300, 130] }), plainHead({ tris: [0, 0, 20] }))
-  // 圆漆盔：帽檐压铜圈，顶后一只短铜管，拖出杏色长缨
-  const cp = scalp(hairline(0.058, 0.026, -0.07), 0.0125).add(ell([0, 0.118, -0.036], [0.03, 0.016, 0.034]), 0.03), rim = new Clay().add(ring([0, 0.0555, -0.012], 0.0875, 0.0036, [-7, 0, 0], 1, 1.17, 2)).add(cap([0, 0.122, -0.052], [0, 0.146, -0.078], 0.0085, 0.0105), 0.003)
-  const pl = new Clay().add(tube([[0, 0.14, -0.072], [0, 0.152, -0.105], [0.004, 0.118, -0.15], [0.008, 0.045, -0.165], [0.006, -0.03, -0.15]], [0.0075, 0.0135, 0.0175, 0.0165, 0.003]), 0.012).shape((x, y, z, d) => d - 0.002 * Math.sin(x * 420 + z * 160 + y * 20))
-  add({ name: 'cap', mat: Mat.LEATHER, f: cp.build(), box: cp.box, h: 0.0055, tris: [210, 38, 10], at: base, bone: onHead, margin: 0.003, paint: (_x, _y, _z, p) => { p[1] = 1 } })
-  add({ name: 'rim', mat: Mat.BRONZE, f: rim.build(), box: rim.box, h: 0.0036, tris: [90, 0, 0], at: base, bone: onHead, margin: 0.002 })
-  add({ name: 'plume', mat: Mat.CORD, f: pl.build(), box: pl.box, h: 0.0056, tris: [120, 22, 8], at: base, bone: onHead, margin: 0.002 })
+  // 皮弁：贴头的圆帽，两侧垂耳系于颏下
+  const cp = scalp(hairline(0.062, 0.03, -0.075), 0.0125).add(ell([0, 0.118, -0.03], [0.034, 0.018, 0.04]), 0.03)
+  add({ name: 'cap', mat: Mat.LEATHER, f: cp.build(), box: cp.box, h: 0.0055, tris: [240, 44, 12], at: base, bone: onHead, margin: 0.003 })
   const st = new Clay().add(tube([[0.079, 0.0, 0.012], [0.074, -0.045, 0.02], [0.05, -0.094, 0.032], [0, -0.124, 0.05]], 0.0042), 0.002, true)
   add({ name: 'strap', mat: Mat.CORD, f: st.build(), box: st.box, h: 0.003, tris: [60, 0, 0], at: base, bone: onHead, margin: 0.002 })
   const mo = moustache(1, 1.1)
   add({ name: 'moustache', mat: Mat.HAIR, f: mo.build(), box: mo.box, h: 0.0018, tris: [70, 0, 0], at: base, bone: onHead, margin: 0.001, eps: 0.0006 })
   // 短甲：无披膊，下缘及腰
   const cu = cuirass().shape((_x, y, _z, d) => Math.max(d, 0.915 - y))
-  add({ name: 'cuirass', mat: Mat.ARMOR, f: cu.build(), box: cu.box, h: 0.0085, tris: [430, 80, 0], bone: torsoBone, eps: 0.0026 })
+  add({ name: 'cuirass', mat: Mat.ARMOR, f: cu.build(), box: cu.box, h: 0.0085, tris: [560, 90, 0], bone: torsoBone, eps: 0.0026 })
   const c2 = new Clay().add(loft(CUIRASS.slice(2), 0.012))
   add({ name: 'cuirass2', mat: Mat.ARMOR, f: c2.build(), box: c2.box, h: 0.018, tris: [0, 0, 18], bone: torsoBone, solid: false })
   for (const [n, s, o] of [['lapelL', 1, 0.007], ['lapelR', -1, 0.0005]] as const) { const c = lapel(s, o); add({ name: n, mat: Mat.ROBE, f: c.build(), box: c.box, h: 0.0052, tris: [100, 0, 0], bone: torsoBone, margin: 0.002, paint: (_x, _y, _z, p) => { p[2] = 1 } }) }
@@ -199,7 +196,7 @@ function riderParts(): Part[] {
   rb.add(cap(RL.hip, [0.292, 0.69, 0.285], 0.112, 0.092), 0.06, true).add(ell([0, 0.86, -0.1], [0.17, 0.07, 0.12]), 0.06)
   rb.shape((x, y, z, d) => { const a = Math.abs(x) * 0.75 + z * 0.7; return d - 0.006 * Math.sin(a * 60 + y * 22) * smooth(0.08, 0.22, a) })
   rb.shape((x, _y, z, d) => Math.max(d, Math.abs(x) * 0.62 + z * 0.79 - 0.445))
-  add({ name: 'robe', mat: Mat.ROBE, f: rb.build(), box: rb.box, h: 0.0115, tris: [270, 60, 14], bone: (x, y, _z, o) => { o[0] = Bone.TORSO; o[1] = x > 0 ? Bone.THIGH_L : Bone.THIGH_R; o[2] = smooth(0.98, 0.84, y) }, margin: 0.012, paint: (x, _y, z, p) => { p[2] = 0.5 + (Math.abs(x) * 0.62 + z * 0.79 - 0.42) * 6 } })
+  add({ name: 'robe', mat: Mat.ROBE, f: rb.build(), box: rb.box, h: 0.0115, tris: [330, 60, 14], bone: (x, y, _z, o) => { o[0] = Bone.TORSO; o[1] = x > 0 ? Bone.THIGH_L : Bone.THIGH_R; o[2] = smooth(0.98, 0.84, y) }, margin: 0.012, paint: (x, _y, z, p) => { p[2] = 0.5 + (Math.abs(x) * 0.62 + z * 0.79 - 0.42) * 6 } })
   const tr = new Clay().add(cap([0.25, 0.73, 0.22], RL.knee, 0.075, 0.063)).add(cap(RL.knee, RL.ankle, 0.062, 0.041), 0.025).add(ell([0.31, 0.5, 0.22], [0.045, 0.1, 0.05], [20, 0, 0]), 0.03)
   add({ name: 'legs', mat: Mat.TROUSER, f: tr.build(), box: tr.box, h: 0.0085, tris: [100, 20, 6], bone: rigid(Bone.SHIN_L), pair: true })
   const bo = new Clay().add(cap([0.301, 0.33, 0.192], [0.3, 0.245, 0.16], 0.047, 0.045)).add(ell([0.303, 0.212, 0.215], [0.038, 0.032, 0.105], [12, 0, 0]), 0.03).add(ell([0.302, 0.215, 0.145], [0.035, 0.036, 0.045]), 0.02)
@@ -239,7 +236,7 @@ function far(): Raw {
   const S = SEAT[1], c = [put([0.19, 0.86 + S, 0.14], [0.6, 0, 0.8], Bone.TORSO, Mat.ARMOR), put([0.19, 0.86 + S, -0.16], [0.6, 0, -0.8], Bone.TORSO, Mat.ARMOR), put([-0.19, 0.86 + S, -0.16], [-0.6, 0, -0.8], Bone.TORSO, Mat.ARMOR), put([-0.19, 0.86 + S, 0.14], [-0.6, 0, 0.8], Bone.TORSO, Mat.ARMOR)], n = [put([0.2, 1.42 + S, 0], [0.7, 0.7, 0.2], Bone.TORSO, Mat.ARMOR), put([-0.2, 1.42 + S, 0], [-0.7, 0.7, 0.2], Bone.TORSO, Mat.ARMOR)] as const
   r.idx.push(c[0]!, c[1]!, n[0], c[2]!, c[3]!, n[1], c[3]!, c[0]!, n[0], c[3]!, n[0], n[1], c[1]!, c[2]!, n[1], c[1]!, n[1], n[0])
   r.idx.push(n[0], n[1], put([0, 1.56 + S, 0.01], [0, 0.6, 0.8], Bone.TORSO, Mat.ARMOR))
-  farHead(r, put, (a, apex) => a.forEach((v, k) => r.idx.push(v, a[(k + 1) % 4]!, apex)), S, Mat.LEATHER, [0, 1.81, -0.07], SEAT[2])
+  farHead(r, put, (a, apex) => a.forEach((v, k) => r.idx.push(v, a[(k + 1) % 4]!, apex)), S, Mat.LEATHER, [0, 1.8, -0.02], SEAT[2])
   const side = [
     shard([[0.24, 0.92 + S, 0.05], [0.33, 0.68 + S, 0.36], [0.3, 0.2 + S, 0.18]], Bone.SHIN_L, Mat.ROBE, [1, 0.1, 0.3]),
     shard([[0.15, 0.95, 0.36], [0.15, 0.95, 0.54], [0.15, 0, 0.47]], Bone.FL_UP, Mat.HORSE, [1, 0, 0], 150),

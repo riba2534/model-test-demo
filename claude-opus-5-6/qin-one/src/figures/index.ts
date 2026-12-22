@@ -6,7 +6,7 @@ import type { FigureKind, FigureMesh } from './types.ts'
 
 export * from './types.ts'
 export { FIGURE_POSE, FIGURE_SURFACE } from './glsl.ts'
-export { FIGURE_KIND, FLAG_APRICOT, FLAG_INDIGO, TINTS, type TintSet } from './tint.ts'
+export { FIGURE_KIND, TINTS, type TintSet } from './tint.ts'
 
 export type FigureLibrary = Record<FigureKind, FigureMesh[]>
 export const KINDS: readonly FigureKind[] = ['soldier', 'scribe', 'rider', 'emperor', 'neumann', 'newton', 'officer', 'drummer']

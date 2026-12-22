@@ -1,7 +1,7 @@
 /** 裁缝铺：宽袖、长袍、衣身等各人物共用的服饰 */
 import { limbBone, mix3, sub3, unit } from './human.ts'
 import { emptyRaw, faced, type BoneFn, type Part, type Raw } from './part.ts'
-import { cap, Clay, ell, fn, loft, ring, smax, smooth, type V3 } from './sdf.ts'
+import { cap, Clay, ell, fn, loft, ring, smax, smooth, tube, type V3 } from './sdf.ts'
 import { Bone, Mat } from './types.ts'
 import type { ArmPose } from './poses.ts'
 
@@ -39,6 +39,8 @@ export function sash(y0: number, y1: number, keys: readonly (readonly [number, n
   return new Clay().add(loft([[y0, a[0] + out, a[1] + out, a[2]], [(y0 + y1) / 2, m[0] + out + 0.002, m[1] + out + 0.002, m[2]], [y1, b[0] + out, b[1] + out, b[2]]], 0.004)).sub(loft([[y0 - 0.03, a[0] - 0.01, a[1] - 0.01, a[2]], [y1 + 0.03, b[0] - 0.01, b[1] - 0.01, b[2]]], 0))
 }
 
+/** 颏下系缨 */
+export const chinCord = (r = 0.0036, y = 0.05): Clay => new Clay().add(tube([[0.066, y, 0.035], [0.074, 0.0, 0.026], [0.069, -0.05, 0.03], [0.045, -0.096, 0.036], [0, -0.123, 0.052]], r), 0.002, true).add(tube([[0.002, -0.124, 0.054], [0.006, -0.155, 0.066], [0.004, -0.19, 0.068]], r), 0.003).add(tube([[-0.002, -0.124, 0.054], [-0.009, -0.15, 0.067], [-0.01, -0.18, 0.07]], r), 0.003).add(ell([0, -0.126, 0.055], [0.008, 0.007, 0.006]), 0.004)
 
 /** 直筒长裤的一侧 */
 export function pant(r0: number, r1: number, hem = 0.045): Clay {
@@ -69,7 +71,7 @@ export function patch(pts: readonly (readonly [number, number])[], keys: Keys, o
 }
 /** 对襟外衣的壳：open(y) 为前襟到中线的距离，vent 为后开衩顶端高度 */
 export function coat(keys: Keys, o: { thick: number; open: (y: number) => number; neck: number; vent?: number; fold?: (y: number, a: number) => number }): Clay {
-  const y0 = keys[0]![0], A = loft(keys, 0.004, o.fold), B = loft([[y0 - 0.05, keys[0]![1] - o.thick, keys[0]![2] - o.thick, keys[0]![3]], ...keys.map(([y, a, b, z]) => [y, a - o.thick, b - o.thick, z] as [number, number, number, number]), [keys[keys.length - 1]![0] + 0.05, keys[keys.length - 1]![1] - o.thick, keys[keys.length - 1]![2] - o.thick, keys[keys.length - 1]![3]]], 0, o.fold)
+  const y0 = keys[0]![0], A = loft(keys, 0.004, o.fold), m = 0.05 / (keys[1]![0] - y0), low = (i: 1 | 2 | 3) => keys[0]![i] + (keys[0]![i] - keys[1]![i]) * m, B = loft([[y0 - 0.05, low(1) - o.thick, low(2) - o.thick, low(3)], ...keys.map(([y, a, b, z]) => [y, a - o.thick, b - o.thick, z] as [number, number, number, number]), [keys[keys.length - 1]![0] + 0.05, keys[keys.length - 1]![1] - o.thick, keys[keys.length - 1]![2] - o.thick, keys[keys.length - 1]![3]]], 0, o.fold)
   return new Clay().add(A).sub(B, 0.003).shape((x, y, z, d) => {
     if (z > 0) d = smax(d, (o.open(y) - Math.abs(x)) * 0.92, 0.004)
     else if (o.vent && y < o.vent + 0.02) d = smax(d, Math.min((0.0035 + (o.vent - y) * 0.03 - Math.abs(x)) * 0.98, 0.1) - Math.max(0, y - o.vent), 0.004)

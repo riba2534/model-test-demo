@@ -1,16 +1,15 @@
 import { buildPart, finish, join, type FigureDef, type Packed, type Raw } from './part.ts'
 import { drummer } from './drummer.ts'
-import { lord } from './lord.ts'
+import { emperor } from './emperor.ts'
+import { neumann } from './neumann.ts'
+import { newton } from './newton.ts'
 import { officer } from './officer.ts'
-import { reckoner } from './reckoner.ts'
 import { rider } from './rider.ts'
 import { scribe } from './scribe.ts'
 import { soldier } from './soldier.ts'
-import { warden } from './warden.ts'
 import type { FigureKind, FigureMesh } from './types.ts'
 
-/** 槽位名沿用契约：emperor 水正陆衡、neumann 算师阿筹、newton 沧君 */
-const MAKERS: Record<FigureKind, () => FigureDef> = { soldier, rider, scribe, officer, drummer, emperor: warden, neumann: reckoner, newton: lord }
+const MAKERS: Record<FigureKind, () => FigureDef> = { soldier, rider, scribe, emperor, officer, drummer, neumann, newton }
 const cache = new Map<FigureKind, FigureDef>()
 export function figure(kind: FigureKind): FigureDef {
   let d = cache.get(kind)

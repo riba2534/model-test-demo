@@ -1,10 +1,10 @@
-/** 文吏：跪坐，本色麻布宽袖衣、靛青领缘，头裹折巾，竹简摊在膝上，右手执笔 */
+/** 文吏：跪坐，宽袖深衣，小冠，竹简摊在膝上，右手执笔 */
 import { armParts, FACE, hairline, headParts, onHead, plainHead, scalp } from './human.ts'
 import { faced, facets, join, lifted, rigid, rod, shard, type FigureDef, type Part, type Raw } from './part.ts'
 import { POSES, SIT } from './poses.ts'
 import { box, cap, Clay, cyl, ell, smax, smooth, type V3 } from './sdf.ts'
 import { chest, farHead, goatee, lapel, moustache } from './soldier.ts'
-import { gownBody, headAt, onTorso, sash, TORSO, wider, wideSleeve } from './tailor.ts'
+import { chinCord, gownBody, headAt, onTorso, sash, TORSO, wider, wideSleeve } from './tailor.ts'
 import { Bone, Mat } from './types.ts'
 
 const G = -SIT // 站姿坐标里的地面高度
@@ -29,22 +29,18 @@ function slips(): Clay {
   return c.shape((x, _y, _z, d) => d - 0.0012 * Math.abs(Math.cos(x * Math.PI / 0.0115)))
 }
 
-/** 折巾：贴头裹住发顶，余幅叠成一道斜脊倒向左侧，额前压一枚小竹牌 */
-function kerchief(): { wrap: Clay; tag: Clay } {
-  const wrap = scalp(hairline(0.056, 0.03, -0.05), 0.0095)
-  wrap.add(cap([-0.05, 0.112, 0.012], [0.052, 0.122, -0.052], 0.021, 0.026, [0.35, 0.9, 0], 0.7), 0.02).add(cap([0.052, 0.122, -0.052], [0.098, 0.074, -0.07], 0.024, 0.017, [0.8, 0.6, 0], 0.6), 0.016)
-  wrap.shape((x, y, z, d) => { const t = (y + x * 0.55 + z * 0.25) / 0.017, f = t - Math.floor(t); return d - 0.0024 * (1 - f) * smooth(0, 0.2, f) * smooth(0.066, 0.084, y) })
-  wrap.add(ell([0, 0.018, -0.114], [0.015, 0.011, 0.012]), 0.004).add(cap([0.004, 0.016, -0.118], [0.018, -0.06, -0.128], 0.0085, 0.0115, [0, 0, 1], 0.5), 0.004).add(cap([-0.004, 0.016, -0.118], [-0.02, -0.04, -0.126], 0.0085, 0.0115, [0, 0, 1], 0.5), 0.004)
-  return { wrap, tag: new Clay().add(box([0, 0.071, 0.0965], [0.0085, 0.0125, 0.0028], 0.0018, [-16, 0, 0])) }
+export function headgear(): Clay {
+  const c = new Clay().add(ell([0, 0.122, -0.022], [0.034, 0.03, 0.04])).add(box([0, 0.152, -0.03], [0.021, 0.03, 0.046], 0.011, [-14, 0, 0]), 0.012)
+  return c.add(box([0, 0.112, -0.012], [0.05, 0.006, 0.05], 0.005), 0.006)
 }
 
 function parts(): Part[] {
   const list: Part[] = [], add = (p: Part) => list.push(p), P = POSES.scribe
   list.push(...headParts({ ...FACE, jaw: 0.9, cheek: 0.94, age: 0.75, eye: 0.88, chin: 0.95, stubble: 0.1 }, { tris: [2300, 200] }), plainHead({ tris: [0, 0, 32] }))
-  const sc = scalp(hairline(0.076, 0.04)), { wrap, tag } = kerchief(), mo = moustache(1.1, 1.05), go = goatee(1.9)
-  add({ name: 'scalp', mat: Mat.HAIR, f: sc.build(), box: sc.box, h: 0.0045, tris: [150, 24, 0], at: headAt, bone: onHead, margin: 0.003 })
-  add({ name: 'wrap', mat: Mat.SILK, f: wrap.build(), box: wrap.box, h: 0.0046, tris: [440, 62, 20], at: headAt, bone: onHead, margin: 0.004 })
-  add({ name: 'tag', mat: Mat.BAMBOO, f: tag.build(), box: tag.box, h: 0.0026, tris: [40, 0, 0], at: headAt, bone: onHead, margin: 0.002 })
+  const sc = scalp(hairline(0.076, 0.04)), hg = headgear(), cc = chinCord(), mo = moustache(1.1, 1.05), go = goatee(1.9)
+  add({ name: 'scalp', mat: Mat.HAIR, f: sc.build(), box: sc.box, h: 0.0045, tris: [360, 70, 16], at: headAt, bone: onHead, margin: 0.003 })
+  add({ name: 'crown', mat: Mat.LEATHER, f: hg.build(), box: hg.box, h: 0.0038, tris: [230, 34, 10], at: headAt, bone: onHead, paint: (_x, _y, _z, p) => { p[1] = 1 } })
+  add({ name: 'cord', mat: Mat.CORD, f: cc.build(), box: cc.box, h: 0.0028, tris: [170, 0, 0], at: headAt, bone: onHead, margin: 0.0015 })
   add({ name: 'beard', mat: Mat.HAIR, f: mo.add(go.prim).build(), box: mo.box, h: 0.0018, tris: [150, 14, 0], at: headAt, bone: onHead, margin: 0.001, eps: 0.0006 })
   const up = gownBody(wider(TORSO, 0.002))
   add({ name: 'gown', mat: Mat.ROBE, f: up.build(), box: up.box, h: 0.0095, tris: [420, 90, 28], bone: onTorso })
@@ -78,7 +74,7 @@ function far(): Raw {
   const { raw: r, put, ring, wall, cone } = facets()
   const g = ring(0.0, 0.29, 0.36, 0.08, Mat.ROBE, Bone.ROOT, 120, 0.3), k = ring(0.27, 0.17, 0.17, 0.04, Mat.ROBE, Bone.ROOT, 200, 0.7), t = ring(0.72, 0.17, 0.095, -0.01, Mat.ROBE, Bone.TORSO, 230, 0.3)
   wall(g, k); wall(k, t); cone(t, put([0, 0.84, -0.02], [0, 1, 0], Bone.TORSO, Mat.ROBE))
-  farHead(r, put, cone, SIT, Mat.CORD, [0.03, 1.82, -0.04])
+  farHead(r, put, cone, SIT, Mat.HAIR, [0, 1.85, -0.03])
   return join([faced(r),
     shard([[0.14, 0.76, 0], [0.31, 0.44, 0.02], [0.15, 0.36, 0.33]], Bone.TORSO, Mat.ROBE, [0.6, 0.6, 0.5]), shard([[-0.14, 0.76, 0], [-0.31, 0.44, 0.02], [-0.11, 0.42, 0.33]], Bone.TORSO, Mat.ROBE, [-0.6, 0.6, 0.5]),
     shard([[-0.23, 0.29, 0.18], [0.27, 0.29, 0.18], [0.27, 0.26, 0.42]], Bone.ROOT, Mat.BAMBOO, [0, 1, 0.1]), shard([[-0.23, 0.29, 0.18], [0.27, 0.26, 0.42], [-0.23, 0.26, 0.42]], Bone.ROOT, Mat.BAMBOO, [0, 1, 0.1])])

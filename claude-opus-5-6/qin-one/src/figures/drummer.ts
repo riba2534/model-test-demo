@@ -1,4 +1,4 @@
-/** 鼓手：杏黄裹头、靛青短褐、卷袖露臂，双手鼓槌 */
+/** 鼓手：赤帻、短褐、半臂，双手鼓槌 */
 import { armParts, FACE, hairline, headParts, HEAD_Y, limbBone, mix3, onHead, scalp } from './human.ts'
 import { join, rod, rigid, type FigureDef, type Part, type Raw } from './part.ts'
 import { POSES } from './poses.ts'
@@ -21,7 +21,7 @@ function stick(lod: number): Raw | null {
 
 function headcloth(): { wrap: Clay; tails: Clay } {
   const line = hairline(0.066, 0.036, -0.045), wrap = scalp(line, 0.0105)
-  // 顶上隆起，额前压一圈
+  // 顶上隆起的「屋」与压在额前的一圈颜题
   wrap.add(ell([-0.004, 0.112, -0.022], [0.052, 0.034, 0.056]), 0.03).add(cap([-0.004, 0.122, -0.034], [-0.004, 0.134, -0.042], 0.029, 0.024), 0.022)
   wrap.add(ring([0, 0.06, -0.01], 0.0815, 0.0062, [-9, 0, 0], 1, 1.2, 2.4), 0.006)
   // 斜向的裹褶，近额处收成平整的一道
