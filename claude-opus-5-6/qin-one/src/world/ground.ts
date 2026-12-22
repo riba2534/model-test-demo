@@ -144,7 +144,7 @@ const GROUND = /* glsl */ `
     float w=smoothstep(gFade*.72,gFade,dist); 
     if(w>0.&&occ>.002){
       float e=max(V.y,.004), cot=sqrt(1.-e*e)/e; float flutter=vnoise(bc*.35+uTime*vec2(1.7,.9))*.6+vnoise(bc*1.3-uTime*vec2(2.1,1.6))*.4;
-      cover=1.-exp(-occ*(.24+.72*cot)); vec2 vh=normalize(V.xz+1e-5), sh=normalize(uSunDir[0].xz+1e-5); float ph=acos(clamp(dot(vh,sh),-1.,1.));
+      cover=1.-exp(-occ*(.34+.72*cot)); vec2 vh=normalize(V.xz+1e-5), sh=normalize(uSunDir[0].xz+1e-5); float ph=acos(clamp(dot(vh,sh),-1.,1.));
       float cyl=((3.14159-ph)*cos(ph)+sin(ph))/3.14159; float vis=clamp(el/max(e/sqrt(1.-e*e),.02)*.9+.12,0.,1.);
       vec3 body=bd.rgb/max(bd.a,.01); body=mix(body,vec3(.21,.13,.085),.10); vec3 up=uAmb[2], sd=.5*(uAmb[4]+.5*(uAmb[0]+uAmb[1]));
       vec3 sun=uSunCol[0]*(cyl*vis*.62+max(uSunDir[0].y,0.)*.35*e)/3.14159; for(int i=1;i<3;i++) sun+=uSunCol[i]*(.35*vis+max(uSunDir[i].y,0.)*.3)/3.14159;
@@ -152,7 +152,7 @@ const GROUND = /* glsl */ `
       vec3 amb=mix(sd*.62,up*.75,e); if(fSnow>0.) body=mix(body,vec3(.6,.63,.68),fSnow*.5);
       vec3 cb=body*(sun+amb+tf)*1.05;
       float glint=pow(cellHash(ci+ivec2(floor(uTime*3.))),40.)*smoothstep(3.,.5,px); cb+=uSunCol[0]*vis*glint*.05;
-      float fa=fl.a; float fcov=1.-exp(-fa*(.13+.30*cot)*(.7+.6*flutter)); vec3 fc=fl.rgb/max(fa,.01);
+      float fa=fl.a; float fcov=1.-exp(-fa*(.32+.30*cot)*(.7+.6*flutter)); vec3 fc=fl.rgb/max(fa,.01);
       float dl=.32+.38*abs(dot(vh,sh)); vec3 fsun=uSunCol[0]*dl/3.14159*(.55+.9*flutter); for(int i=1;i<3;i++) fsun+=uSunCol[i]*.3/3.14159;
       vec3 cf=fc*(fsun+up*.55+sd*.45+tf*4.5);
       crowd=mix(cb,cf,clamp(fcov/max(cover,.02),0.,1.)); cover=max(cover,fcov)*w; 
