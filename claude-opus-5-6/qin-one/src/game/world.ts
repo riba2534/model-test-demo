@@ -71,7 +71,7 @@ export class World {
     this.stage = new Stage({ canvas, shadowSize: q.shadow, quality: { ...q.pipe }, pixelRatio: Math.min(devicePixelRatio, q.ratio) })
     this.formation = new Formation(chip)
     const f = this.formation.uniforms
-    this.crowd = new Crowd(this.formation, { soldier: lib.soldier.map(toGeometry), scribe: lib.scribe.map(toGeometry), pose: FIGURE_POSE, surface: FIGURE_SURFACE })
+    this.crowd = new Crowd(this.stage.renderer, this.formation, { soldier: lib.soldier.map(toGeometry), scribe: lib.scribe.map(toGeometry), pose: FIGURE_POSE, surface: FIGURE_SURFACE })
     this.ground = new Ground(this.stage.renderer, this.formation, q.board)
     this.court = new Court(lib, monument, f)
     const riders = new Troupe('rider', lib.rider.map(toGeometry), { pose: FIGURE_POSE, surface: FIGURE_SURFACE }, 2600, [16, 70, 260, 3200], f)

@@ -6,7 +6,7 @@ import { Crowd } from '../src/world/crowd.ts'
 import { Ground } from '../src/world/ground.ts'
 import { CPU_H, CPU_W, FB_H, FB_W } from '../src/world/board.ts'
 import { FB_ADDR } from '../src/sim/types.ts'
-import { POSE, stub, SURF } from './figstub.ts'
+import { FIGURE_POSE, FIGURE_SURFACE, sculpt, toGeometry } from '../src/figures/index.ts'
 
 const q = new URLSearchParams(location.search), num = (k: string, d: number) => Number(q.get(k) ?? d), vec = (k: string, d: string) => (q.get(k) ?? d).split(',').map(Number) as [number, number, number]
 const stage = new Stage({ canvas: document.querySelector('canvas')! })
@@ -25,8 +25,8 @@ const img = g2.getImageData(0, 0, FB_W, FB_H).data
 for (let a = 0; a < 3072; a++) { let w = 0; for (let k = 0; k < 8; k++) if (img[(a * 8 + k) * 4]! > 110) w |= (((a >> 5) % 90 < 60 ? 1 : 3) << (k * 4)); f.setWord(FB_ADDR + a, w >>> 0, -10) }
 f.uniforms.fForm.value = num('form', 1); G.uTorch.value = num('torch', 0); f.uniforms.fSnow.value = num('snow', 0)
 if (num('el', 0.16) < 0) stage.sky.state.stars = 1
-const g = stub()
-const crowd = new Crowd(f, { soldier: [g, g, g, g], scribe: [g, g, g, g], pose: POSE, surface: SURF })
+const lib = await sculpt(['soldier', 'scribe']), G4 = lib.soldier.map(toGeometry)
+const crowd = new Crowd(stage.renderer, f, { soldier: G4, scribe: lib.scribe.map(toGeometry), pose: FIGURE_POSE, surface: FIGURE_SURFACE })
 const ground = new Ground(stage.renderer, f)
 crowd.range.lod = [14, 60, 240, num('far', 800)]; ground.uniforms.gFade.value = num('far', 800)
 stage.scene.add(ground.mesh, crowd.group)

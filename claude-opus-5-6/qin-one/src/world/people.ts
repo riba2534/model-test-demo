@@ -1,5 +1,6 @@
-import { Color, Group, InstancedBufferAttribute, InstancedBufferGeometry, Mesh, Vector3, type BufferGeometry, type IUniform, type PerspectiveCamera } from 'three'
+import { Color, DoubleSide, Group, InstancedBufferAttribute, InstancedBufferGeometry, Mesh, Vector3, type BufferGeometry, type IUniform, type PerspectiveCamera } from 'three'
 import { BUMP, surfaceMaterial } from '../render/lit.ts'
+import { FIGURE_KIND } from '../figures/tint.ts'
 import type { FigureKind } from '../figures/types.ts'
 
 /** 单个人物。pose 与 figures 的 Pose 一一对应，未列出的由着色器按 seed 推得 */
@@ -51,7 +52,7 @@ export class Troupe {
       const b: Bucket = { geometry: g, pos: make('iPos', 4), pose: make('iPose', 4), poseB: make('iPoseB', 4), misc: make('iMisc', 4), count: 0, mesh: null as never }
       const lod = geoms.length > 2 ? l : l * 2
       const mat = surfaceMaterial({
-        name: `people-${kind}${l}`, defines: { FIGURE_LOD: lod },
+        name: `people-${kind}${l}`, side: DoubleSide, defines: { FIGURE_LOD: lod, FIGURE_KIND: FIGURE_KIND[kind] },
         uniforms: { ...shared, pTint: { value: TINTS.flatMap(t => [t.robe, t.armor, t.cord, t.trouser].map(c => new Color(c))) } },
         varyings: 'VARY vec3 vRest; VARY vec3 vRestN; VARY vec4 vPaint; flat VARY int vMat; flat VARY vec4 vMisc; flat VARY float vGlow;',
         vertexHead: `in uvec4 aRig; in vec4 aPaint; in vec4 iPos; in vec4 iPose; in vec4 iPoseB; in vec4 iMisc;\n${glsl.pose}`,
@@ -66,7 +67,7 @@ export class Troupe {
         fragmentHead: `uniform vec3 pTint[${TINTS.length * 4}]; uniform vec3 fPalette[16];\n${BUMP}\n${glsl.surface}`,
         surface: /* glsl */ `
   FigureTint t; int k=int(vMisc.y)*4; float h=fract(vMisc.x*7.3); t.robe=pTint[k]*(.8+.4*h); t.armor=pTint[k+1]*(.85+.3*fract(h*9.)); t.cord=pTint[k+2]; t.trouser=pTint[k+3]*(.8+.4*fract(h*5.)); t.flagR=fPalette[int(vMisc.z)]; t.flagL=fPalette[int(vMisc.w)]; t.skin=fract(h*13.); t.wear=fract(h*29.);
-  figureSurface(vMat,vRest,normalize(vRestN),vPaint,t,smoothstep(40.,8.,length(P-uCam)),s);
+  figureSurface(vMat,vRest,normalize(vRestN),vPaint,t,1.,s);
   if(vGlow>0.) s.emissive+=vec3(1.,.45,.1)*vGlow*pow(1.-max(dot(s.N,normalize(uCam-P)),0.),2.5)*.8;`,
       })
       b.mesh = new Mesh(g, mat); b.mesh.frustumCulled = false; b.mesh.castShadow = l <= 2
