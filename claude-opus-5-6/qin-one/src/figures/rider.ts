@@ -1,253 +1,230 @@
-/** 秦军轻骑：陶马体型（头大颈粗、鬃毛剪齐、尾束结），骑手短甲皮帽，背负令旗 */
-import { armParts, FACE, hairline, headParts, HEAD_Y, onHead, plainHead, scalp } from './human.ts'
+/** 秦军轻骑：蒙古马与骑手合为一个网格。骑手短甲、皮弁、窄袖袍、合裆裤、短靴，佩剑，背负令旗；无镫，两腿夹住马腹 */
+import { head, HEADS } from './heads.ts'
+import { earTips, horseParts, skin } from './horse.ts'
+import { fist, hairline, HEAD_Y, limbBone, onHead, plainHead, scalp } from './human.ts'
+import { cuirassPlates } from './lamellar.ts'
+import { hair } from './mane.ts'
 import { emptyRaw, faced, join, lifted, mirrored, rigid, rod, shard, type BoneFn, type FigureDef, type Part, type Raw } from './part.ts'
-import { ball, box, cap, Clay, clamp, ell, loft, ring, smooth, tube, type V3 } from './sdf.ts'
-import { chest, cloth, CUIRASS, cuirass, farHead, lapel, moustache, torsoBone } from './soldier.ts'
+import { box, cap, Clay, clamp, ell, fn, lerp, loft, smooth, tube, type Box, type F3, type V3 } from './sdf.ts'
+import { chest, cloth, farHead, lapel, torsoBone } from './soldier.ts'
+import { reins, straps, tackParts, trimmings } from './tack.ts'
 import { Bone, Mat } from './types.ts'
 
 /** 骑手相对步卒站姿的位移 */
 const SEAT: V3 = [0, 0.56, -0.03]
+const ARM = { S: [0.17, 1.408, -0.005] as V3, E: [0.252, 1.16, 0.02] as V3, H: [0.088, 1.03, 0.262] as V3 }
+/** 髋、膝、踝：大腿斜向前下，小腿自然垂在马腹两侧 */
+const LEG = { hip: [0.105, 0.9, 0.0] as V3, knee: [0.288, 0.628, 0.235] as V3, ankle: [0.268, 0.228, 0.115] as V3 }
 
-/** 马腿关节（左侧），与着色器一致 */
-const HJ = {
-  fore: { root: [0.145, 1.02, 0.44] as V3, mid: [0.15, 0.5, 0.455] as V3, low: [0.15, 0.165, 0.44] as V3 },
-  hind: { root: [0.13, 1.14, -0.46] as V3, stifle: [0.165, 0.9, -0.36] as V3, mid: [0.15, 0.565, -0.655] as V3, low: [0.15, 0.175, -0.605] as V3 },
+const hash = (a: number, b: number) => { const s = Math.sin(a * 127.1 + b * 311.7) * 43758.5453; return s - Math.floor(s) }
+const sub3 = (a: V3, b: V3): V3 => [a[0] - b[0], a[1] - b[1], a[2] - b[2]], dot3 = (a: V3, b: V3) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2], unit = (a: V3): V3 => { const l = Math.hypot(...a) || 1; return [a[0] / l, a[1] / l, a[2] / l] }, cross3 = (a: V3, b: V3): V3 => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]]
+const wrap = (a: number) => a - Math.PI * 2 * Math.round(a / (Math.PI * 2))
+/** 布褶的截面：脊圆谷窄 */
+const crease = (p: number) => Math.sqrt(Math.abs(Math.sin(p)) + 0.015) - 0.64
+
+/** 梯度噪声，约 -1 到 1 */
+function noise(x: number, y: number, z: number): number {
+  const i = Math.floor(x), j = Math.floor(y), k = Math.floor(z), fx = x - i, fy = y - j, fz = z - k, u = fx * fx * (3 - 2 * fx), v = fy * fy * (3 - 2 * fy), w = fz * fz * (3 - 2 * fz)
+  const g = (a: number, b: number, c: number) => { const h = hash(i + a + (k + c) * 7.31, j + b + (k + c) * 3.17) * 6.2832, m = hash(j + b + 5.3, i + a - (k + c) * 1.9) * 2 - 1, q = Math.sqrt(1 - m * m); return (fx - a) * q * Math.cos(h) + (fy - b) * q * Math.sin(h) + (fz - c) * m }
+  return 1.7 * lerp(lerp(lerp(g(0, 0, 0), g(1, 0, 0), u), lerp(g(0, 1, 0), g(1, 1, 0), u), v), lerp(lerp(g(0, 0, 1), g(1, 0, 1), u), lerp(g(0, 1, 1), g(1, 1, 1), u), v), w)
 }
-
-function trunk(): Clay {
-  const c = new Clay()
-  c.add(ell([0, 1.09, 0.03], [0.245, 0.285, 0.52]))
-  c.add(ell([0, 1.1, 0.36], [0.215, 0.315, 0.27]), 0.12)
-  // 鬐甲、背、尻
-  c.add(cap([0, 1.36, 0.36], [0, 1.27, 0.02], 0.075, 0.09), 0.14)
-  c.add(ell([0.085, 1.17, -0.47], [0.165, 0.245, 0.275]), 0.1, true)
-  c.add(ell([0.05, 1.29, -0.46], [0.12, 0.115, 0.24]), 0.1, true)
-  // 收腹
-  c.sub(ell([0, 0.66, -0.32], [0.3, 0.16, 0.24]), 0.16)
-  // 肩、前胸
-  c.add(ell([0.135, 1.12, 0.46], [0.085, 0.25, 0.135], [-20, 0, 0]), 0.07, true)
-  c.add(ell([0.07, 1.06, 0.625], [0.09, 0.125, 0.085]), 0.06, true)
-  c.sub(cap([0, 1.16, 0.74], [0, 0.96, 0.72], 0.018, 0.02), 0.05)
-  c.sub(cap([0.235, 1.3, 0.33], [0.24, 1.0, 0.29], 0.012, 0.01), 0.06, true)
-  // 股与臀的肌群
-  c.add(ell([0.15, 1.02, -0.43], [0.085, 0.21, 0.165], [18, 0, 0]), 0.07, true)
-  c.sub(cap([0.235, 1.16, -0.6], [0.22, 0.92, -0.53], 0.01), 0.05, true)
-  // 前臂根、大腿下段与躯干相接
-  c.add(cap([0.145, 1.02, 0.44], [0.148, 0.84, 0.445], 0.092, 0.07), 0.07, true)
-  c.add(cap([0.15, 1.0, -0.42], [0.162, 0.86, -0.4], 0.12, 0.09), 0.07, true)
-  // 颈：短粗上扬
-  c.add(cap([0, 1.23, 0.5], [0, 1.55, 0.79], 0.185, 0.128, [1, 0, 0], 0.66), 0.13)
-  c.add(cap([0, 1.55, 0.79], [0, 1.77, 0.97], 0.13, 0.098, [1, 0, 0], 0.64), 0.07)
-  c.add(cap([0.045, 1.72, 1.0], [0.075, 1.16, 0.62], 0.028, 0.045), 0.06, true)
-  return c
+/** 布褶的脊：窄而圆，会分叉、会消失 */
+const ridge = (x: number, y: number, z: number) => { const n = Math.abs(noise(x, y, z)); return 1 / (1 + 34 * n * n) }
+/** 衣袖、裤管的褶：沿肢体斜绕的长脊；关节内侧挤成一叠横褶，外侧绷平。返回应减去的高度 */
+function limbFolds(A: V3, B: V3, C: V3, o: { gap: number; h: number; pile: number; seed: number }): F3 {
+  const u = unit(sub3(B, A)), v = unit(sub3(C, B)), mid: V3 = [(A[0] + C[0]) / 2, (A[1] + C[1]) / 2, (A[2] + C[2]) / 2], inner = sub3(mid, B)
+  const frame = (d: V3) => { const k = dot3(inner, d), n = unit([inner[0] - d[0] * k, inner[1] - d[1] * k, inner[2] - d[2] * k]); return { d, n, m: cross3(d, n) } }, F = frame(u), G = frame(v)
+  return (x, y, z) => {
+    const p: V3 = [x - B[0], y - B[1], z - B[2]], a = dot3(p, u), b = dot3(p, v), s = smooth(-0.03, 0.03, a + b)
+    const pa = Math.atan2(dot3(p, F.m), dot3(p, F.n)), phi = wrap(pa + wrap(Math.atan2(dot3(p, G.m), dot3(p, G.n)) - pa) * s), t = Math.min(a, 0) * (1 - s) + Math.max(b, 0) * s, w = Math.abs(phi), c = Math.cos(phi), q = Math.sin(phi)
+    const near = Math.exp(-((t / 0.07) ** 2)), flat = near * smooth(1.5, 2.7, w)
+    const slant = (t + 0.022 * Math.sin(phi + o.seed) + 0.012 * Math.sin(phi * 2 - o.seed)) / o.gap
+    return o.h * smooth(-0.27, -0.17, t) * (1 - 0.85 * flat) * (1 - 0.6 * near) * (ridge(slant, c * 0.75 + o.seed, q * 0.75) + 0.45 * ridge(slant * 1.7 + 4, c * 1.2, q * 1.2 + o.seed) - 0.45)
+      + o.pile * near * smooth(2.6, 0.7, w) * crease(Math.PI * (t + 0.007 * Math.sin(phi * 2.3 + 1)) / (0.027 * (1 + 0.5 * w)))
+  }
 }
 
-function horseHead(): Clay {
-  const c = new Clay()
-  // 额、鼻梁、腮、吻
-  c.add(ell([0, 1.77, 1.03], [0.079, 0.078, 0.092]))
-  c.add(cap([0, 1.735, 1.09], [0, 1.47, 1.345], 0.072, 0.048, [1, 0, 0], 0.86), 0.05)
-  c.add(ell([0.034, 1.645, 1.075], [0.044, 0.105, 0.082], [-40, 0, 0]), 0.045, true)
-  c.add(cap([0.018, 1.6, 1.12], [0.012, 1.455, 1.29], 0.034, 0.024), 0.035, true)
-  c.add(ell([0, 1.452, 1.352], [0.05, 0.056, 0.05], [-40, 0, 0]), 0.035)
-  c.add(ell([0, 1.413, 1.332], [0.034, 0.024, 0.034], [-30, 0, 0]), 0.022)
-  c.add(cap([0.028, 1.71, 1.135], [0.02, 1.53, 1.31], 0.018, 0.012), 0.03, true)
-  // 眉骨、眼、面嵴
-  c.add(ell([0.066, 1.742, 1.102], [0.018, 0.018, 0.034], [-45, 20, 0]), 0.022, true)
-  c.sub(ell([0.09, 1.722, 1.115], [0.018, 0.014, 0.024], [-45, 0, 0]), 0.012, true)
-  c.add(ball([0.066, 1.72, 1.113], 0.0215), 0.006, true)
-  c.add(cap([0.069, 1.685, 1.13], [0.05, 1.58, 1.215], 0.011, 0.008), 0.022, true)
-  // 鼻孔与口裂
-  c.add(ell([0.037, 1.468, 1.377], [0.017, 0.024, 0.02], [-30, 25, 0]), 0.012, true)
-  c.sub(ell([0.047, 1.463, 1.394], [0.009, 0.015, 0.012], [-30, 30, 0]), 0.006, true)
-  c.sub(cap([0, 1.418, 1.385], [0.05, 1.445, 1.302], 0.004, 0.003), 0.008, true)
-  // 喉与颈相接
-  c.add(cap([0, 1.7, 1.0], [0, 1.57, 0.86], 0.09, 0.11, [1, 0, 0], 0.66), 0.05)
-  return c
+const MAIL: [number, number, number, number][] = [
+  [0.86, 0.196, 0.158, 0.004], [0.93, 0.189, 0.15, 0.004], [0.98, 0.18, 0.14, 0.004], [1.03, 0.174, 0.132, 0.004], [1.12, 0.181, 0.134, 0.004],
+  [1.24, 0.194, 0.14, 0.004], [1.33, 0.192, 0.134, 0], [1.4, 0.176, 0.116, -0.006], [1.445, 0.142, 0.094, -0.012], [1.485, 0.095, 0.07, -0.016],
+]
+const HIPS = [[0.8, 0.165, 0.15, -0.02], [0.9, 0.172, 0.14, -0.004], [0.97, 0.166, 0.13, 0.004], [1.03, 0.158, 0.118, 0.004]] as const
+/** 髋与大腿的底形，袍与甲裙都依它起伏 */
+const lap = new Clay().add(loft(HIPS, 0.03)).add(cap(LEG.hip, LEG.knee, 0.1, 0.08), 0.06, true).add(ell([0.075, 0.845, -0.085], [0.1, 0.065, 0.08]), 0.05, true)
+/** 短甲的外形，下缘搭在大腿上。d 为外扩量，lame 为真时带分排的起伏 */
+function mail(d0 = 0, lame = true): Clay {
+  const step = (y: number) => { if (!lame) return 0; const t = y > 1.02 ? (y - 1.02) / 0.058 : (1.02 - y) / 0.052; return 0.0066 * (1 - (t - Math.floor(t))) }
+  const thigh = lap.build(), c = new Clay().add(loft(MAIL.map(([y, a, b, z]) => [y, a + d0, b + d0, z] as const), 0.006, step))
+  return c.shape((x, y, z, d) => {
+    // 胸廓的起伏；坐姿时腹前的甲略向外拱
+    d -= 0.006 * Math.exp(-(((Math.abs(x) - 0.075) / 0.06) ** 2) - ((y - 1.29) / 0.09) ** 2) * (z > 0 ? 1 : 0.8) + 0.006 * smooth(0.99, 0.9, y) * smooth(0, 0.1, z)
+    if (y > 1) return d
+    const over = Math.max(thigh(x, y, z) - 0.009 - d0 - step(y), d - 0.05), k = 0.035, h = Math.max(k - Math.abs(d - over), 0)
+    return lerp(d, Math.min(d, over) - h * h / (4 * k), smooth(0.995, 0.96, y))
+  })
+}
+const HEM = 0.916
+/** 领口、袖笼与下缘的开口 */
+const cut = (c: Clay): Clay => c.sub(ell([0, 1.49, 0.012], [0.083, 0.075, 0.088]), 0.006).sub(ell([0, 1.475, 0.1], [0.062, 0.062, 0.06]), 0.012).sub(ell([0.262, 1.385, -0.012], [0.098, 0.1, 0.098]), 0.008, true).shape((_x, y, _z, d) => Math.max(d, HEM - y))
+/** 步卒的身甲在腰线以下有五排活动片，骑手只留上面两排 */
+function short(r: Raw): Raw {
+  const n = r.pos.length / 3, keep = new Uint8Array(n), loose = (i: number) => r.rig[i * 4 + 3] === Mat.PLATE && r.paint[i * 4 + 3]! > 84
+  let total = 0, seen = 0, on = true
+  for (let i = 0; i < n; i++) if (loose(i)) total++
+  // 顶点依排序给出，甲钉与甲带跟在所属的甲片之后；包边只留领口与袖笼
+  for (let i = 0; i < n; i++) { if (loose(i)) on = seen++ < total * 0.4; else if (r.rig[i * 4 + 3] === Mat.LEATHER) on = r.pos[i * 3 + 1]! > 1.2; keep[i] = on ? 1 : 0 }
+  const o = emptyRaw(), to = new Int32Array(n)
+  for (let i = 0; i < n; i++) if (keep[i]) { to[i] = o.pos.length / 3; for (let e = 0; e < 3; e++) { o.pos.push(r.pos[i * 3 + e]!); o.nor.push(r.nor[i * 3 + e]!) } for (let e = 0; e < 4; e++) { o.rig.push(r.rig[i * 4 + e]!); o.paint.push(r.paint[i * 4 + e]!) } }
+  for (const v of r.idx) if (keep[v]) o.idx.push(to[v]!)
+  return o
 }
 
-function horseEars(): Clay {
-  return new Clay().add(cap([0.044, 1.835, 0.99], [0.056, 1.955, 1.015], 0.026, 0.0065, [0.3, -0.2, 1], 0.55)).sub(cap([0.05, 1.86, 1.02], [0.058, 1.94, 1.034], 0.014, 0.003), 0.006)
+/** 窄袖：肘弯处的堆褶、上臂与前臂的斜褶、袖口微敞 */
+function sleeve(): { clay: Clay; cuff: V3; dir: V3 } {
+  const { S, E, H } = ARM, l = Math.hypot(...sub3(H, E)), u = unit(sub3(H, E)), q = l - 0.07, w: V3 = [E[0] + u[0] * q, E[1] + u[1] * q, E[2] + u[2] * q], w0: V3 = [E[0] + u[0] * (q - 0.05), E[1] + u[1] * (q - 0.05), E[2] + u[2] * (q - 0.05)]
+  const c = new Clay().add(cap([S[0] - 0.004, S[1] - 0.012, S[2]], E, 0.051, 0.048)).add(cap([S[0] - 0.09, S[1] + 0.024, S[2] - 0.006], [S[0] - 0.03, S[1] + 0.002, S[2]], 0.036, 0.046), 0.05).add(cap(E, w0, 0.05, 0.036), 0.03).add(cap(w0, w, 0.036, 0.04), 0.02)
+  // 上臂后侧与前臂下侧的垂余
+  c.add(cap([0.21, 1.25, -0.022], [0.258, 1.13, 0.02], 0.032, 0.036), 0.05).add(cap([0.238, 1.116, 0.05], [0.17, 1.056, 0.15], 0.026, 0.024), 0.04)
+  const fold = limbFolds(S, E, H, { gap: 0.062, h: 0.0135, pile: 0.011, seed: 1.7 })
+  c.shape((x, y, z, d) => d - fold(x, y, z) - 0.0022 * Math.sin(x * 61 + y * 37) * Math.sin(z * 53 - y * 29))
+  c.shape((x, y, z, d) => Math.max(d, (x - w[0]) * u[0] + (y - w[1]) * u[1] + (z - w[2]) * u[2]))
+  c.sub(cap([w[0] + u[0] * 0.014, w[1] + u[1] * 0.014, w[2] + u[2] * 0.014], [w[0] + u[0] * 0.05, w[1] + u[1] * 0.05, w[2] + u[2] * 0.05], 0.031), 0.004)
+  return { clay: c, cuff: w, dir: u }
 }
 
-/** 剪齐的鬃与分向两侧的额发 */
-function mane(): Clay {
-  const pts: V3[] = [[0, 1.39, 0.42], [0, 1.52, 0.55], [0, 1.67, 0.7], [0, 1.79, 0.83], [0, 1.855, 0.94]], c = new Clay()
-  c.add(tube(pts, [0.03, 0.055, 0.066, 0.062, 0.04]).map(p => p), 0.02)
-  c.shape((x, y, z, d) => Math.max(d, Math.abs(x) - 0.0165 - 0.002 * Math.sin((z - y) * 160)))
-  c.add(tube([[0.008, 1.85, 0.97], [0.026, 1.86, 1.03], [0.05, 1.82, 1.085], [0.062, 1.775, 1.1]], [0.02, 0.017, 0.014, 0.004]), 0.012, true)
-  return c
-}
-/** 尾：根粗，中段绾结，末梢收束 */
-function tail(): Clay {
-  const c = new Clay()
-  c.add(tube([[0, 1.31, -0.68], [0, 1.29, -0.77], [0, 1.18, -0.835], [0, 1.02, -0.85]], [0.035, 0.036, 0.034, 0.036]), 0.03)
-  c.add(ring([0, 0.99, -0.85], 0.032, 0.026, [70, 0, 25]), 0.015).add(ell([0, 0.98, -0.85], [0.05, 0.05, 0.045]), 0.02)
-  c.add(tube([[0, 0.95, -0.85], [0, 0.82, -0.845], [0, 0.68, -0.83]], [0.026, 0.034, 0.008]), 0.02)
-  return c
-}
-
-function foreleg(): Clay {
-  const { mid, low } = HJ.fore, c = new Clay()
-  c.add(cap([0.147, 0.9, 0.44], [0.15, 0.6, 0.452], 0.08, 0.045))
-  c.add(ell([0.163, 0.76, 0.455], [0.045, 0.12, 0.05]), 0.03)
-  c.add(ell([mid[0], mid[1], mid[2] + 0.004], [0.041, 0.056, 0.044]), 0.03)
-  c.add(cap([mid[0], mid[1] - 0.05, mid[2] - 0.004], [low[0], low[1] + 0.04, low[2]], 0.029, 0.027), 0.03)
-  c.add(cap([mid[0], mid[1] - 0.05, mid[2] - 0.03], [low[0], low[1] + 0.02, low[2] - 0.022], 0.013, 0.014), 0.018)
-  hoof(c, low)
-  return c
-}
-function hoof(c: Clay, low: V3): void {
-  c.add(ell([low[0], low[1], low[2] - 0.004], [0.035, 0.038, 0.039]), 0.022)
-  c.add(cap(low, [low[0], 0.085, low[2] + 0.042], 0.028, 0.034), 0.02)
-}
-function hindleg(): Clay {
-  const { mid, low } = HJ.hind, c = new Clay()
-  c.add(cap([0.16, 0.92, -0.385], [0.155, 0.66, -0.59], 0.098, 0.046, [1, 0, 0], 0.8))
-  c.add(ell([0.163, 0.83, -0.49], [0.05, 0.13, 0.07], [38, 0, 0]), 0.04)
-  // 飞节与跟腱
-  c.add(ell([mid[0], mid[1] + 0.005, mid[2]], [0.036, 0.055, 0.05]), 0.03)
-  c.add(cap([mid[0], 0.78, -0.6], [mid[0], mid[1] + 0.045, mid[2] - 0.042], 0.018, 0.02), 0.03)
-  c.add(cap([mid[0], mid[1] - 0.04, mid[2] + 0.002], [low[0], low[1] + 0.04, low[2]], 0.03, 0.0265), 0.03)
-  c.add(cap([mid[0], mid[1] - 0.03, mid[2] - 0.03], [low[0], low[1] + 0.02, low[2] - 0.022], 0.014, 0.014), 0.018)
-  hoof(c, low)
-  return c
-}
-/** 蹄壳：上小下大，底平 */
-function hoofShell(low: V3): Clay {
-  const z = low[2] + 0.05
-  return new Clay().add(cap([low[0], 0.1, z - 0.012], [low[0], 0.02, z + 0.012], 0.036, 0.052)).shape((_x, y, _z, d) => Math.max(d, -y, y - 0.088 - 0.25 * (_z - z)))
+/** 袍下摆：裹住大腿，余幅搭在鞍侧，褶自胯间向外放射，下缘随褶起伏 */
+function robe(): { f: F3; hem: F3 } {
+  const { hip, knee } = LEG, d = sub3(knee, hip), len = Math.hypot(...d), u = unit(d), side = unit(cross3(u, [0, 1, 0])), top = cross3(side, u)
+  const at = (x: number, y: number, z: number) => { const p: V3 = [Math.abs(x) - hip[0], y - hip[1], z - hip[2]], t = dot3(p, u) / len, a = dot3(p, top), b = dot3(p, side); return { t, a, b, r: Math.hypot(a, b), phi: Math.atan2(-b, a) } }
+  // 纵褶：[绕大腿的角度（0 为腿面，正为外侧）, 沿腿的偏转, 半宽, 高, 起点]
+  const RIDGES = [[-1.25, 0.2, 0.17, 0.011, 0.1], [-0.72, 0.35, 0.13, 0.008, 0.3], [0.5, -0.25, 0.12, 0.007, 0.42], [0.95, 0.3, 0.15, 0.011, 0.25], [1.42, 0.45, 0.16, 0.014, 0.1], [1.9, 0.35, 0.17, 0.016, 0.05], [2.4, 0.2, 0.18, 0.015, 0.1]] as const
+  const pleat = (t: number, phi: number) => { let h = 0; for (const [f, k, w, e, t0] of RIDGES) { const g = wrap(phi - f - k * (t - 0.6)) / w; h += e * smooth(t0, t0 + 0.4, t) * (1 / (1 + g * g * (g > 0 ? 2.4 : 1.2)) - 0.14) } return h }
+  const hem: F3 = (x, y, z) => { const q = at(x, y, z); return (q.t - 0.93 - 0.03 * Math.sin(q.phi * 2.2 + 0.7) - 2.6 * pleat(1, q.phi)) * len }
+  // 搭在鞍外的余幅：离马身一定距离的薄层
+  const drape: F3 = (x, y, z) => {
+    const e = skin(x, y + SEAT[1], z + SEAT[2]), q = at(x, y, z), a = Math.atan2(0.97 - y, z + 0.16)
+    return Math.max(Math.abs(e - 0.054 - 0.011 * crease(a * 8 + 0.6 * Math.sin(y * 23)) * smooth(0.06, 0.13, q.r)) - 0.005, q.r - 0.15 - 0.014 * Math.sin(a * 13), 0.05 - Math.abs(x), q.b)
+  }
+  const c = new Clay().add(lap.prim).add(fn(drape, [-0.42, 0.5, -0.3, 0.42, 0.98, 0.42]), 0.03)
+  c.shape((x, y, z, e) => {
+    const q = at(x, y, z), b = Math.sin(Math.abs(x) * 19 + y * 13)
+    // 胯前坐出的横褶，腿面绷平，两侧纵褶
+    const lay = 0.0085 * smooth(0.98, 0.9, y) * (ridge(q.phi * 1.7 + 0.8 * q.t + 0.25 * b, q.t * 1.3 + 2, 3.7) + 0.5 * ridge(q.phi * 3.1 - q.t, q.t * 2.2, 9.1) - 0.4)
+    return e - lay - pleat(q.t, q.phi) - 0.009 * Math.exp(-(((q.t - 0.1) / 0.17) ** 2)) * smooth(-0.02, 0.08, z) * crease(q.t * len * 105 + q.phi * 0.9 + b * 0.5) - 0.0016 * Math.sin(x * 47 + z * 31) * Math.sin(y * 53)
+  })
+  c.shape((x, y, z, e) => Math.max(e, hem(x, y, z)))
+  return { f: c.build(), hem }
 }
 
-const NECK_AT: V3 = [0, 1.28, 0.46]
-/** 躯干与颈、四肢根部的过渡 */
-const trunkBone: BoneFn = (x, y, z, o) => {
-  const s = x > 0, ax = Math.abs(x)
-  const neck = smooth(-0.1, 0.24, (y - NECK_AT[1]) * 0.75 + (z - NECK_AT[2]) * 0.66)
-  if (neck > 0.02) { o[0] = Bone.HORSE; o[1] = Bone.NECK; o[2] = neck; return }
-  o[0] = Bone.HORSE; o[1] = Bone.HORSE; o[2] = 0
-  const f = smooth(1.12, 0.86, y) * smooth(0.045, 0.13, ax) * smooth(0.27, 0.4, z)
-  const h = smooth(1.2, 0.86, y + clamp(-0.5 - z, 0, 0.2) * 0.4) * smooth(0.045, 0.13, ax) * smooth(-0.2, -0.42, z)
-  if (f > 0) { o[1] = s ? Bone.FL_UP : Bone.FR_UP; o[2] = f } else if (h > 0) { o[1] = s ? Bone.HL_UP : Bone.HR_UP; o[2] = h }
-}
-const foreBone: BoneFn = (_x, y, _z, o) => { o[0] = Bone.FL_UP; o[1] = Bone.FL_LO; o[2] = smooth(0.545, 0.455, y) }
-const hindBone: BoneFn = (_x, y, _z, o) => { o[0] = Bone.HL_UP; o[1] = Bone.HL_LO; o[2] = smooth(0.61, 0.52, y) }
-
-function horseParts(): Part[] {
-  const list: Part[] = [], add = (p: Part) => list.push(p)
-  const tk = trunk(), hh = horseHead(), er = horseEars(), mn = mane(), tl = tail(), fl = foreleg(), hl = hindleg()
-  // paint.y 为深色端（四肢、吻）遮罩
-  add({ name: 'trunk', mat: Mat.HORSE, f: tk.build(), box: tk.box, h: 0.017, tris: [1090, 190, 40], bone: trunkBone, eps: 0.007, margin: 0.03 })
-  add({ name: 'horsehead', mat: Mat.HORSE, f: hh.build(), box: hh.box, h: 0.0068, tris: [760, 100, 18], bone: rigid(Bone.NECK), eps: 0.0028, paint: (_x, y, z, p) => { p[0] = smooth(1.5, 1.42, y - (z - 1.35) * 0.3) }, weight: (x, _y, z) => z > 1.05 ? (Math.abs(x) > 0.05 ? 3 : 1.6) : 0.6 })
-  add({ name: 'ears', mat: Mat.HORSE, f: er.build(), box: er.box, h: 0.0045, tris: [44, 8, 4], bone: rigid(Bone.NECK), pair: true, paint: (_x, _y, _z, p) => { p[0] = 0.4 } })
-  const ey: V3 = [0.0665, 1.72, 1.1135], eb = ball(ey, 0.0235)
-  add({ name: 'horse-eye', mat: Mat.EYE, f: eb.f, box: eb.box, h: 0.004, tris: [36, 0, 0], bone: rigid(Bone.NECK), pair: true, margin: 0.0005, paint: (_x, _y, _z, p) => { p[0] = 1 } })
-  add({ name: 'mane', mat: Mat.MANE, f: mn.build(), box: mn.box, h: 0.007, tris: [280, 40, 8], margin: 0.005, bone: (_x, y, z, o) => { trunkBone(0, y, z, o) } })
-  add({ name: 'tail', mat: Mat.MANE, f: tl.build(), box: tl.box, h: 0.009, tris: [180, 28, 6], bone: (_x, y, z, o) => { o[0] = Bone.HORSE; o[1] = Bone.TAIL; o[2] = smooth(-0.68, -0.78, z + (y - 1.3) * 0.2) } })
-  add({ name: 'foreleg', mat: Mat.HORSE, f: fl.build(), box: fl.box, h: 0.0085, tris: [230, 36, 8], bone: foreBone, pair: true, paint: (_x, y, _z, p) => { p[0] = smooth(0.72, 0.42, y) } })
-  add({ name: 'hindleg', mat: Mat.HORSE, f: hl.build(), box: hl.box, h: 0.0085, tris: [260, 38, 8], bone: hindBone, pair: true, paint: (_x, y, _z, p) => { p[0] = smooth(0.78, 0.46, y) } })
-  for (const [n, j, b] of [['f', HJ.fore.low, Bone.FL_LO], ['h', HJ.hind.low, Bone.HL_LO]] as const) { const hf = hoofShell(j); add({ name: 'hoof' + n, mat: Mat.HORSE, f: hf.build(), box: hf.box, h: 0.008, tris: [44, 10, 0], bone: rigid(b), pair: true, paint: (_x, _y, _z, p) => { p[0] = 1; p[1] = 1 } }) }
-
-  // 鞍具：障泥、软鞍、肚带、攀胸、鞦
-  const skin = tk.build(), shell = (lo: number, hi: number) => (x: number, y: number, z: number) => { const d = skin(x, y, z); return Math.max(d - hi, lo - d) }
-  const strap = (name: string, mat: number, d0: number, d1: number, bounds: [number, number, number, number, number, number], limit: (x: number, y: number, z: number) => number, tris: number[], h: number, bone: BoneFn = trunkBone) => { const s = shell(d0, d1); add({ name, mat, f: (x, y, z) => { const a = s(x, y, z), b = limit(x, y, z), k = 0.006, e = k - Math.abs(a - b); return Math.max(a, b) + (e > 0 ? e * e / (4 * k) : 0) }, box: bounds, h, tris, bone, solid: name !== 'girth', margin: 0.004 }) }
-  add({ name: 'blanket2', mat: Mat.ROBE, f: (x, y, z) => Math.max(skin(x, y, z) - 0.03, Math.abs(z + 0.02) - 0.27, 1.02 - y), box: [-0.32, 1.0, -0.36, 0.32, 1.45, 0.32], h: 0.022, tris: [0, 0, 16], bone: trunkBone, solid: false })
-  strap('blanket', Mat.ROBE, -0.004, 0.012, [-0.32, 0.9, -0.36, 0.32, 1.45, 0.32], (_x, y, z) => Math.max(Math.abs(z + 0.02) - 0.27, 1.0 - y), [220, 40, 0], 0.012)
-  strap('saddle', Mat.LEATHER, -0.004, 0.034, [-0.34, 1.05, -0.3, 0.34, 1.5, 0.28], (_x, y, z) => Math.max(Math.abs(z + 0.02) - 0.2, 1.13 - y), [150, 24, 0], 0.012)
-  strap('girth', Mat.LEATHER, -0.003, 0.009, [-0.3, 0.72, 0.04, 0.3, 1.2, 0.16], (_x, y, z) => Math.max(Math.abs(z - 0.1) - 0.026, y - 1.18), [70, 0, 0], 0.0085)
-  strap('breast', Mat.LEATHER, -0.003, 0.009, [-0.34, 1.0, 0.1, 0.34, 1.3, 0.78], (_x, y, z) => Math.max(Math.abs(y - 1.14 + (z - 0.4) * 0.12) - 0.017, 0.16 - z), [110, 18, 0], 0.008)
-  strap('crupper', Mat.LEATHER, -0.003, 0.009, [-0.34, 1.0, -0.8, 0.34, 1.4, -0.2], (_x, y, z) => Math.max(Math.abs(y - 1.17 + (z + 0.4) * 0.2) - 0.015, z + 0.24), [90, 14, 0], 0.008)
-  // 络头与衔镳
-  const face = hh.build(), bridle = new Clay()
-  bridle.add({ ...ell([0, 1.62, 1.18], [0.12, 0.3, 0.3]), f: (x, y, z) => { const d = face(x, y, z), u = (y - 1.6) * -0.7071 + (z - 1.19) * 0.7071; const nose = Math.abs(u - 0.08) - 0.009, brow = Math.abs(u + 0.105) - 0.008, cheek = Math.max(Math.abs((y - 1.735) + (z - 1.1) * 1.05 - Math.abs(x) * 0) - 0.011, -u - 0.105, u - 0.21, 0.035 - Math.abs(x)); return Math.max(d - 0.0065, -0.004 - d, Math.min(nose, brow, cheek)) * 0.8 } })
-  add({ name: 'bridle', mat: Mat.LEATHER, f: bridle.build(), box: [-0.11, 1.38, 0.95, 0.11, 1.86, 1.42], h: 0.0052, tris: [180, 20, 0], bone: rigid(Bone.NECK), margin: 0.002 })
-  const bit = new Clay().add(cap([0.056, 1.475, 1.325], [0.062, 1.405, 1.29], 0.006, 0.005)).add(ring([0.057, 1.443, 1.308], 0.013, 0.004, [0, 0, 90]), 0.003)
-  add({ name: 'bit', mat: Mat.BRONZE, f: bit.build(), box: bit.box, h: 0.0036, tris: [34, 0, 0], bone: rigid(Bone.NECK), pair: true })
-  return list
-}
-
-const RIDER_ARM = { S: [0.17, 1.408, -0.005] as V3, E: [0.25, 1.165, 0.045] as V3, H: [0.082, 1.075, 0.36] as V3 }
-/** 膝、踝：骑手腿紧贴马腹（骑手坐标） */
-const RL = { hip: [0.105, 0.9, 0.02] as V3, knee: [0.305, 0.66, 0.32] as V3, ankle: [0.3, 0.27, 0.17] as V3 }
-
+const GUISE = head(HEADS[3]!)
 function riderParts(): Part[] {
   const list: Part[] = [], add = (p: Part) => list.push(p), base: V3 = [0, HEAD_Y, 0]
-  list.push(...headParts({ ...FACE, jaw: 0.98, eye: 0.9, age: 0.5, stubble: 0.45 }, { tris: [1300, 130] }), plainHead({ tris: [0, 0, 20] }))
-  // 皮弁：贴头的圆帽，两侧垂耳系于颏下
-  const cp = scalp(hairline(0.062, 0.03, -0.075), 0.0125).add(ell([0, 0.118, -0.03], [0.034, 0.018, 0.04]), 0.03)
-  add({ name: 'cap', mat: Mat.LEATHER, f: cp.build(), box: cp.box, h: 0.0055, tris: [240, 44, 12], at: base, bone: onHead, margin: 0.003 })
-  const st = new Clay().add(tube([[0.079, 0.0, 0.012], [0.074, -0.045, 0.02], [0.05, -0.094, 0.032], [0, -0.124, 0.05]], 0.0042), 0.002, true)
-  add({ name: 'strap', mat: Mat.CORD, f: st.build(), box: st.box, h: 0.003, tris: [60, 0, 0], at: base, bone: onHead, margin: 0.002 })
-  const mo = moustache(1, 1.1)
-  add({ name: 'moustache', mat: Mat.HAIR, f: mo.build(), box: mo.box, h: 0.0018, tris: [70, 0, 0], at: base, bone: onHead, margin: 0.001, eps: 0.0006 })
-  // 短甲：无披膊，下缘及腰
-  const cu = cuirass().shape((_x, y, _z, d) => Math.max(d, 0.915 - y))
-  add({ name: 'cuirass', mat: Mat.ARMOR, f: cu.build(), box: cu.box, h: 0.0085, tris: [560, 90, 0], bone: torsoBone, eps: 0.0026 })
-  const c2 = new Clay().add(loft(CUIRASS.slice(2), 0.012))
+  // 脸与眉须取自步卒的第四张脸；鼻梁高，根部用一条芯填实
+  const solid = (f: F3, b: Box): F3 => new Clay().add(fn(f, b)).add(cap([0, -0.008, 0.081], [0, -0.037, 0.0865], 0.005, 0.006), 0.006).build()
+  for (const p of GUISE.parts) {
+    if (p.name === 'eye' || p.name === 'whiskers') add(p)
+    if (p.name === 'face' || p.name === 'face1') add({ ...p, f: solid(p.f, p.box), ...(p.fine ? { fine: { ...p.fine, ...(p.fine.f ? { f: solid(p.fine.f, p.box) } : {}) } } : {}) })
+  }
+  add(plainHead({ tris: [0, 0, 20] }))
+  // 落到脸皮上，再抬起 d
+  const face = GUISE.parts[0]!.f, on = (d: number, ...p: V3): V3 => { for (let i = 0; i < 8; i++) { const e = 0.001, k = face(...p) - d, n = unit([face(p[0] + e, p[1], p[2]) - face(p[0] - e, p[1], p[2]), face(p[0], p[1] + e, p[2]) - face(p[0], p[1] - e, p[2]), face(p[0], p[1], p[2] + e) - face(p[0], p[1], p[2] - e)]); p = [p[0] - n[0] * k, p[1] - n[1] * k, p[2] - n[2] * k] } return p }
+  // 皮弁：贴头的圆帽，前低后高，缘口一道厚边，两侧垂耳系于颏下。着色器按 paint 画朱色梅花点
+  const line = hairline(0.062, 0.022, -0.082), cp = scalp(line, 0.0135).add(ell([0, 0.118, -0.036], [0.05, 0.024, 0.055]), 0.04)
+  const rim: F3 = (x, y, z) => y - line(Math.atan2(Math.abs(x), z + 0.005))
+  cp.shape((x, y, z, d) => d - 0.0042 * smooth(0.0165, 0.0135, rim(x, y, z)) - 0.0022 * smooth(0.004, 0.002, Math.abs(x)) * smooth(0.03, 0.05, y))
+  const wc = new Clay().add(cp.prim).add(tube([on(0.004, 0.082, 0.026, 0.018), on(0.0035, 0.08, -0.004, 0.024), on(0.003, 0.08, -0.034, 0.028)], [0.0125, 0.0095, 0.005]), 0.008, true)
+  add({ name: 'cap', mat: Mat.HORSE, f: wc.build(), box: wc.box, h: 0.0055, tris: [320, 44, 12], fine: { h: 0.0023, tris: 3000 }, at: base, bone: onHead, margin: 0.003, eps: 0.0016, weight: (x, y, z) => Math.abs(rim(x, y, z) - 0.008) < 0.013 ? 4 : 1, paint: (x, y, z, p) => { p[0] = clamp(rim(x, y, z) * 25, 0, 1); p[1] = 0.4; p[2] = 0.4 } })
+  const st = new Clay().add(tube([on(0.0035, 0.08, -0.03, 0.028), on(0.0028, 0.075, -0.052, 0.029), on(0.0028, 0.064, -0.074, 0.031), on(0.0028, 0.045, -0.098, 0.038), on(0.003, 0.022, -0.115, 0.046), [0, -0.122, 0.05]], 0.0032), 0.002, true).add(ell([0, -0.125, 0.052], [0.0085, 0.006, 0.006]), 0.003).add(ell([0.013, -0.127, 0.053], [0.009, 0.0042, 0.0035], [0, 0, -20]), 0.002, true).add(tube([[0.003, -0.129, 0.054], [0.007, -0.146, 0.06]], [0.0032, 0.0026]), 0.002, true)
+  add({ name: 'strap', mat: Mat.LEATHER, f: st.build(), box: st.box, h: 0.003, tris: [110, 0, 0], fine: { h: 0.002, tris: 700 }, at: base, bone: onHead, margin: 0.002 })
+  // 短甲：近处逐片，远处为带凹凸的整壳；片隙里透出皮衬，下缘包一道皮边
+  const cu = cut(mail()), lined = cut(mail(-0.004, false)), body = mail(0, false).build(), wide: Box = [-0.27, 0.9, -0.21, 0.27, 1.5, 0.25]
+  add({ name: 'liner', mat: Mat.LEATHER, f: lined.build(), box: wide, h: 0.01, tris: [360, 0, 0], fine: { h: 0.0085, tris: 900 }, bone: torsoBone, solid: false, margin: 1 })
+  add({ name: 'plates', mat: Mat.PLATE, f: cu.build(), box: wide, h: 1, tris: [], bone: torsoBone, raw: lod => lod > 0 ? null : short(cuirassPlates(body, torsoBone, lod < 0)) })
+  add({ name: 'hem', mat: Mat.LEATHER, f: (x, y, z) => Math.hypot(body(x, y, z) - 0.004, y - HEM) - 0.0055, box: wide, h: 0.0065, tris: [240, 0, 0], fine: { h: 0.004, tris: 900 }, bone: torsoBone, solid: false, margin: 0.02 })
+  add({ name: 'shell', mat: Mat.ARMOR, f: cu.build(), box: wide, h: 0.0085, tris: [0, 80, 0], fine: { h: 1, tris: 0 }, bone: torsoBone, solid: false, margin: 1, eps: 0.0026 })
+  const c2 = new Clay().add(loft(MAIL.slice(1), 0.012))
   add({ name: 'cuirass2', mat: Mat.ARMOR, f: c2.build(), box: c2.box, h: 0.018, tris: [0, 0, 18], bone: torsoBone, solid: false })
   for (const [n, s, o] of [['lapelL', 1, 0.007], ['lapelR', -1, 0.0005]] as const) { const c = lapel(s, o); add({ name: n, mat: Mat.ROBE, f: c.build(), box: c.box, h: 0.0052, tris: [100, 0, 0], bone: torsoBone, margin: 0.002, paint: (_x, _y, _z, p) => { p[2] = 1 } }) }
   const ch = chest()
   add({ name: 'chest', mat: Mat.ROBE, f: ch.build(), box: ch.box, h: 0.009, tris: [50, 12, 0], bone: torsoBone, margin: 0.003, paint: (_x, _y, _z, p) => { p[0] = 1; p[2] = 1 } })
+  // 革带、带钩，左腰悬剑
   const bt = new Clay().add(loft([[1.002, 0.187, 0.145, 0.004], [1.042, 0.187, 0.1445, 0.004]], 0.004)).sub(loft([[0.98, 0.168, 0.126, 0.004], [1.07, 0.168, 0.126, 0.004]], 0))
-  add({ name: 'belt', mat: Mat.LEATHER, f: bt.build(), box: bt.box, h: 0.0065, tris: [80, 0, 0], bone: torsoBone, margin: 0.003 })
-  list.push(...armParts({ ...RIDER_ARM, r: [0.058, 0.052, 0.043], tris: [180, 32, 8] }, Bone.TORSO, Bone.ARM_L, Bone.FORE_L))
-  // 袍下摆分覆两腿；膝下为裤，着短靴
-  const rb = new Clay().add(loft([[0.82, 0.18, 0.17, 0], [0.95, 0.168, 0.135, 0.004], [1.02, 0.158, 0.118, 0.004]], 0.03))
-  rb.add(cap(RL.hip, [0.292, 0.69, 0.285], 0.112, 0.092), 0.06, true).add(ell([0, 0.86, -0.1], [0.17, 0.07, 0.12]), 0.06)
-  rb.shape((x, y, z, d) => { const a = Math.abs(x) * 0.75 + z * 0.7; return d - 0.006 * Math.sin(a * 60 + y * 22) * smooth(0.08, 0.22, a) })
-  rb.shape((x, _y, z, d) => Math.max(d, Math.abs(x) * 0.62 + z * 0.79 - 0.445))
-  add({ name: 'robe', mat: Mat.ROBE, f: rb.build(), box: rb.box, h: 0.0115, tris: [330, 60, 14], bone: (x, y, _z, o) => { o[0] = Bone.TORSO; o[1] = x > 0 ? Bone.THIGH_L : Bone.THIGH_R; o[2] = smooth(0.98, 0.84, y) }, margin: 0.012, paint: (x, _y, z, p) => { p[2] = 0.5 + (Math.abs(x) * 0.62 + z * 0.79 - 0.42) * 6 } })
-  const tr = new Clay().add(cap([0.25, 0.73, 0.22], RL.knee, 0.075, 0.063)).add(cap(RL.knee, RL.ankle, 0.062, 0.041), 0.025).add(ell([0.31, 0.5, 0.22], [0.045, 0.1, 0.05], [20, 0, 0]), 0.03)
-  add({ name: 'legs', mat: Mat.TROUSER, f: tr.build(), box: tr.box, h: 0.0085, tris: [100, 20, 6], bone: rigid(Bone.SHIN_L), pair: true })
-  const bo = new Clay().add(cap([0.301, 0.33, 0.192], [0.3, 0.245, 0.16], 0.047, 0.045)).add(ell([0.303, 0.212, 0.215], [0.038, 0.032, 0.105], [12, 0, 0]), 0.03).add(ell([0.302, 0.215, 0.145], [0.035, 0.036, 0.045]), 0.02)
-  add({ name: 'boot', mat: Mat.LEATHER, f: bo.build(), box: bo.box, h: 0.0075, tris: [90, 14, 6], bone: rigid(Bone.SHIN_L), pair: true })
+  add({ name: 'belt', mat: Mat.LEATHER, f: bt.build(), box: bt.box, h: 0.0065, tris: [80, 0, 0], fine: { h: 0.005, tris: 200 }, bone: torsoBone, margin: 0.003 })
+  const hk = new Clay().add(box([0.004, 1.022, 0.1535], [0.028, 0.008, 0.0045], 0.004)).add(ell([-0.026, 1.022, 0.157], [0.009, 0.0135, 0.007]), 0.006)
+  add({ name: 'hook', mat: Mat.BRONZE, f: hk.build(), box: hk.box, h: 0.004, tris: [36, 0, 0], fine: { h: 0.0028, tris: 100 }, bone: torsoBone })
+  const hilt: V3 = [0.208, 1.075, 0.12], tip: V3 = [0.335, 0.72, -0.44], at = (t: number): V3 => [hilt[0] + (tip[0] - hilt[0]) * t, hilt[1] + (tip[1] - hilt[1]) * t, hilt[2] + (tip[2] - hilt[2]) * t], flat: V3 = [0.95, 0.24, 0.05]
+  // 剑悬在腰带上，只随上身转一部分
+  const slung: BoneFn = (_x, _y, _z, o) => { o[0] = Bone.ROOT; o[1] = Bone.TORSO; o[2] = 0.35 }
+  const sh = new Clay().add(cap(at(0.2), at(1), 0.0225, 0.0185, flat, 0.45)).add(cap([0.186, 1.02, 0.03], at(0.3), 0.008), 0.006)
+  add({ name: 'scabbard', mat: Mat.LEATHER, f: sh.build(), box: sh.box, h: 0.007, tris: [44, 8, 0], fine: { h: 0.005, tris: 160 }, bone: slung, solid: false, paint: (_x, _y, _z, p) => { p[1] = 1 } })
+  const sw = new Clay().add(cap(at(0.02), at(0.165), 0.0115, 0.0105)).add(ell(at(0), [0.018, 0.012, 0.018])).add(cap(at(0.176), at(0.196), 0.027, 0.026, flat, 0.42)).add(cap(at(0.985), at(1.015), 0.0205, 0.0175, flat, 0.5))
+  add({ name: 'sword', mat: Mat.BRONZE, f: sw.build(), box: sw.box, h: 0.0055, tris: [60, 0, 0], fine: { h: 0.0035, tris: 240 }, bone: slung, solid: false })
+  // 臂与手
+  const sl = sleeve(), arm = limbBone(ARM.S, ARM.E, ARM.H, Bone.TORSO, Bone.ARM_L, Bone.FORE_L)
+  add({ name: 'sleeve', mat: Mat.ROBE, f: sl.clay.build(), box: sl.clay.box, h: 0.008, tris: [230, 32, 8], fine: { h: 0.0055, tris: 1300 }, bone: arm, pair: true, eps: 0.0028, ao: 2, paint: (x, y, z, p) => { p[2] = 0.5 + ((x - sl.cuff[0]) * sl.dir[0] + (y - sl.cuff[1]) * sl.dir[1] + (z - sl.cuff[2]) * sl.dir[2] + 0.018) * 6 } })
+  const fi = fist(), wr = new Clay().add(cap([sl.cuff[0] - sl.dir[0] * 0.05, sl.cuff[1] - sl.dir[1] * 0.05, sl.cuff[2] - sl.dir[2] * 0.05], [sl.cuff[0] * 0.25 + ARM.H[0] * 0.75, sl.cuff[1] * 0.25 + ARM.H[1] * 0.75, sl.cuff[2] * 0.25 + ARM.H[2] * 0.75], 0.0265, 0.024))
+  add({ name: 'fist', mat: Mat.SKIN, f: fi.build(), box: fi.box, h: 0.0034, tris: [140, 16, 0], fine: { h: 0.0034, tris: 230 }, at: ARM.H, bone: rigid(Bone.FORE_L), pair: true, margin: 0.004, eps: 0.0014 })
+  add({ name: 'wrist', mat: Mat.SKIN, f: wr.build(), box: wr.box, h: 0.005, tris: [24, 6, 0], fine: { h: 0.005, tris: 60 }, bone: rigid(Bone.FORE_L), pair: true, margin: 0.006 })
+  // 袍摆、裤、短靴
+  const rb = robe()
+  add({ name: 'robe', mat: Mat.ROBE, f: rb.f, box: [-0.42, 0.5, -0.26, 0.42, 1.06, 0.4], h: 0.0115, tris: [420, 60, 24], fine: { h: 0.0065, tris: 2500 }, bone: (x, y, _z, o) => { o[0] = Bone.TORSO; o[1] = x > 0 ? Bone.THIGH_L : Bone.THIGH_R; o[2] = smooth(0.99, 0.86, y) }, margin: 0.012, eps: 0.0035, ao: 2, weight: (x, y, z) => Math.abs(rb.hem(x, y, z) + 0.02) < 0.014 ? 5 : 1, paint: (x, y, z, p) => { p[2] = 0.5 + (rb.hem(x, y, z) + 0.02) * 12 } })
+  const { knee: K, ankle: A } = LEG, U: V3 = [0.2, 0.75, 0.1], tr = new Clay().add(cap([0.24, 0.7, 0.17], K, 0.068, 0.062)).add(cap(K, [A[0], A[1] + 0.12, A[2] + 0.03], 0.06, 0.045), 0.025).add(ell([0.288, 0.49, 0.16], [0.044, 0.1, 0.053], [16, 0, 0]), 0.03)
+  const slack = limbFolds(U, K, A, { gap: 0.058, h: 0.0125, pile: 0.009, seed: 4.1 })
+  tr.shape((x, y, z, d) => lerp(d - slack(x, y, z) + 0.02 * smooth(K[1] + 0.005, K[1] + 0.055, y), Math.max(d, 0) + 0.014, smooth(A[1] + 0.225, A[1] + 0.2, y - 0.16 * (z - A[2] - 0.05))))
+  add({ name: 'legs', mat: Mat.TROUSER, f: tr.build(), box: tr.box, h: 0.0085, tris: [120, 18, 6], fine: { h: 0.006, tris: 680 }, bone: rigid(Bone.SHIN_L), pair: true, eps: 0.003, ao: 2 })
+  // 革靴：靴筒到小腿中部，筒口外翻，踝前压出横褶
+  const shaft: V3 = [A[0] + 0.004, A[1] + 0.2, A[2] + 0.052], bo = new Clay().add(cap(shaft, [A[0], A[1] + 0.05, A[2] + 0.008], 0.0545, 0.045)).add(cap([A[0], A[1] + 0.05, A[2] + 0.008], [A[0], A[1] - 0.02, A[2] - 0.004], 0.045, 0.042), 0.02)
+  bo.add(ell([A[0] + 0.012, A[1] - 0.066, A[2] + 0.055], [0.037, 0.03, 0.1], [17, 8, 0]), 0.03).add(ell([A[0], A[1] - 0.052, A[2] - 0.022], [0.034, 0.036, 0.042]), 0.02).add(ell([A[0] + 0.014, A[1] - 0.09, A[2] + 0.13], [0.026, 0.017, 0.03], [17, 8, 0]), 0.02)
+  bo.add(ell([A[0] + 0.013, A[1] - 0.086, A[2] + 0.05], [0.041, 0.0095, 0.106], [17, 8, 0]), 0.0035)
+  bo.shape((x, y, z, d) => { const v = y - A[1], g = Math.sin(x * 40 + z * 26); return Math.max(d - 0.006 * Math.exp(-(((v - 0.015) / 0.045) ** 2)) * crease(v * 105 - (z - A[2]) * 62 + g) - 0.0045 * Math.exp(-(((v - 0.1) / 0.04) ** 2)) * crease(v * 74 + (z - A[2]) * 30 + x * 40) - 0.0042 * smooth(0.02, 0.012, Math.abs(v - 0.185)), v - 0.2 - 0.16 * (z - A[2] - 0.05)) })
+  bo.sub(cap([shaft[0], shaft[1] + 0.02, shaft[2] + 0.003], [shaft[0], shaft[1] + 0.08, shaft[2] + 0.02], 0.05), 0.003)
+  add({ name: 'boot', mat: Mat.HORSE, f: bo.build(), box: bo.box, h: 0.0075, tris: [120, 18, 6], fine: { h: 0.0048, tris: 560 }, bone: rigid(Bone.SHIN_L), pair: true, eps: 0.0024, paint: (_x, y, z, p) => { p[0] = 0.5; p[1] = 0.4; p[2] = y < A[1] - 0.075 - 0.3 * (z - A[2] - 0.05) ? 1 : 0.8 } })
+  // 背旗的插座与系带
+  const so = new Clay().add(cap([0, 1.14, -0.152], [0, 1.3, -0.158], 0.02)).add(box([0, 1.22, -0.145], [0.05, 0.02, 0.008], 0.004), 0.006)
+  add({ name: 'socket', mat: Mat.LEATHER, f: so.build(), box: so.box, h: 0.0065, tris: [40, 0, 0], fine: { h: 0.005, tris: 130 }, bone: rigid(Bone.TORSO) })
   return list
 }
 
 /** 令旗杆插在背后；旗面沿 -z 飘 */
 const BANNER = { x: 0, z: -0.2, y0: 1.72, y1: 3.02, w: 0.62, h: 0.44 }
 function banner(lod: number): Raw | null {
-  const [nu, nv] = [[10, 6], [6, 3], [4, 1]][lod]!, { x, z, y0, y1 } = BANNER, r: Raw[] = []
+  lod = Math.max(lod, 0); const [nu, nv] = [[10, 6], [6, 3], [4, 1]][lod]!, { x, z, y0, y1 } = BANNER, r: Raw[] = []
   r.push(rod([x, y0, z + 0.02], [x, y1, z], () => 0.0095, [6, 4, 3][lod]!, 1, [Bone.FLAG_R, Bone.FLAG_R, 0], Mat.WOOD))
   if (lod === 0) r.push(rod([x, y1 - 0.004, z], [x, y1 + 0.07, z], t => [0.012, 0.015, 0.003][Math.round(t * 2)]!, 6, 2, [Bone.FLAG_R, Bone.FLAG_R, 0], Mat.BRONZE, true))
   r.push(cloth(nu!, nv!, Mat.FLAG_R, Bone.FLAG_R, { x, z, y1, h: BANNER.h }))
   return join(r)
 }
-/** 缰绳：自衔镳到手 */
-function reins(lod: number): Raw | null {
-  if (lod > 1) return null
-  const H: V3 = [RIDER_ARM.H[0] - 0.005, RIDER_ARM.H[1] + SEAT[1] - 0.02, RIDER_ARM.H[2] + SEAT[2]], a: V3 = [0.06, 1.443, 1.305], n = [6, 3][lod]!, r = rod(a, H, () => 0.0055, 3, n, [Bone.NECK, Bone.TORSO, 0], Mat.LEATHER)
-  for (let i = 0; i < r.pos.length / 3; i++) { const t = Math.floor(i / 3) / n; r.pos[i * 3 + 1]! -= 0.055 * Math.sin(Math.PI * t); r.rig[i * 4 + 2] = Math.round(255 * t) }
-  return mirrored(r)
-}
-
 function far(): Raw {
   const r = emptyRaw()
   const put = (p: V3, n: V3, bone: number, mat: number, ao = 215) => { r.pos.push(...p); r.nor.push(...n); r.rig.push(bone, bone, 0, mat); r.paint.push(ao, 0, 0, 0); return r.pos.length / 3 - 1 }
   const slab = (z: number, y0: number, y1: number, w: number) => [put([w, y1, z], [0.6, 0.8, 0], Bone.HORSE, Mat.HORSE), put([w * 0.9, y0, z], [0.8, -0.5, 0], Bone.HORSE, Mat.HORSE, 130), put([-w * 0.9, y0, z], [-0.8, -0.5, 0], Bone.HORSE, Mat.HORSE, 130), put([-w, y1, z], [-0.6, 0.8, 0], Bone.HORSE, Mat.HORSE)]
   const wall = (a: number[], b: number[]) => a.forEach((v, i) => { const j = (i + 1) % 4; r.idx.push(v, b[j]!, a[j]!, v, b[i]!, b[j]!) })
-  const f = slab(0.62, 0.92, 1.36, 0.16), h = slab(-0.72, 0.95, 1.36, 0.18)
+  const f = slab(0.6, 0.86, 1.44, 0.17), h = slab(-0.7, 0.96, 1.31, 0.2)
   wall(f, h)
   r.idx.push(f[0]!, f[3]!, f[2]!, f[0]!, f[2]!, f[1]!, h[0]!, h[2]!, h[3]!, h[0]!, h[1]!, h[2]!)
-  // 颈与头：两侧各一片四边
-  const nk = [put([0, 1.34, 0.34], [0, 0.3, 0.3], Bone.NECK, Mat.HORSE), put([0.1, 1.05, 0.66], [1, 0, 0.3], Bone.NECK, Mat.HORSE), put([-0.1, 1.05, 0.66], [-1, 0, 0.3], Bone.NECK, Mat.HORSE), put([0, 1.92, 0.98], [0, 0.25, 0.5], Bone.NECK, Mat.HORSE), put([0, 1.42, 1.4], [0, 0.2, 1], Bone.NECK, Mat.HORSE)] as const
-  r.idx.push(nk[0], nk[3], nk[1], nk[0], nk[2], nk[3], nk[1], nk[3], nk[4], nk[2], nk[4], nk[3])
+  // 颈与头：两侧各三片
+  const at = (p: V3, n: V3) => put(p, n, Bone.NECK, Mat.HORSE), crest = at([0, 1.42, 0.3], [0, 0.6, 0.3]), poll = at([0, 1.72, 0.9], [0, 0.6, 0.4]), nose = at([0, 1.27, 1.28], [0, 0.2, 1])
+  for (const k of [1, -1]) { const c = at([k * 0.11, 1.05, 0.68], [k, 0, 0.3]), t = at([k * 0.075, 1.36, 0.95], [k, -0.2, 0.1]); r.idx.push(crest, poll, c, c, poll, t, t, poll, nose) }
   // 骑手
   const S = SEAT[1], c = [put([0.19, 0.86 + S, 0.14], [0.6, 0, 0.8], Bone.TORSO, Mat.ARMOR), put([0.19, 0.86 + S, -0.16], [0.6, 0, -0.8], Bone.TORSO, Mat.ARMOR), put([-0.19, 0.86 + S, -0.16], [-0.6, 0, -0.8], Bone.TORSO, Mat.ARMOR), put([-0.19, 0.86 + S, 0.14], [-0.6, 0, 0.8], Bone.TORSO, Mat.ARMOR)], n = [put([0.2, 1.42 + S, 0], [0.7, 0.7, 0.2], Bone.TORSO, Mat.ARMOR), put([-0.2, 1.42 + S, 0], [-0.7, 0.7, 0.2], Bone.TORSO, Mat.ARMOR)] as const
   r.idx.push(c[0]!, c[1]!, n[0], c[2]!, c[3]!, n[1], c[3]!, c[0]!, n[0], c[3]!, n[0], n[1], c[1]!, c[2]!, n[1], c[1]!, n[1], n[0])
   r.idx.push(n[0], n[1], put([0, 1.56 + S, 0.01], [0, 0.6, 0.8], Bone.TORSO, Mat.ARMOR))
   farHead(r, put, (a, apex) => a.forEach((v, k) => r.idx.push(v, a[(k + 1) % 4]!, apex)), S, Mat.LEATHER, [0, 1.8, -0.02], SEAT[2])
+  const seat = (p: V3): V3 => [p[0], p[1] + SEAT[1], p[2] + SEAT[2]]
   const side = [
-    shard([[0.24, 0.92 + S, 0.05], [0.33, 0.68 + S, 0.36], [0.3, 0.2 + S, 0.18]], Bone.SHIN_L, Mat.ROBE, [1, 0.1, 0.3]),
-    shard([[0.15, 0.95, 0.36], [0.15, 0.95, 0.54], [0.15, 0, 0.47]], Bone.FL_UP, Mat.HORSE, [1, 0, 0], 150),
-    shard([[0.15, 0.98, -0.62], [0.15, 0.98, -0.34], [0.15, 0, -0.57]], Bone.HL_UP, Mat.HORSE, [1, 0, 0], 150),
+    shard([seat([0.2, 0.96, -0.02]), seat([LEG.knee[0] + 0.05, LEG.knee[1] + 0.03, LEG.knee[2] + 0.05]), seat([LEG.ankle[0] + 0.02, LEG.ankle[1] - 0.08, LEG.ankle[2]])], Bone.SHIN_L, Mat.ROBE, [1, 0.1, 0.3]),
+    shard([seat([ARM.S[0] + 0.04, ARM.S[1] + 0.04, 0]), seat([ARM.E[0] + 0.05, ARM.E[1] - 0.05, ARM.E[2]]), seat(ARM.H)], Bone.TORSO, Mat.ROBE, [0.9, 0.3, 0.3]),
+    shard([[0.15, 0.95, 0.31], [0.15, 0.95, 0.54], [0.13, 0, 0.42]], Bone.FL_UP, Mat.HORSE, [1, 0, 0], 150),
+    shard([[0.15, 1.02, -0.72], [0.15, 0.95, -0.36], [0.125, 0, -0.62]], Bone.HL_UP, Mat.HORSE, [1, 0, 0], 150),
   ]
   return join([faced(r), mirrored(join(side)),
-    shard([[0, 1.3, -0.7], [0.03, 1.2, -0.82], [0, 0.7, -0.83]], Bone.TAIL, Mat.MANE, [1, 0, -0.3]),
+    shard([[0, 1.3, -0.72], [0.03, 1.2, -0.86], [0, 0.55, -0.9]], Bone.TAIL, Mat.MANE, [1, 0, -0.3]),
     shard([[-0.012, BANNER.y0, BANNER.z], [0.012, BANNER.y0, BANNER.z], [0, BANNER.y1, BANNER.z]], Bone.FLAG_R, Mat.WOOD, [0, 0, -1]), cloth(1, 1, Mat.FLAG_R, Bone.FLAG_R, { x: 0, z: BANNER.z, y1: BANNER.y1, h: BANNER.h })])
 }
 
+const HAND: V3 = [ARM.H[0] - 0.004, ARM.H[1] + SEAT[1] - 0.012, ARM.H[2] + SEAT[2] + 0.012]
+/** 面部的不对称只作用于骑手的头 */
+const warp = ([x, y, z]: V3): V3 => { const [sx, sy, sz] = SEAT; if (y - sy < 1.5 || z < -0.17) return [x, y, z]; const q = GUISE.warp!([x - sx, y - sy, z - sz]); return [q[0] + sx, q[1] + sy, q[2] + sz] }
 export function rider(): FigureDef {
-  return { kind: 'rider', lods: 4, parts: [...horseParts(), ...lifted(riderParts(), SEAT)], raws: [{ name: 'banner', raw: banner }, { name: 'reins', raw: reins }], far, radius: 2.2 }
+  return { kind: 'rider', lods: 4, warp, parts: [...horseParts(), ...tackParts(), ...lifted(riderParts(), SEAT)], raws: [{ name: 'hair', raw: hair }, { name: 'eartips', raw: earTips }, { name: 'straps', raw: straps }, { name: 'trimmings', raw: trimmings }, { name: 'reins', raw: lod => reins(lod, HAND) }, { name: 'banner', raw: banner }], far, radius: 2.2 }
 }
-void box

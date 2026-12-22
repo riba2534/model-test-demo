@@ -4,9 +4,18 @@ import { routeTo, sample, SPINE_HALF_M, type Route } from './routes.ts'
 import { cellZ, CPU, DISK, DISPLAY } from './board.ts'
 
 /** 沿主驰道成建制行进的马队，匀速，不受执行节奏影响 */
-export interface Column { z: number; dir: 1 | -1; speed: number; until: number; riders: Person[]; cols: number }
+export interface Column { z: number; dir: 1 | -1; speed: number; until: number; riders: Person[]; cols: number; /** 已跑过的步数 */ steps: number }
 
-interface Squad { route: Route; start: number; duration: number; back: boolean; color: number; riders: Person[]; cols: number; done: boolean }
+interface Squad { route: Route; start: number; duration: number; back: boolean; color: number; riders: Person[]; cols: number; done: boolean; at: number; steps: number }
+
+/** 步态随速度：站立 0，慢步 1，快步 2，奔腾 3，之间渐变 */
+const gaitAt = (v: number) => v < 1.6 ? v / 1.6 : v < 4 ? 1 + (v - 1.6) / 2.4 : v < 8 ? 2 + (v - 4) / 4 : 3
+/** 一个步幅走过的米数，与着色器中支撑相的蹄程相合；奔腾越快步幅越长 */
+const strideAt = (v: number) => v < 1.6 ? 1.15 : v < 4 ? 1.15 + (v - 1.6) * 0.354 : v < 8 ? 2 + (v - 4) * 0.62 : Math.min(4.48 + (v - 8) * 0.18, 6.4)
+/** 每秒最多的步数：再快就只加位移 */
+const MAX_BEAT = 2.9
+/** 各马步频略有快慢，同队里不会踩到一个拍子上 */
+const beat = (p: Person, steps: number) => (steps * (0.93 + 0.14 * ((p.seed * 7.13) % 1)) + p.seed * 7) * Math.PI * 2
 
 /** 系统总线上的轻骑兵：驰道两侧列队待命，奉令成队出发 */
 export class Cavalry {
@@ -28,15 +37,15 @@ export class Cavalry {
     const spans: [number, number][] = [[cellZ(DISPLAY.v + DISPLAY.h + 90), cellZ(CPU.v - 30)], [cellZ(CPU.v + CPU.h + 30), cellZ(DISK.v - 60)]]
     for (const [a, b] of spans) for (let z = a, i = 0; z > b; z -= 3.4, i++) for (const side of [-1, 1]) {
       if (i % 9 === 8) continue
-      this.idle.push(person({ x: side * (SPINE_HALF_M - 3.2), z: z + Math.random() * 0.5, yaw: side > 0 ? -Math.PI / 2 : Math.PI / 2, tint: 3, flagR: side > 0 ? 3 : 1, flagL: 2, headYaw: Math.random() * 0.6 - 0.3 }))
+      this.idle.push(person({ x: side * (SPINE_HALF_M - 3.2 + (Math.random() - 0.5) * 0.7), z: z + Math.random() * 0.8, yaw: (side > 0 ? -Math.PI / 2 : Math.PI / 2) + (Math.random() - 0.5) * 0.22, scale: 0.95 + Math.random() * 0.09, tint: 3, flagR: side > 0 ? 3 : 1, flagL: 2, headYaw: Math.random() * 0.6 - 0.3 }))
     }
   }
 
   /** 派出一队骑兵传送一个字。back 为真时自目的地返回中军。返回里程（米） */
   dispatch(addr: number, start: number, duration: number, back: boolean, color: number, size = 32): number {
     const route = routeTo(addr), cols = 8, riders: Person[] = []
-    for (let i = 0; i < size; i++) riders.push(person({ tint: 3, flagR: color, flagL: 2, stride: 3, scale: 0.97 + Math.random() * 0.06 }))
-    this.squads.push({ route, start, duration, back, color, riders, cols, done: false })
+    for (let i = 0; i < size; i++) riders.push(person({ tint: 3, flagR: color, flagL: 2, stride: 3, scale: 0.95 + Math.random() * 0.09 }))
+    this.squads.push({ route, start, duration, back, color, riders, cols, done: false, at: 0, steps: 0 })
     return route.length
   }
 
@@ -55,8 +64,8 @@ export class Cavalry {
   /** 派一支大队自 z 处沿驰道奔行 seconds 秒。dir 为 1 朝塔，-1 离塔 */
   charge(z: number, dir: 1 | -1, seconds: number, size = 260, speed = 17): Column {
     const riders: Person[] = []
-    for (let i = 0; i < size; i++) riders.push(person({ tint: 3, flagR: [3, 1, 3, 6][(i >> 4) & 3]!, flagL: 2, stride: 3, lean: 0.24, yaw: dir > 0 ? 0 : Math.PI, scale: 0.96 + Math.random() * 0.08 }))
-    const c: Column = { z, dir, speed, until: seconds, riders, cols: 13 }
+    for (let i = 0; i < size; i++) riders.push(person({ tint: 3, flagR: [3, 1, 3, 6][(i >> 4) & 3]!, flagL: 2, stride: 3, lean: 0.24, yaw: dir > 0 ? 0 : Math.PI, scale: 0.95 + Math.random() * 0.09 }))
+    const c: Column = { z, dir, speed, until: seconds, riders, cols: 13, steps: 0 }
     this.columns.push(c)
     return c
   }
@@ -69,28 +78,32 @@ export class Cavalry {
     for (const s of this.squads) {
       const k = (clock - s.start) / s.duration
       if (k < 0) continue
-      const e = this.pace(k, s.route.length, s.duration), speed = Math.abs(this.pace(k + 0.004, s.route.length, s.duration) - e) / (0.004 * s.duration)
-      if (k > 1.02 && e > s.route.length + 34) { s.done = true; continue }
+      // 整队出发、整队勒停：队首自队深处起步，末段渐渐收住
+      const L = s.route.length, depth = Math.min((Math.ceil(s.riders.length / s.cols) - 1) * 4.6 + 3, L * 0.6)
+      const run = (k: number) => depth + this.pace(k, L, s.duration) * (1 - depth / L), head = (k: number) => { const r = (L - run(k)) / 5; return L - (r > 30 ? r : Math.log1p(Math.exp(r))) * 5 }
+      const e = Math.max(head(k), 0), speed = (head(k + 0.004) - head(k)) / (0.004 * s.duration)
+      if (k > 1.02 && run(k) > L + 30) { s.done = true; continue }
+      s.steps += Math.min((e - s.at) / strideAt(speed), MAX_BEAT * dt); s.at = e
+      const stride = gaitAt(speed)
       s.riders.forEach((p, i) => {
         const row = Math.floor(i / s.cols), col = i % s.cols - (s.cols - 1) / 2
-        const d = e - row * 4.6 - Math.abs(col) * 0.5 - p.seed * 1.4
-        this.place(p, s.route, s.back ? s.route.length - d : d, col * 2.1 + Math.sin(p.seed * 40) * 0.4, s.back)
-        p.walk = (d / 4.4 + p.seed) * Math.PI * 2 * Math.min(1, 26 / Math.max(speed, 1)) + (speed > 26 ? time * 14 : 0)
-        p.stride = d <= 0 || d >= s.route.length ? 0.3 : 3; p.lean = 0.2
-        if (d > 0 && d < s.route.length && Math.random() < (dt * 9) / (1 + speed / 30)) this.dust.emit(p.x, 0.15, p.z, 0.7 + Math.random() * 1.3, 1.8 + Math.random(), 0.26)
+        const d = e - Math.min(row * 4.6 + Math.abs(col) * 0.5 + p.seed * 1.4, e)
+        this.place(p, s.route, s.back ? L - d : d, col * 2.1 + Math.sin(p.seed * 40) * 0.4, s.back)
+        p.walk = beat(p, s.steps); p.stride = stride; p.lean = 0.07 * stride
+        if (speed > 3 && Math.random() < (dt * 9) / (1 + speed / 30)) this.dust.emit(p.x, 0.15, p.z, 0.7 + Math.random() * 1.3, 1.8 + Math.random(), 0.26)
         out.push(p)
       })
-      sample(s.route, s.back ? s.route.length - e : e, this.o)
+      sample(s.route, s.back ? L - e : e, this.o)
       Object.assign(this.lead, { x: this.o.x, z: this.o.z, dx: s.back ? -this.o.dx : this.o.dx, dz: s.back ? -this.o.dz : this.o.dz, active: k < 1, speed })
     }
     this.squads = this.squads.filter(s => !s.done)
     for (const c of this.columns) {
-      c.z += c.dir * c.speed * dt; c.until -= dt
+      c.z += c.dir * c.speed * dt; c.until -= dt; c.steps += c.speed * dt / strideAt(c.speed)
       c.riders.forEach((p, i) => {
         const row = Math.floor(i / c.cols), col = (i % c.cols) - (c.cols - 1) / 2, drift = Math.sin(time * (0.5 + p.seed * 0.5) + p.seed * 50)
         p.x = col * 2.9 + (p.seed - 0.5) * 1.5 + drift * 0.35
         p.z = c.z - c.dir * (row * 4.9 + Math.abs(col) * 0.7 + p.seed * 2.6 + drift * 0.7)
-        p.walk = (c.z * c.dir / 4.4 + p.seed * 7) * Math.PI * 2 * 0.62; p.headYaw = drift * 0.15
+        p.walk = beat(p, c.steps); p.headYaw = drift * 0.15
         if (Math.random() < dt * 2.2) this.dust.emit(p.x, 0.15, p.z, 0.9 + Math.random() * 2, 2.2 + Math.random() * 1.4, 0.3)
         out.push(p)
       })
@@ -109,7 +122,7 @@ export class Cavalry {
       if (q.s > q.route.length) { if (this.river.length > want) { this.river.splice(i, 1); continue } q.route = routeTo(Math.random() < 0.55 ? Math.floor(Math.random() * 0xf000) : 0xf000 + Math.floor(Math.random() * 3072)); q.s = 0; q.back = Math.random() < 0.5 }
       const half = q.route.length > 800 ? 26 : 10
       this.place(q.p, q.route, q.back ? q.route.length - q.s : q.s, (Math.abs(q.lane) * half * 0.8 + 3) * (q.back ? -1 : 1), q.back)
-      q.p.walk = time * 15 + q.p.seed * 6.28; q.p.lean = 0.25
+      q.p.walk = beat(q.p, time * MAX_BEAT * 0.85); q.p.lean = 0.25
       if (Math.random() < dt * 2.4) this.dust.emit(q.p.x, 0.3, q.p.z, 3 + Math.random() * 4, 3.4)
       out.push(q.p)
     }
