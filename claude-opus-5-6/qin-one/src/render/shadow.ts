@@ -14,6 +14,7 @@ export class Shadows {
   readonly target: WebGLRenderTarget
   readonly cameras = [new OrthographicCamera(), new OrthographicCamera(), new OrthographicCamera()]
   private readonly size: number
+  private ready = false
 
   constructor(renderer: WebGLRenderer, size: number) {
     this.size = size
@@ -30,7 +31,12 @@ export class Shadows {
     const on = this.enabled && sun.y > 0.01 && col.r + col.g + col.b > 0.01
     G.uShadowOn.value = on ? 1 : 0
     const prevTarget = renderer.getRenderTarget(), prevAuto = renderer.autoClear
-    if (!on) return
+    if (!on) {
+      // 深度比较纹理须先建立，否则夜间首帧采样不完整
+      if (!this.ready) { renderer.setRenderTarget(this.target); renderer.clear(true, true, false); renderer.setRenderTarget(prevTarget); this.ready = true }
+      return
+    }
+    this.ready = true
     const swapped: [Mesh, Material | Material[]][] = [], hidden: Object3D[] = []
     scene.traverseVisible(o => {
       const m = o as Mesh
