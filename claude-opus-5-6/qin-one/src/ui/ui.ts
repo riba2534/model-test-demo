@@ -165,7 +165,7 @@ export class UI {
       r.onclick = () => { if (!v.locked) act.row(i) }
       return r
     })
-    const go = button('seal wide', '操演', '操演')
+    const go = button('seal wide', '放水', '放水')
     go.disabled = v.locked || v.out.includes(null)
     go.onclick = () => act.drill()
     this.table.replaceChildren(h('div', 'gate-name', h('h3', '', v.name), h('p', '', v.rule)), h('div', 'gate-table', h('div', 'row headrow', h('span', '', '甲闸'), h('span', '', '乙闸'), h('span', '', '田头')), ...rows), go)

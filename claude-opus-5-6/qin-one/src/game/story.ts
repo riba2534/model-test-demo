@@ -35,7 +35,9 @@ export async function chapterGates(g: Game, s: Scope): Promise<void> {
   await g.line(s, '沧君', '他们大半没进过学堂。', S.ruler)
   await g.line(s, '阿筹', '会看闸就行。水到了举蓝旗，水没到举黄旗，先借我三个人。', S.reckoner)
   g.music('gate'); w.weather({ ...SKY.morning, el: 0.12 }, 50)
-  g.shoot(S.trio, 60, 1.6)
+  // 竖屏与矮屏下，面板占去下半，人物挪到上半
+  const small = innerWidth < innerHeight || innerHeight < 520
+  g.shoot(small ? shot(0, 302.2, -16.3, 0, 300.1, -24, 44) : S.trio, 60, 1.6)
   await s.wait(1.2)
 
   // 认旗

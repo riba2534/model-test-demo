@@ -40,7 +40,8 @@ export class Stage {
     const w = this.canvas.clientWidth || innerWidth, h = this.canvas.clientHeight || innerHeight
     this.renderer.setPixelRatio(this.pixelRatio)
     this.renderer.setSize(w, h, false)
-    this.camera.aspect = w / h
+    // 竖屏时放宽视野，横向至少看得到横屏的大半
+    this.camera.aspect = w / h; this.camera.zoom = Math.min(1, Math.max(0.52, w / h / 1.2))
     this.camera.updateProjectionMatrix()
     this.pipeline.resize(Math.round(w * this.pixelRatio), Math.round(h * this.pixelRatio))
   }
