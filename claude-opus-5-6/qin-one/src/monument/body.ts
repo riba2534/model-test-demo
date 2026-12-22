@@ -65,11 +65,11 @@ function wall(g: Geo, f: Face, i: number, fine: number): void {
     for (let e = 0; e < 4; e++) {
       const p = [[0, 0], [1, 0], [1, 1], [0, 1]][e], r = [[1, 0], [1, 1], [0, 1], [0, 0]][e]
       const dx = X[(e + 1) & 3] - X[e], dy = Y[(e + 1) & 3] - Y[e]
-      const k0 = g.n
-      for (let s = 0; s < 2; s++) {
-        const c = at(s ? r[0] : p[0], s ? r[1] : p[1])
-        g.v(c[0], c[1], -3.2, dy, -dx, 0, c[0], c[1], 0.8); g.v(c[0], c[1], relief(c[0], c[1], len), dy, -dx, 0, c[0], c[1])
-      }
+      const k0 = g.n, c0 = at(p[0], p[1]), c1 = at(r[0], r[1]), h0 = relief(c0[0], c0[1], len), h1 = relief(c1[0], c1[1], len)
+      // 侧壁上沿是直线，压到夯土面以下，免得在凹处露头
+      let sink = 0.03
+      for (let s = 1; s < sub; s++) { const t = s / sub, c = at(p[0] + (r[0] - p[0]) * t, p[1] + (r[1] - p[1]) * t); sink = Math.max(sink, h0 + (h1 - h0) * t - relief(c[0], c[1], len) + 0.03) }
+      for (const [c, h] of [[c0, h0], [c1, h1]] as const) { g.v(c[0], c[1], -3.2, dy, -dx, 0, c[0], c[1], 0.8); g.v(c[0], c[1], h - sink, dy, -dx, 0, c[0], c[1]) }
       g.quad(k0, k0 + 2, k0 + 3, k0 + 1)
     }
     g.mat = K.EARTH
@@ -348,7 +348,8 @@ function core(g: Geo): void {
     const inner = i + 1 < TIERS ? RF[i + 1] - 4 : 0
     for (let k = 0; k < n; k++) {
       const t0 = (k / n) * 2 - 1, t1 = ((k + 1) / n) * 2 - 1
-      g.block(((t0 + t1) / 2) * b, -(inner + b) / 2, y1, 0.75 + rnd() * 0.24)
+      // 塔顶平台下的一层不动，托住方砖
+      if (inner) g.block(((t0 + t1) / 2) * b, -(inner + b) / 2, y1, 0.75 + rnd() * 0.24); else g.still(0)
       g.face([t0 * b, -b, y1, t1 * b, -b, y1, t1 * inner, -inner, y1, t0 * inner, -inner, y1], [t0 * b, -b, t1 * b, -b, t1 * inner, -inner, t0 * inner, -inner])
     }
     g.pop()
@@ -357,7 +358,7 @@ function core(g: Geo): void {
   g.push()
   for (let f = 0; f < 4; f++) for (let i = 0; i < TIERS; i++) {
     const a = RF[i] - 17, b = RE[i] - 17, y0 = TY[i] - 12, y1 = TY[i + 1] - 12, c = i + 1 < TIERS ? RF[i + 1] - 17 : 0
-    g.push().rotY(YAW[f]); g.block(0, -400, 0, 0)
+    g.push().rotY(YAW[f]); g.still(0)
     if (b > 2) { g.face([-a, y0, a, a, y0, a, b, y1, b, -b, y1, b], [-a, y0, a, y0, b, y1, -b, y1], 0.5); if (c > 0) g.face([-b, y1, b, b, y1, b, c, y1, c, -c, y1, c], [-b, 0, b, 0, c, 20, -c, 20], 0.5) }
     g.pop()
   }

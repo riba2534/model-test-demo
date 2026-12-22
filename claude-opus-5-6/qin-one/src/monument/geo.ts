@@ -86,7 +86,9 @@ export class Geo {
     return [m[0] * x + m[3] * y + m[6] * z + m[9], m[1] * x + m[4] * y + m[7] * z + m[10], m[2] * x + m[5] * y + m[8] * z + m[11]]
   }
   use(mat: number, seed = this.seed): this { this.mat = mat; this.seed = seed; return this }
-  /** 设定之后各顶点所属石块的中心与随机数 */
+  /** 其后的顶点不参与崩解 */
+  still(seed: number): void { this.b0 = this.b2 = 0; this.b1 = -32767; this.b3 = seed * 32767; this.seed = seed }
+  /** 其后的顶点同属一块石头，给出中心（局部坐标）与随机数 */
   block(x: number, y: number, z: number, seed: number): void {
     const m = this.m, k = 32767 / BLK_RANGE
     this.b0 = (m[0] * x + m[3] * y + m[6] * z + m[9]) * k

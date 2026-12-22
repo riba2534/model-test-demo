@@ -5,7 +5,7 @@ import { buildBody } from './body.ts'
 import { DING_RIM, ding } from './ding.ts'
 import { buildFire, fireGlow, fireLights } from './fire.ts'
 import { Geo, type V3 } from './geo.ts'
-import { S } from './glsl.ts'
+import { S, TOWER_LIGHT } from './glsl.ts'
 import { animateInstruments, buildInstruments } from './instruments.ts'
 import { kitMaterial } from './kit.ts'
 import { TOP, anchors, heightAt } from './layout.ts'
@@ -14,6 +14,10 @@ import { buildScatter } from './scatter.ts'
 import { beast, bird, dragonHead } from './statues.ts'
 import { patterns } from './tex.ts'
 import { PYRAMID, type Monument } from './types.ts'
+
+/** 供塔上人物等其他材质使用：把 TOWER_GLSL 拼进 fragmentHead，uniforms 并入 TOWER_UNIFORMS，再写 `s.emissive+=s.albedo*brazierLight(P,s.N);` */
+export const TOWER_GLSL = TOWER_LIGHT
+export const TOWER_UNIFORMS = { uBrazier: S.uBrazier, uCrack: S.uCrack }
 
 const H = PYRAMID.height
 
