@@ -11,11 +11,23 @@
 <meta property="og:type" content="website">
 <meta property="og:image" content="https://claude-opus-5-6-qin-one.riba2534.cn/cover.jpg">
 <link rel="icon" href="/favicon.svg" type="image/svg+xml">
+<link rel="preload" href="/src/gen/men.bin" as="fetch" crossorigin fetchpriority="low">
+<style>
+html, body { margin: 0; height: 100%; background: #0c0906; overflow: hidden }
+.boot { position: absolute; inset: 0; z-index: 30; display: grid; place-content: center; justify-items: center; gap: 26px; color: #f5ead3; background: radial-gradient(90% 70% at 50% 60%, #2a1a0f, #0c0906); transition: opacity .9s }
+.boot.out { opacity: 0 }
+.boot-name { font: 400 clamp(54px, 10vh, 96px)/1 'Ma Shan Zheng', 'Kaiti SC', KaiTi, serif; letter-spacing: .14em; text-indent: .14em; opacity: 0; transition: opacity .5s }
+.boot-name.inked { opacity: 1 }
+.boot-flags { display: flex; gap: 4px }
+.boot-flags i { width: clamp(4px, 1vw, 9px); height: 16px; background: #f5ead3; transform-origin: left; transition: background .3s, transform .5s cubic-bezier(.2, .8, .2, 1) }
+.boot-flags i.on { background: #a92318; transform: skewY(-12deg) }
+.boot p { margin: 0; font-size: 14px; line-height: 1.7; opacity: .75; max-width: min(520px, 84vw); text-align: center; min-height: 1.7em }
+</style>
 </head>
 <body>
 <canvas id="view" aria-label="游戏画面"></canvas>
-<div id="ui"></div>
-<noscript>需要启用 JavaScript 才能运行。</noscript>
+<div id="ui"><div class="boot"><div class="boot-name">秦一号</div><div class="boot-flags"><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i></div><p>列阵</p></div></div>
+<noscript><style>.boot { display: none }</style>需要启用 JavaScript 才能运行。</noscript>
 <script type="module" src="/src/main.ts"></script>
 </body>
 </html>

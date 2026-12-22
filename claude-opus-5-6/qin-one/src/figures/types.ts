@@ -23,8 +23,8 @@ export interface FigureMesh {
   radius: number
 }
 
-/** 一个造型的全部精度：fine 为数米内的特写级，lods 由近到远。late 列出稍后才载入的级（-1 为特写级），到货前 lods 里对应的位置空着 */
-export interface Sculpt { fine: FigureMesh | null; lods: FigureMesh[]; late?: readonly number[] }
+/** 一个造型的全部精度：fine 为数米内的特写级，lods 由近到远 */
+export interface Sculpt { fine: FigureMesh | null; lods: FigureMesh[] }
 
 export const Bone = {
   ROOT: 0, TORSO: 1, HEAD: 2,

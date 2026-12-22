@@ -49,13 +49,11 @@ function reorder(g: FigureMesh): FigureMesh {
   return { position: pick(g.position, 3, new Float32Array(m * 3)), normal: pick(g.normal, 4, new Int16Array(m * 4)), rig: pick(g.rig, 4, new Uint8Array(m * 4)), paint: pick(g.paint, 4, new Uint8Array(m * 4)), index, radius: g.radius }
 }
 
-type Late = Record<string, number[]>
-/** 打包 keep 选中的各级；late 记下另包后到的级 */
+/** 打包 keep 选中的各级 */
 export function encode(lib: Record<string, Sculpt>, keep: (id: string, lod: number) => boolean = () => true): Uint8Array {
-  const list: Entry[] = [], out: Uint8Array[] = [], late: Late = {}
+  const list: Entry[] = [], out: Uint8Array[] = []
   for (const [id, s] of Object.entries(lib)) [s.fine, ...s.lods].forEach((g0, k) => {
-    if (!g0?.index.length) return
-    if (!keep(id, k - 1)) { (late[id] ??= []).push(k - 1); return }
+    if (!g0?.index.length || !keep(id, k - 1)) return
     const g = reorder(g0), n = g.position.length / 3, low = [1e9, 1e9, 1e9]
     for (let i = 0; i < n * 3; i++) low[i % 3] = Math.min(low[i % 3]!, g.position[i]!)
     const pos = new Uint16Array(n * 3), nor = new Uint16Array(n * 2), idx = new Uint32Array(g.index.length)
@@ -73,14 +71,14 @@ export function encode(lib: Record<string, Sculpt>, keep: (id: string, lod: numb
     planes(pos, 3, 2, out); planes(nor, 2, 2, out); planes(g.rig, 4, 1, out); planes(g.paint, 4, 1, out)
     for (let b = 0; b < 3; b++) out.push(Uint8Array.from(idx, v => (v >>> (b * 8)) & 255))
   })
-  const head = new TextEncoder().encode(JSON.stringify({ list, late })), all = new Uint8Array(4 + head.length + out.reduce((a, b) => a + b.length, 0))
+  const head = new TextEncoder().encode(JSON.stringify({ list })), all = new Uint8Array(4 + head.length + out.reduce((a, b) => a + b.length, 0))
   new DataView(all.buffer).setUint32(0, head.length, true); all.set(head, 4)
   let o = 4 + head.length
   for (const p of out) { all.set(p, o); o += p.length }
   return all
 }
 
-const header = (src: Uint8Array) => { const h = new DataView(src.buffer, src.byteOffset).getUint32(0, true); return { ...JSON.parse(new TextDecoder().decode(src.subarray(4, 4 + h))) as { list: Entry[]; late: Late }, start: 4 + h } }
+const header = (src: Uint8Array) => { const h = new DataView(src.buffer, src.byteOffset).getUint32(0, true); return { ...JSON.parse(new TextDecoder().decode(src.subarray(4, 4 + h))) as { list: Entry[] }, start: 4 + h } }
 
 /** 逐个解出网格，调用方可以分几帧做完 */
 export function* unpack(src: Uint8Array): Generator<{ id: string; lod: number; mesh: FigureMesh }> {
@@ -103,9 +101,4 @@ export function* unpack(src: Uint8Array): Generator<{ id: string; lod: number; m
     at.o += m * 3
     yield { id, lod, mesh: g }
   }
-}
-export function decode(src: Uint8Array): Record<string, Sculpt> {
-  const { late } = header(src), lib: Record<string, Sculpt> = {}
-  for (const { id, lod, mesh } of unpack(src)) { const s = lib[id] ??= { fine: null, lods: [], late: late[id] ?? [] }; if (lod < 0) s.fine = mesh; else s.lods[lod] = mesh }
-  return lib
 }

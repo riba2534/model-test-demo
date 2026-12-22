@@ -1,8 +1,9 @@
 import { Color, DoubleSide, Group, InstancedBufferAttribute, InstancedBufferGeometry, Mesh, Vector3, type IUniform, type PerspectiveCamera } from 'three'
 import { BUMP, surfaceMaterial } from '../render/lit.ts'
+import type { Programs } from '../render/programs.ts'
 import { FIGURE_KIND, TINTS } from '../figures/tint.ts'
 import type { CastId } from '../figures/catalog.ts'
-import type { FigureLibrary } from '../figures/index.ts'
+import type { FigureLibrary } from '../figures/library.ts'
 import type { FigureKind } from '../figures/types.ts'
 import { costume, DRESS_GLSL, type Costume } from '../figures/wardrobe.ts'
 import { TOWER_GLSL, TOWER_UNIFORMS } from '../monument/index.ts'
@@ -39,17 +40,18 @@ export class Troupe {
   private readonly racks: Bucket[][]
   private readonly costume: Costume
   private readonly lib: FigureLibrary
+  private readonly programs: Programs
   /** 有特写级的造型各件；到齐之前近看也用第 0 级 */
   private readonly close: readonly CastId[]
 
-  constructor(kind: FigureKind, lib: FigureLibrary, glsl: { pose: string; surface: string }, capacity: number, ranges: number[], shared: Record<string, IUniform>) {
-    this.ranges = ranges; this.lib = lib; this.costume = costume(kind)
+  constructor(kind: FigureKind, lib: FigureLibrary, programs: Programs, glsl: { pose: string; surface: string }, capacity: number, ranges: number[], shared: Record<string, IUniform>) {
+    this.ranges = ranges; this.lib = lib; this.programs = programs; this.costume = costume(kind)
     const { pieces } = this.costume, idsAt = (l: number): readonly CastId[] => pieces.length && l < 2 ? pieces : lib.has(kind, l) ? [kind] : [], levels = [3, 2, 1, 0].find(l => idsAt(l).length)! + 1
     this.close = idsAt(-1)
     this.racks = Array.from({ length: levels + 1 }, (_, i) => {
       const l = i - 1, ids = idsAt(l)
       if (!ids.length) return []
-      const mat = this.material(kind, l < 0 ? 0 : levels > 2 ? l : l * 2, l < 0, `${kind}${l}`, glsl, shared)
+      const mat = this.material(kind, levels > 2 ? l : l * 2, glsl, shared)
       return ids.map(id => {
         const g = lib.instance(id, l)
         const make = (name: string, size: number) => { const a = new InstancedBufferAttribute(new Float32Array(capacity * size), size); a.setUsage(35048); g.setAttribute(name, a); return a }
@@ -61,10 +63,11 @@ export class Troupe {
     })
   }
 
-  private material(kind: FigureKind, lod: number, fine: boolean, name: string, glsl: { pose: string; surface: string }, shared: Record<string, IUniform>) {
+  /** 特写级、第 0 与第 1 级共用同一个程序 */
+  private material(kind: FigureKind, lod: number, glsl: { pose: string; surface: string }, shared: Record<string, IUniform>) {
     return surfaceMaterial({
-      name: `people-${name}`, side: DoubleSide, defines: { FIGURE_LOD: lod, FIGURE_KIND: FIGURE_KIND[kind], FLUX: 'min(iPose.w*.25,.7)', ...(fine ? { FINE: 1 } : {}) }, // 奔马的四肢一帧能移开好几个像素，按步幅少用历史画面
-      uniforms: { ...shared, ...TOWER_UNIFORMS, pTint: { value: WEAR.flatMap(k => [TINTS[k].robe, TINTS[k].armor, TINTS[k].cord, TINTS[k].trouser].map(c => new Color().setRGB(c[0], c[1], c[2]))) } },
+      name: `people-${kind}${lod < 2 ? '' : lod}`, side: DoubleSide, defines: { FIGURE_LOD: lod < 2 ? 0 : lod, FIGURE_KIND: FIGURE_KIND[kind], FLUX: 'min(iPose.w*.25,.7)' }, // 奔马的四肢一帧能移开好几个像素，按步幅少用历史画面
+      uniforms: { ...shared, ...TOWER_UNIFORMS, uGrade: { value: lod + 1 }, pTint: { value: WEAR.flatMap(k => [TINTS[k].robe, TINTS[k].armor, TINTS[k].cord, TINTS[k].trouser].map(c => new Color().setRGB(c[0], c[1], c[2]))) } },
       varyings: 'VARY vec3 vRest; VARY vec3 vRestN; VARY vec4 vPaint; flat VARY int vMat; flat VARY vec4 vMisc;',
       vertexHead: `in uvec4 aRig; in vec4 aPaint; in vec4 iPos; in vec4 iPose; in vec3 iPoseB; in vec4 iMisc;\n${DRESS_GLSL}\n${glsl.pose}`,
       vertex: /* glsl */ `
@@ -85,6 +88,9 @@ export class Troupe {
     })
   }
 
+  /** 最粗一级的网格。别的级还没编译好时由它顶替 */
+  get coarse(): Mesh { return this.racks.at(-1)![0]!.mesh }
+
   update(camera: PerspectiveCamera): void {
     for (const l of this.racks) for (const b of l) b.count = 0
     const e = camera.position, d = this.forward
@@ -95,7 +101,9 @@ export class Troupe {
       if (r > last || dx * d.x + dy * d.y + dz * d.z < -25) continue
       let l = 0
       while (l < n - 1 && r > this.ranges[l]!) l++
-      const rack = r < close ? this.racks[0]! : this.racks[l + 1]!, seed = Math.min(p.seed, 0.999)
+      const rack = this.racks[this.usable(r < close ? 0 : l + 1)]
+      if (!rack) continue
+      const seed = Math.min(p.seed, 0.999)
       for (const k of rack.length > 1 ? this.costume.pick((seed * 57.31) % 1, (seed * 23.17) % 1) : ONE) {
         const b = rack[k]!, i = b.count
         if (i >= b.pos.count) continue
@@ -112,5 +120,13 @@ export class Troupe {
     }
   }
   private readonly forward = new Vector3()
+  /** 第 i 组的着色器还没编译好时，换成就近的一组，先找粗的。都没有则为 -1 */
+  private usable(i: number): number {
+    if (!this.programs.busy || this.programs.want(this.racks[i]![0]!.mesh)) return i
+    const can = (k: number) => { const b = this.racks[k]?.[0]; return b && this.programs.has(b.mesh) }
+    for (let k = i + 1; k < this.racks.length; k++) if (can(k)) return k
+    for (let k = i - 1; k >= 0; k--) if (can(k)) return k
+    return -1
+  }
 }
 const ONE = [0] as const

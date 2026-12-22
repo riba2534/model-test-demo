@@ -1,7 +1,8 @@
-import { Group, Vector3, type IUniform, type PerspectiveCamera } from 'three'
-import type { FigureLibrary } from '../figures/index.ts'
+import { Group, Vector3, type IUniform, type Mesh, type PerspectiveCamera } from 'three'
+import type { FigureLibrary } from '../figures/library.ts'
 import type { FigureKind } from '../figures/types.ts'
 import { FIGURE_POSE, FIGURE_SURFACE } from '../figures/glsl.ts'
+import type { Programs } from '../render/programs.ts'
 import type { Monument } from '../monument/types.ts'
 import { person, Troupe, type Person } from '../world/people.ts'
 
@@ -31,9 +32,9 @@ export class Court {
   private beatAt = -10
   private readonly troupes: Troupe[]
 
-  constructor(lib: FigureLibrary, m: Monument, shared: Record<string, IUniform>) {
+  constructor(lib: FigureLibrary, programs: Programs, m: Monument, shared: Record<string, IUniform>) {
     const glsl = { pose: FIGURE_POSE, surface: FIGURE_SURFACE }
-    const make = (k: FigureKind, cap: number, ranges: number[]) => { const t = new Troupe(k, lib, glsl, cap, ranges, shared); this.group.add(t.group); return t }
+    const make = (k: FigureKind, cap: number, ranges: number[]) => { const t = new Troupe(k, lib, programs, glsl, cap, ranges, shared); this.group.add(t.group); return t }
     const at = (v: Vector3, p: Partial<Person>) => person({ x: v.x, y: v.y, z: v.z, yaw: Math.PI, ...p })
     const a = m.anchors
     this.emperor = at(a.emperor, { tint: 4, seed: 0.31, flagR: 1 })
@@ -54,6 +55,7 @@ export class Court {
     for (const t of this.troupes) for (const p of t.people) this.home.push({ p, v: { ...p } })
   }
 
+  get coarse(): Mesh[] { return this.troupes.map(t => t.coarse) }
   private readonly home: { p: Person; v: Person }[] = []
   /** 诸人回到原位，放下旗与剑 */
   rest(): void {

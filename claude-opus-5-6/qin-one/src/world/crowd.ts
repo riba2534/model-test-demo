@@ -1,7 +1,8 @@
 import { DataTexture, DoubleSide, Frustum, GLSL3, Group, HalfFloatType, InstancedBufferAttribute, InstancedBufferGeometry, Matrix4, Mesh, NearestFilter, OrthographicCamera, PlaneGeometry, RGIntegerFormat, Scene, ShaderMaterial, Sphere, UnsignedByteType, UnsignedShortType, Vector2, Vector3, WebGLRenderTarget, type IUniform, type PerspectiveCamera, type WebGLRenderer } from 'three'
 import { BUMP, surfaceMaterial, type LitMaterial } from '../render/lit.ts'
 import { CASCADES } from '../render/shared.ts'
-import type { FigureLibrary } from '../figures/index.ts'
+import type { Programs } from '../render/programs.ts'
+import type { FigureLibrary } from '../figures/library.ts'
 import { costume, DRESS_GLSL, type Costume } from '../figures/wardrobe.ts'
 import { FORMATION, type Formation } from './formation.ts'
 import { BOARD_Z0, CELLS, DISK, S, worldU, worldV } from './board.ts'
@@ -37,6 +38,7 @@ function cellHash(x: number, y: number): number {
  */
 class Roll {
   readonly target: WebGLRenderTarget
+  readonly mesh: Mesh
   /** 块表：每块左下角的站位。不用逐实例属性，因为大步长的属性在部分驱动上由处理器逐个展开，极慢 */
   readonly blocks: DataTexture
   private readonly list: Uint16Array
@@ -59,7 +61,7 @@ class Roll {
     this.cell = new InstancedBufferAttribute(new Float32Array(max * 3), 3); this.pix = new InstancedBufferAttribute(new Float32Array(max * 2), 2)
     this.cell.setUsage(35048); this.pix.setUsage(35048)
     this.geometry.setAttribute('aCell', this.cell); this.geometry.setAttribute('aPix', this.pix)
-    const m = new Mesh(this.geometry, new ShaderMaterial({
+    const m = this.mesh = new Mesh(this.geometry, new ShaderMaterial({
       glslVersion: GLSL3, uniforms: { ...f.uniforms }, depthTest: false, depthWrite: false,
       vertexShader: `in vec3 aCell; in vec2 aPix; flat out ivec2 vOrg; void main(){ vOrg=ivec2(aCell.xy)-ivec2(aPix); vec2 p=aPix+position.xy*aCell.z; gl_Position=vec4(p/vec2(${ROLL_W}.,${height}.)*2.-1.,0.,1.); }`,
       fragmentShader: `precision highp float; precision highp sampler2D; flat in ivec2 vOrg; layout(location=0) out vec4 oA; layout(location=1) out vec4 oB;
@@ -124,6 +126,7 @@ export class Crowd {
   private readonly roll: Roll
   private readonly shadowRoll: Roll
   private readonly renderer: WebGLRenderer
+  private readonly programs: Programs
   private readonly formation: Formation
   private readonly materials = new Map<string, LitMaterial>()
   private readonly tiles = new Float32Array(NEAR_TILES * 2)
@@ -132,11 +135,18 @@ export class Crowd {
   private masks: Uint16Array | null = null
   private occupied: Uint8Array[] = []
   private surveyIn = 3
+  /** 量空地用：每 4×4 个站位一个像素，16 位各记一人 */
+  private readonly surveyor: Mesh
 
-  constructor(renderer: WebGLRenderer, formation: Formation, lib: FigureLibrary, glsl: Glsl) {
-    this.renderer = renderer; this.formation = formation; this.lib = lib
+  constructor(renderer: WebGLRenderer, programs: Programs, formation: Formation, lib: FigureLibrary, glsl: Glsl) {
+    this.renderer = renderer; this.programs = programs; this.formation = formation; this.lib = lib
     this.roll = new Roll(formation, 2048, 12000); this.shadowRoll = new Roll(formation, 1024, 4000)
     const rack = (kind: 'soldier' | 'scribe', shadow: boolean): Rack => { const c = costume(kind); return { costume: c, rails: [0, 1, 2].map(l => shadow && l === 0 ? [] : c.pieces.map(id => this.rail(lib.instance(id, l - 1), glsl, l, kind === 'scribe', shadow, [200, 1100, 6000][l]!))) } }
+    this.surveyor = new Mesh(new PlaneGeometry(2, 2), new ShaderMaterial({ glslVersion: GLSL3, uniforms: { ...formation.uniforms }, depthTest: false, depthWrite: false,
+      vertexShader: 'void main(){ gl_Position=vec4(position.xy,0.,1.); }',
+      fragmentShader: `precision highp float; precision highp sampler2D; layout(location=0) out vec4 o; ${FORMATION}
+void main(){ ivec2 b=ivec2(gl_FragCoord.xy)*4; int n=0; for(int i=0;i<16;i++) if(manAt(b+ivec2(i&3,i>>2),false).kind!=K_NONE) n|=1<<i; o=vec4(float(n&255),float(n>>8),0.,255.)/255.; }` }))
+    this.surveyor.frustumCulled = false
     this.near = [rack('soldier', false), rack('scribe', false)]
     this.shadowNear = [rack('soldier', true), rack('scribe', true)]
     for (const l of [2, 3] as const) {
@@ -149,12 +159,7 @@ export class Crowd {
   /** 量出哪些块是空地：每 4×4 个站位一个像素，读回后逐级合并 */
   private survey(): void {
     const w = CELLS / 4, t = new WebGLRenderTarget(w, w, { type: UnsignedByteType, minFilter: NearestFilter, magFilter: NearestFilter, depthBuffer: false })
-    const f = this.formation.uniforms, form = f.fForm.value, prev = this.renderer.getRenderTarget()
-    const scene = new Scene(), m = new Mesh(new PlaneGeometry(2, 2), new ShaderMaterial({ glslVersion: GLSL3, uniforms: { ...f }, depthTest: false, depthWrite: false,
-      vertexShader: 'void main(){ gl_Position=vec4(position.xy,0.,1.); }',
-      fragmentShader: `precision highp float; precision highp sampler2D; layout(location=0) out vec4 o; ${FORMATION}
-void main(){ ivec2 b=ivec2(gl_FragCoord.xy)*4; int n=0; for(int i=0;i<16;i++) if(manAt(b+ivec2(i&3,i>>2),false).kind!=K_NONE) n|=1<<i; o=vec4(float(n&255),float(n>>8),0.,255.)/255.; }` }))
-    m.frustumCulled = false; scene.add(m)
+    const f = this.formation.uniforms, form = f.fForm.value, prev = this.renderer.getRenderTarget(), scene = new Scene().add(this.surveyor)
     f.fForm.value = 1
     this.renderer.setRenderTarget(t); this.renderer.render(scene, new OrthographicCamera(-1, 1, 1, -1, 0, 1))
     const px = new Uint8Array(w * w * 4); this.renderer.readRenderTargetPixels(t, 0, 0, w, w, px)
@@ -170,21 +175,21 @@ void main(){ ivec2 b=ivec2(gl_FragCoord.xy)*4; int n=0; for(int i=0;i<16;i++) if
       for (let y = 0; y < n; y++) for (let x = 0; x < n; x++) if (cur[y * n + x]) next[(y >> 1) * h + (x >> 1)] = 1
       this.occupied.push(next); cur = next; n = h
     }
-    t.dispose(); (m.material as ShaderMaterial).dispose()
+    t.dispose()
   }
 
   private batch(g: InstancedBufferGeometry, glsl: Glsl, lod: number, scribe: boolean, shadow: boolean, max: number): Batch {
-    const base = { value: new Vector2() }, mat = this.material(this.formation, glsl, lod, false, scribe, shadow, base)
+    const base = { value: new Vector2() }, mat = this.material(this.formation, glsl, lod, lod + 1, scribe, shadow, base)
     const mesh = new Mesh(g, shadow ? mat.depth : mat)
     mesh.frustumCulled = false
     this.group.add(mesh)
     return { mesh, geometry: g, tiles: new Float32Array(max * 2), n: TILE[lod]!, lod, base }
   }
-  /** level 0 为特写级，1、2 对应第 0、1 级。材质按级共用 */
+  /** level 0 为特写级，1、2 对应第 0、1 级。材质按级共用，三级共用同一个程序 */
   private rail(g: InstancedBufferGeometry, glsl: Glsl, level: number, scribe: boolean, shadow: boolean, max: number): Rail {
     const key = `${level}${scribe}${shadow}`
     let mat = this.materials.get(key)
-    if (!mat) { mat = this.material(this.formation, glsl, Math.max(0, level - 1), level === 0, scribe, shadow, null); this.materials.set(key, mat) }
+    if (!mat) { mat = this.material(this.formation, glsl, 0, level, scribe, shadow, null); this.materials.set(key, mat) }
     const men = new InstancedBufferAttribute(new Uint16Array(max * 4), 4)
     men.gpuType = 1013 as never // IntType：以整数属性上传
     men.setUsage(35048); g.setAttribute('aMan', men)
@@ -194,12 +199,12 @@ void main(){ ivec2 b=ivec2(gl_FragCoord.xy)*4; int n=0; for(int i=0;i<16;i++) if
     return { mesh, geometry: g, men, n: 0 }
   }
 
-  private material(f: Formation, fig: Glsl, lod: number, fine: boolean, scribe: boolean, shadow: boolean, base: IUniform<Vector2> | null): LitMaterial {
+  private material(f: Formation, fig: Glsl, lod: number, grade: number, scribe: boolean, shadow: boolean, base: IUniform<Vector2> | null): LitMaterial {
     const book = shadow ? this.shadowRoll : this.roll, roll = book.target.textures
     return surfaceMaterial({
-      name: `crowd${fine ? 'F' : lod}${scribe ? 's' : ''}`, side: DoubleSide,
-      uniforms: { ...f.uniforms, ...this.uniforms, ...(base ? { rBase: base } : {}), rA: { value: roll[0] }, rB: { value: roll[1] }, rTile: { value: book.blocks } },
-      defines: { FIGURE_LOD: lod, FIGURE_KIND: scribe ? 1 : 0, TILE: TILE[lod]!, ...(fine ? { FINE: 1 } : {}), ...(base ? {} : { SINGLE: 1 }), ...(shadow ? { SHADOW_BATCH: 1 } : lod < 2 ? { FLUX: '(fForm>0.&&fForm<1.)||fLift.y>0.?.6:0.' } : {}) }, // 成阵与升空时近处的人都在走动，少用历史画面，脸才不糊
+      name: `crowd${base ? lod : ''}${scribe ? 's' : ''}`, side: DoubleSide,
+      uniforms: { ...f.uniforms, ...this.uniforms, uGrade: { value: grade }, ...(base ? { rBase: base } : {}), rA: { value: roll[0] }, rB: { value: roll[1] }, rTile: { value: book.blocks } },
+      defines: { FIGURE_LOD: lod, FIGURE_KIND: scribe ? 1 : 0, TILE: TILE[lod]!, ...(base ? {} : { SINGLE: 1 }), ...(shadow ? { SHADOW_BATCH: 1 } : lod < 2 ? { FLUX: '(fForm>0.&&fForm<1.)||fLift.y>0.?.6:0.' } : {}) }, // 成阵与升空时近处的人都在走动，少用历史画面，脸才不糊
       varyings: `VARY vec3 vRest; VARY vec3 vRestN; VARY vec4 vPaint; flat VARY int vMat; flat VARY ivec2 vCell; flat VARY vec3 vFlagW; flat VARY vec3 vFlagB; flat VARY vec2 vInfo;`,
       vertexHead: `in uvec4 aRig; in vec4 aPaint;
 #ifdef SINGLE
@@ -278,6 +283,11 @@ ${fig.pose}`,
     })
   }
 
+  /** 最远一级的网格 */
+  get coarse(): Mesh[] { return [this.far[1]!.men.mesh, this.far[1]!.scribes.mesh] }
+  /** 不在场景里、每帧或开演时要用的网格：点名与量空地 */
+  get tools(): Mesh[] { return [this.roll.mesh, this.shadowRoll.mesh, this.surveyor] }
+
   /** 选出本帧可见的块 */
   update(camera: PerspectiveCamera): void {
     if (!this.occupied.length && --this.surveyIn < 0) this.survey()
@@ -288,16 +298,27 @@ ${fig.pose}`,
     // 望远时按放大倍率把实体士兵推远；贴地时远处的人互相遮挡，不必画到最远
     const zoom = Math.min(40, Math.max(0.75, 0.4142 / Math.tan((camera.fov * Math.PI) / 360)))
     const cap = (170 + Math.max(0, camera.position.y - 1.5) * 9) * zoom
-    const lod = this.range.lod.map(d => Math.min(d * zoom, cap))
-    this.uniforms.cLod.value = lod
-    this.reach = lod[3]!
+    const lod = this.range.lod.map(d => Math.min(d * zoom, cap)), far = [this.near.every(r => this.lib.ready(r.costume.pieces, -1)) ? CLOSE * lod[0]! : 0, ...lod]
     this.m4.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse)
     this.frustum.setFromProjectionMatrix(this.m4, camera.coordinateSystem, camera.reversedDepth)
+    this.place(camera.position, far)
+    // 着色器还没编译好的那一级，地盘让给粗一级的；最粗的也没好，就由地面合成代替
+    for (let l = 0; l < far.length && this.programs.busy; l++) if (!this.usable(l)) { far[l] = far[l - 1] ?? 0; this.place(camera.position, far) }
+    this.uniforms.cLod.value = far.slice(1)
+    this.reach = far[4]!
+    this.roll.draw(this.renderer)
+  }
+  /** 按各级的最远距离（特写级、第 0 至 3 级）安排谁由哪一级画 */
+  private place(eye: Vector3, far: number[]): void {
     this.roll.begin()
     // 近处：第 1 级以内逐人挑选
-    this.pick(this.near, this.roll, camera.position, [this.near.every(r => this.lib.ready(r.costume.pieces, -1)) ? CLOSE * lod[0]! : 0, lod[0]!, lod[1]!], 0)
-    for (const [i, f] of this.far.entries()) for (const [b, scribe] of [[f.men, false], [f.scribes, true]] as const) this.fill(b, camera.position, lod[i + 1]!, lod[i + 2]!, scribe)
-    this.roll.draw(this.renderer)
+    this.pick(this.near, this.roll, eye, [far[0]!, far[1]!, far[2]!], 0)
+    for (const [i, f] of this.far.entries()) for (const [b, scribe] of [[f.men, false], [f.scribes, true]] as const) this.fill(b, eye, far[i + 2]!, far[i + 3]!, scribe)
+  }
+  /** 第 l 级里安排了人的网格是不是都能画。l 从特写级算起 */
+  private usable(l: number): boolean {
+    const f = this.far[l - 3], used = (f ? [f.men.mesh, f.scribes.mesh] : this.near.flatMap(r => r.rails[l]!.map(q => q.mesh))).filter(m => m.visible)
+    return used.map(m => this.programs.want(m)).every(Boolean)
   }
 
   /**
@@ -409,6 +430,7 @@ ${fig.pose}`,
     if (width < 26) this.pick(this.shadowNear, this.shadowRoll, view, [0, 8, width * 1.2 + eye.y], 1)
     else { const f = this.shadowFar[width < 110 ? 0 : 1]!, reach = Math.min(420, width * 0.75 + eye.y); this.fill(f.men, view, 0, reach, false, this.shadowRoll); this.fill(f.scribes, view, 0, reach, true, this.shadowRoll) }
     this.shadowRoll.draw(this.renderer)
+    if (this.programs.busy) for (const m of [...this.shadowFar.flatMap(f => [f.men.mesh, f.scribes.mesh]), ...this.shadowNear.flatMap(r => r.rails.flat().map(q => q.mesh))]) if (m.visible && !this.programs.want(m)) m.visible = false
   }
   private readonly eye = new Vector3()
 

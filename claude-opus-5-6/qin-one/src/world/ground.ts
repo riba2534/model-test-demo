@@ -29,6 +29,8 @@ export class Ground {
   private scene = new Scene()
   private cam = new OrthographicCamera(-1, 1, 1, -1, 0, 1)
   private bake: ShaderMaterial
+  /** 烘焙俯视图用的网格 */
+  readonly baker: Mesh
 
   constructor(renderer: WebGLRenderer, formation: Formation, boardSize: number) {
     const make = (n: number) => {
@@ -52,9 +54,9 @@ void main(){ ivec2 c=ivec2(uOrigin+floor(gl_FragCoord.xy)*uScale+floor(uScale*.5
   bool on=m.kind!=K_NONE; vec3 r=on?robeOf(c,m):vec3(0); if(on){ float keep=m.kind==K_LEAVING?smoothstep(.96,.86,m.form):1.; r=mix(r,vec3(.05,.037,.03),m.kind==K_SCRIBE?.15:m.kind==K_CHIP?.25:.5)*keep; oBody=vec4(sqrt(r),keep); } else oBody=vec4(0);
   oFlag=vec4(sqrt(f),a); }`,
     })
-    const quad = new Mesh(new PlaneGeometry(2, 2), this.bake)
-    quad.frustumCulled = false
-    this.scene.add(quad)
+    this.baker = new Mesh(new PlaneGeometry(2, 2), this.bake)
+    this.baker.frustumCulled = false
+    this.scene.add(this.baker)
 
     this.material = surfaceMaterial({
       name: 'ground', uniforms: { ...formation.uniforms, ...this.uniforms },

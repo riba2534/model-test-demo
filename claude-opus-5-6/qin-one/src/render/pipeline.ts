@@ -9,12 +9,13 @@ const QUAD = new PlaneGeometry(2, 2)
 /** 全屏着色：片元阶段写 `o`，画面坐标为 `uvv` */
 export class Pass {
   readonly mat: ShaderMaterial
+  readonly mesh: Mesh
   private scene = new Scene()
   private cam = new OrthographicCamera(-1, 1, 1, -1, 0, 1)
   constructor(frag: string, uniforms: Record<string, IUniform>) {
     this.mat = new ShaderMaterial({ glslVersion: GLSL3, vertexShader: VERT, uniforms, depthTest: false, depthWrite: false,
       fragmentShader: `precision highp float; precision highp sampler2D; in vec2 uvv; layout(location=0) out vec4 o;\n${frag}` })
-    this.scene.add(new Mesh(QUAD, this.mat))
+    this.mesh = new Mesh(QUAD, this.mat); this.scene.add(this.mesh)
   }
   render(r: WebGLRenderer, target: WebGLRenderTarget | null): void { r.setRenderTarget(target); r.render(this.scene, this.cam) }
 }
@@ -45,7 +46,8 @@ const halton = (i: number, b: number): number => { let f = 1, r = 0; for (; i > 
 /** 半浮点 HDR 主缓冲，多重采样；其后依次为环境光遮蔽、跨帧累积、日芒、景深、泛光与合成 */
 export class Pipeline {
   exposure = 1
-  fade = 0
+  /** 1 为全黑。每一幕都从黑场淡入，开场也是 */
+  fade = 1
   /** 望远镜视野 0–1 */
   scope = 0
   /** 景深强度与焦距（米） */
@@ -184,6 +186,12 @@ export class Pipeline {
       bw >>= 1; bh >>= 1
     }
     G.uRes.value.set(w, h)
+  }
+
+  /** 按现行画质，画到中间缓冲的各步与画到屏幕的末一步 */
+  get passes(): { inner: Pass[]; last: Pass } {
+    const q = this.quality
+    return { inner: [this.downPass, this.upPass, ...(q.ao ? [this.ao, this.aoBlur] : []), ...(q.taa ? [this.taa] : []), ...(q.ao && q.taa ? [this.aoHold] : []), ...(q.rays ? [this.raysMask, this.raysBlur] : []), ...(q.dof ? [this.dofPass] : [])], last: this.final }
   }
 
   /** 丢弃历史，下一帧从头累积。切镜头或画面整体突变时调用 */

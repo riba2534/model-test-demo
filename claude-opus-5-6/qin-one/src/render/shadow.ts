@@ -14,6 +14,8 @@ export class Shadows {
   onCascade: ((cascade: number, camera: OrthographicCamera) => void) | null = null
   /** 投影全部画完后调用，用来收起只供投影的网格 */
   onDone: (() => void) | null = null
+  /** 投影材质能不能用了 */
+  usable: (mesh: Mesh, depth: Material) => boolean = () => true
   readonly target: WebGLRenderTarget
   readonly cameras = Array.from({ length: CASCADES }, () => new OrthographicCamera())
   /** 各级联每隔几帧更新一次。镜头跳切时全部立即更新 */
@@ -62,7 +64,7 @@ export class Shadows {
       const m = o as Mesh
       if (!m.isMesh) { if ((o as unknown as { isPoints?: boolean; isLine?: boolean }).isPoints || (o as unknown as { isLine?: boolean }).isLine) hidden.push(o); return }
       const d = (m.material as unknown as { depth?: Material }).depth
-      if (m.castShadow && d) { swapped.push([m, m.material]); m.material = d } else hidden.push(m)
+      if (m.castShadow && d && this.usable(m, d)) { swapped.push([m, m.material]); m.material = d } else hidden.push(m)
     })
     // 隐藏父级会连带子级，因此只切换图层
     const masks = hidden.map(o => o.layers.mask)
