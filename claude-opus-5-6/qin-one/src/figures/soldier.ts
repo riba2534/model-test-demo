@@ -1,6 +1,6 @@
 /** 秦军步卒 */
 import { FACE, fist, hairline, HEAD_Y, headParts, onHead, plainHead, scalp } from './human.ts'
-import { emptyRaw, join, mirrored, rigid, rod, shard, type BoneFn, type FigureDef, type Part, type Raw, type RawPart } from './part.ts'
+import { emptyRaw, faced, facets, join, mirrored, rigid, rod, shard, type BoneFn, type FigureDef, type Part, type Raw, type RawPart } from './part.ts'
 import { ball, box, cap, Clay, clamp, ell, fn, loft, ring, smax, smooth, tube, type Box, type F3, type V3 } from './sdf.ts'
 import { Bone, Mat } from './types.ts'
 
@@ -92,12 +92,12 @@ const YOKE: [number, number, number, number][] = [[1.24, 0.17, 0.118, 0.004], [1
 /**
  * 交领：贴着颈胸的窄带，由一个斜面截出。side 为 1 是左襟（在外，压向右侧）
  */
-export function lapel(side: 1 | -1, out: number, width = 0.036, yoke = YOKE, lift = 0): Clay {
+export function lapel(side: 1 | -1, out: number, width = 0.036, yoke: readonly (readonly [number, number, number, number])[] = YOKE, lift = 0): Clay {
   const s = side, a: V3 = [0, 1.512 + lift, -0.085], b: V3 = [s * 0.075, 1.487 + lift, -0.005], e: V3 = [s * -0.052, 1.345 + lift, 0.118]
   const u = [b[0] - a[0], b[1] - a[1], b[2] - a[2]], v = [e[0] - a[0], e[1] - a[1], e[2] - a[2]]
   let n = [u[1]! * v[2]! - u[2]! * v[1]!, u[2]! * v[0]! - u[0]! * v[2]!, u[0]! * v[1]! - u[1]! * v[0]!]
   const l = Math.hypot(...n) * Math.sign(n[1]!); n = n.map(q => q / l)
-  const grown = (d: number) => loft(yoke.map(([y, p, q, z]) => [y, p + d, q + d, z] as const), 0).f, A = grown(out + 0.0055), B = grown(out - 0.003)
+  const grown = (d: number) => loft(yoke.map(([y, p, q, z]) => [y, p + d, q + d, z] as const), 0).f, A = grown(out + 0.0055), B = grown(out - 0.0075)
   const f = (x: number, y: number, z: number) => {
     const h = Math.abs((x - a[0]) * n[0]! + (y - a[1]) * n[1]! + (z - a[2]) * n[2]!) - width / 2
     // 只取自后颈绕本侧到对侧胸前的一段
@@ -107,7 +107,7 @@ export function lapel(side: 1 | -1, out: number, width = 0.036, yoke = YOKE, lif
   return new Clay().add(fn(f, [-0.14, 1.27 + lift, -0.12, 0.14, 1.54 + lift, 0.15]))
 }
 /** 领内的衬衣与胸口 */
-export function chest(yoke = YOKE): Clay {
+export function chest(yoke: readonly (readonly [number, number, number, number])[] = YOKE): Clay {
   return new Clay().add(loft(yoke.slice(0, 5).map(([y, a, b, z]) => [y, a - 0.004, b - 0.004, z] as const), 0.01))
 }
 
@@ -195,14 +195,15 @@ export function cloth(nu: number, nv: number, mat: number, bone: number, at: { x
   return r
 }
 
-export function smallFlags(): RawPart {
+/** 双手旗；o 缺省为步卒的小旗 */
+export function handFlags(o: { x: number; z: number; y0: number; y1: number; h: number; r?: number; nu?: number; nv?: number } = POLE): RawPart {
   return {
     name: 'flags', raw: lod => {
-      const n = [6, 4, 3, 0][lod]!, { x, z, y0, y1 } = POLE, seg = 1
-      const pole = rod([x, y0, z], [x, y1, z], () => [0.0078, 0.0085, 0.0095, 0.012][lod]!, n, seg, [Bone.FLAG_L, Bone.FLAG_L, 0], Mat.WOOD, lod === 0)
-      const tip = lod === 0 ? rod([x, y1 - 0.004, z], [x, y1 + 0.05, z], t => [0.0105, 0.012, 0.0035][Math.round(t * 2)]!, 7, 2, [Bone.FLAG_L, Bone.FLAG_L, 0], Mat.BRONZE, true) : null
-      const [nu, nv] = [[11, 7], [6, 4], [3, 1]][lod]!
-      return mirrored(join([pole, tip, cloth(nu!, nv!, Mat.FLAG_L, Bone.FLAG_L, POLE)]))
+      const n = [6, 4, 3, 0][lod]!, { x, z, y0, y1 } = o, seg = 1, k = o.r ?? 1
+      const pole = rod([x, y0, z], [x, y1, z], () => [0.0078, 0.0085, 0.0095, 0.012][lod]! * k, n, seg, [Bone.FLAG_L, Bone.FLAG_L, 0], Mat.WOOD, lod === 0)
+      const tip = lod === 0 ? rod([x, y1 - 0.004, z], [x, y1 + 0.05 * k, z], t => [0.0105, 0.012, 0.0035][Math.round(t * 2)]! * k, 7, 2, [Bone.FLAG_L, Bone.FLAG_L, 0], Mat.BRONZE, true) : null
+      const [nu, nv] = lod === 0 ? [o.nu ?? 11, o.nv ?? 7] : [[6, 4], [3, 1]][lod - 1]!
+      return mirrored(join([pole, tip, cloth(nu!, nv!, Mat.FLAG_L, Bone.FLAG_L, o)]))
     },
   }
 }
@@ -277,23 +278,22 @@ export function hairParts(): Part[] {
   return list
 }
 
+/** 菱形头：前两片为面，其余为发或冠 */
+export function farHead(r: Raw, put: (p: V3, n: V3, bone: number, mat: number, ao?: number) => number, cone: (a: number[], apex: number) => void, dy = 0, mat: number = Mat.HAIR, top: V3 = [-0.028, 1.86, -0.02], dz = 0): void {
+  const c: V3[] = [[0.075, 1.675 + dy, 0.05 + dz], [0.075, 1.675 + dy, -0.09 + dz], [-0.075, 1.675 + dy, -0.09 + dz], [-0.075, 1.675 + dy, 0.05 + dz]]
+  const f = [put([0, 1.51 + dy, 0.045 + dz], [0, -0.1, 1], Bone.HEAD, Mat.SKIN), put(c[0]!, [0.5, 0, 0.85], Bone.HEAD, Mat.SKIN), put(c[3]!, [-0.5, 0, 0.85], Bone.HEAD, Mat.SKIN), put([0, 1.75 + dy, 0.075 + dz], [0, 0.2, 1], Bone.HEAD, Mat.SKIN)]
+  r.idx.push(f[0]!, f[1]!, f[2]!, f[2]!, f[1]!, f[3]!)
+  cone(c.map(q => put(q, [q[0] * 9, 0.4, (q[2] - dz) * 9], Bone.HEAD, mat)), put([top[0], top[1] + dy, top[2] + dz], [0, 1, 0], Bone.HEAD, mat))
+}
 /** 最远一级：四棱的甲与裙、菱形头，臂、腿、杆各为一片窄三角，旗两片 */
 export function farSoldier(): Raw {
-  const r = emptyRaw()
-  const put = (p: V3, n: V3, bone: number, mat: number, ao = 225) => { r.pos.push(...p); r.nor.push(...n); r.rig.push(bone, bone, 0, mat); r.paint.push(ao, 0, 0, 0); return r.pos.length / 3 - 1 }
-  const ringAt = (y: number, a: number, b: number, z: number, mat: number, bone: number, ao: number, up = 0.12) => [[1, 1], [1, -1], [-1, -1], [-1, 1]].map(([s, c]) => put([s! * a, y, c! * b + z], [s! * 0.75, up, c! * 0.75], bone, mat, ao))
-  const wall = (a: number[], b: number[]) => a.forEach((v, i) => { const j = (i + 1) % 4; r.idx.push(v, a[j]!, b[j]!, v, b[j]!, b[i]!) })
+  const { raw: r, put, ring: ringAt, wall, cone } = facets()
   wall(ringAt(0.42, 0.205, 0.175, 0, Mat.ROBE, Bone.ROOT, 150), ringAt(0.84, 0.15, 0.122, 0, Mat.ROBE, Bone.ROOT, 190))
-  const chestRing = ringAt(1.39, 0.185, 0.1, -0.01, Mat.ARMOR, Bone.TORSO, 235, 0.35), neck = put([0, 1.52, -0.02], [0, 1, 0.1], Bone.TORSO, Mat.ARMOR, 200)
+  const chestRing = ringAt(1.39, 0.185, 0.1, -0.01, Mat.ARMOR, Bone.TORSO, 235, 0.35)
   wall(ringAt(0.8, 0.16, 0.135, 0, Mat.ARMOR, Bone.TORSO, 205), chestRing)
-  chestRing.forEach((v, i) => r.idx.push(v, chestRing[(i + 1) % 4]!, neck))
-  // 头：前两片为面，其余为发
-  const c: V3[] = [[0.075, 1.675, 0.05], [0.075, 1.675, -0.09], [-0.075, 1.675, -0.09], [-0.075, 1.675, 0.05]]
-  const f = [put([0, 1.51, 0.045], [0, -0.1, 1], Bone.HEAD, Mat.SKIN), put(c[0]!, [0.5, 0, 0.85], Bone.HEAD, Mat.SKIN), put(c[3]!, [-0.5, 0, 0.85], Bone.HEAD, Mat.SKIN), put([0, 1.75, 0.075], [0, 0.2, 1], Bone.HEAD, Mat.SKIN)]
-  r.idx.push(f[0]!, f[1]!, f[2]!, f[2]!, f[1]!, f[3]!)
-  const h = c.map(q => put(q, [q[0] * 9, 0.4, q[2] * 9], Bone.HEAD, Mat.HAIR)), top = put([-0.028, 1.86, -0.02], [0, 1, 0], Bone.HEAD, Mat.HAIR)
-  h.forEach((v, i) => r.idx.push(v, h[(i + 1) % 4]!, top))
-  return join([r, mirrored(join([
+  cone(chestRing, put([0, 1.52, -0.02], [0, 1, 0.1], Bone.TORSO, Mat.ARMOR, 200))
+  farHead(r, put, cone)
+  return join([faced(r), mirrored(join([
     shard([[0.12, 1.45, -0.01], [0.285, 1.4, -0.02], [0.25, 1.1, -0.03]], Bone.ARM_L, Mat.ARMOR, [0.6, 0.2, 0.75]),
     shard([[0.2, 1.17, -0.03], [0.305, 1.17, -0.03], [0.3, 0.78, 0.1]], Bone.FORE_L, Mat.ROBE, [0.6, 0.1, 0.75]),
     shard([[0.05, 0.46, 0], [0.155, 0.46, 0], [0.115, 0, 0.05]], Bone.SHIN_L, Mat.TROUSER, [0.2, 0.1, 0.95], 130),
@@ -303,5 +303,5 @@ export function farSoldier(): Raw {
 }
 
 export function soldier(): FigureDef {
-  return { kind: 'soldier', lods: 4, parts: [...headParts(FACE), plainHead(), ...hairParts(), ...bodyParts(), ...fistParts()], raws: [smallFlags()], far: farSoldier, radius: 1.5 }
+  return { kind: 'soldier', lods: 4, parts: [...headParts(FACE), plainHead(), ...hairParts(), ...bodyParts(), ...fistParts()], raws: [handFlags()], far: farSoldier, radius: 1.5 }
 }

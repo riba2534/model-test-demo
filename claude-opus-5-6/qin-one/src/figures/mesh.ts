@@ -172,7 +172,7 @@ export function simplify(src: Tri, targets: number[], weight?: F3): Tri[] {
 
   let live = nf
   const mark = new Int32Array(nv), out: Tri[] = []
-  let tick = 0
+  let tick = 0, strict = 0.25
   const snap = () => { const I: number[] = []; for (let t = 0; t < nf; t++) if (!dead[t]) I.push(F[t * 3]!, F[t * 3 + 1]!, F[t * 3 + 2]!); return compact(P, I) }
   const flips = (v: number, o: number, x: number, y: number, z: number): boolean => {
     for (let c = head[v]!; c >= 0; c = next[c]!) {
@@ -182,12 +182,15 @@ export function simplify(src: Tri, targets: number[], weight?: F3): Tri[] {
       if (a === o || b === o) continue
       const ax = P[a * 3]! - x, ay = P[a * 3 + 1]! - y, az = P[a * 3 + 2]! - z, bx = P[b * 3]! - x, by = P[b * 3 + 1]! - y, bz = P[b * 3 + 2]! - z
       const nx = ay * bz - az * by, ny = az * bx - ax * bz, nz = ax * by - ay * bx, l = Math.sqrt(nx * nx + ny * ny + nz * nz)
-      if (nx * N[t * 3]! + ny * N[t * 3 + 1]! + nz * N[t * 3 + 2]! < 0.25 * l || l < 1e-14) return true
+      if (nx * N[t * 3]! + ny * N[t * 3 + 1]! + nz * N[t * 3 + 2]! < strict * l || l < 1e-14) return true
     }
     return false
   }
   for (const goal of targets) {
-    while (live > goal && size > 0) {
+    for (;;) {
+      // 走投无路时放宽翻面限制，全部边重新入堆
+      if (live > goal && size === 0 && strict > -0.6) { strict -= 0.4; for (let t = 0; t < nf; t++) if (!dead[t]) for (let k = 0; k < 3; k++) push(F[t * 3 + k]!, F[t * 3 + (k + 1) % 3]!) }
+      if (live <= goal || size === 0) break
       const e = pop(), u = hu[e]!, v = hv[e]!, s = hs[e]!
       free.push(e)
       if (gone[u] || gone[v] || s !== ver[u]! + ver[v]!) continue
