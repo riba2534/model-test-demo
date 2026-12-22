@@ -2,6 +2,7 @@ import { Color, DoubleSide, Group, InstancedBufferAttribute, InstancedBufferGeom
 import { BUMP, surfaceMaterial } from '../render/lit.ts'
 import { FIGURE_KIND } from '../figures/tint.ts'
 import type { FigureKind } from '../figures/types.ts'
+import { TOWER_GLSL, TOWER_UNIFORMS } from '../monument/index.ts'
 
 /** 单个人物。pose 与 figures 的 Pose 一一对应，未列出的由着色器按 seed 推得 */
 export interface Person {
@@ -53,7 +54,7 @@ export class Troupe {
       const lod = geoms.length > 2 ? l : l * 2
       const mat = surfaceMaterial({
         name: `people-${kind}${l}`, side: DoubleSide, defines: { FIGURE_LOD: lod, FIGURE_KIND: FIGURE_KIND[kind] },
-        uniforms: { ...shared, pTint: { value: TINTS.flatMap(t => [t.robe, t.armor, t.cord, t.trouser].map(c => new Color(c))) } },
+        uniforms: { ...shared, ...TOWER_UNIFORMS, pTint: { value: TINTS.flatMap(t => [t.robe, t.armor, t.cord, t.trouser].map(c => new Color(c))) } },
         varyings: 'VARY vec3 vRest; VARY vec3 vRestN; VARY vec4 vPaint; flat VARY int vMat; flat VARY vec4 vMisc; flat VARY float vGlow;',
         vertexHead: `in uvec4 aRig; in vec4 aPaint; in vec4 iPos; in vec4 iPose; in vec4 iPoseB; in vec4 iMisc;\n${glsl.pose}`,
         vertex: /* glsl */ `
@@ -64,10 +65,10 @@ export class Troupe {
   #ifndef DEPTH_PASS
   mat4 vr=viewMatrix; vr[3]=vec4(0,0,0,1); vP=P; vN=N; gl_Position=projectionMatrix*vr*vec4(p*sc+(iPos.xyz-uCam),1.); return;
   #endif`,
-        fragmentHead: `uniform vec3 pTint[${TINTS.length * 4}]; uniform vec3 fPalette[16];\n${BUMP}\n${glsl.surface}`,
+        fragmentHead: `uniform vec3 pTint[${TINTS.length * 4}]; uniform vec3 fPalette[16];\n${BUMP}\n${TOWER_GLSL}\n${glsl.surface}`,
         surface: /* glsl */ `
   FigureTint t; int k=int(vMisc.y)*4; float h=fract(vMisc.x*7.3); t.robe=pTint[k]*(.8+.4*h); t.armor=pTint[k+1]*(.85+.3*fract(h*9.)); t.cord=pTint[k+2]; t.trouser=pTint[k+3]*(.8+.4*fract(h*5.)); t.flagR=fPalette[int(vMisc.z)]; t.flagL=fPalette[int(vMisc.w)]; t.skin=fract(h*13.); t.wear=fract(h*29.);
-  figureSurface(vMat,vRest,normalize(vRestN),vPaint,t,1.,s);
+  figureSurface(vMat,vRest,normalize(vRestN),vPaint,t,1.,s); s.emissive+=s.albedo*brazierLight(P,s.N);
   if(vGlow>0.) s.emissive+=vec3(1.,.45,.1)*vGlow*pow(1.-max(dot(s.N,normalize(uCam-P)),0.),2.5)*.8;`,
       })
       b.mesh = new Mesh(g, mat); b.mesh.frustumCulled = false; b.mesh.castShadow = l <= 2

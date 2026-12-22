@@ -224,7 +224,7 @@ export class Game {
   }
 
   private async aftermath(s: Scope, job: Job): Promise<void> {
-    if (this.conductor.state === 'fault') { this.sound.horn('alarm'); this.ui.toast(this.machine.fault ?? '系统锁死', 6); await ready(this, s, false); return }
+    if (this.conductor.state === 'fault') { this.sound.horn('alarm'); this.ui.toast(this.machine.fault ? job.readout(this.machine.output) : '系统锁死', 9); await ready(this, s, false); return }
     this.issued++
     const seconds = this.flow.time - this.startedAt, three = job.kind === 'threebody'
     if (three) this.world.weather(SKY.night, 2)
