@@ -368,8 +368,8 @@ export function lifeJob(edict: string): Job {
     kind: 'life', title: '生命', edict,
     about: `六千一百四十四个格子各看各的八个邻居：恰有三邻则生，二邻则守，其余皆死。如此推演 ${LIFE_GENERATIONS} 代，黄旗新生，绿旗长存，靛旗方死。`,
     source: LIFE, consts: { 代数: LIFE_GENERATIONS },
-    data: { 今: lifeSeed(20), 展: Array.from({ length: 16 }, (_, n) => [0, 1, 2, 3].reduce((w, k) => ((n >> k) & 1 ? (w | (0xff << (k * 8))) >>> 0 : w), 0)) },
-    estimate: 13_000_000,
+    data: { 今: lifeSeed(1243), 展: Array.from({ length: 16 }, (_, n) => [0, 1, 2, 3].reduce((w, k) => ((n >> k) & 1 ? (w | (0xff << (k * 8))) >>> 0 : w), 0)) },
+    estimate: 18_500_000,
     readout: (o) => (o.length < 2 ? WAIT : `推演 ${o[0]} 代之后，场上还有 ${o[1]} 格活着`),
   })
 }
@@ -443,7 +443,7 @@ const SORT = `
 设 比较, 交换;
 
 法 画(i, 色) {
-  设 x = 左边 + i * 间距, h = 高[i];
+  设 x = 左边 + i * 间距 + 留边, h = 高[i];
   块(x, 0, 柱宽, 底 - h, 0);
   块(x, 底 - h, 柱宽, h, 色);
 }
@@ -453,8 +453,11 @@ const SORT = `
   若 (标宽 == 0) 归;
   设 列 = (左边 + i * 间距 >>> 3);
   块(列 << 3, 底, 间距, 12, 0);
-  设 v = 数[i];
-  若 (v < 0) { 小字(10, 列, 底, 铺色(7)); 列 += 1; v = -v; }
+  设 v = 数[i], 负 = v < 0;
+  若 (负) v = -v;
+  拆数(v);
+  列 += (间距 >> 3) - 位数 - 负 >> 1;
+  若 (负) { 小字(10, 列, 底, 铺色(7)); 列 += 1; }
   小字数(v, 列, 底, 铺色(7));
 }
 
@@ -503,11 +506,12 @@ export function sortJob(edict: string, given: number[] | null, descending: boole
   const n = list.length, digits = Math.max(...list.map((v) => String(v).length))
   const pitch = n <= 8 ? 32 : n <= 10 ? 24 : n <= 16 ? 16 : n <= 32 ? 8 : 4
   const label = given !== null && digits * 8 < pitch ? digits : 0
+  const width = pitch >= 24 ? pitch - 6 : pitch > 8 ? pitch - 3 : pitch - 1
   return makeJob({
     kind: 'sort', title: '排序', edict,
     about: `冒泡排序：${n} 根柱子两两相比，${descending ? '矮' : '高'}的往右挪。白旗是正在比较的两根；颜色按高矮而定，排好之后恰成一道渐变。`,
     source: SORT, fonts: { small: true },
-    consts: { 个数: n, 间距: pitch, 柱宽: pitch >= 24 ? pitch - 6 : pitch > 8 ? pitch - 3 : pitch - 1, 左边: ((256 - n * pitch) >> 4) << 3, 底: label > 0 ? 82 : 94, 标宽: label, 降序: descending ? 1 : 0 },
+    consts: { 个数: n, 间距: pitch, 柱宽: width, 留边: (pitch - width) >> 1, 左边: ((256 - n * pitch) >> 4) << 3, 底: label > 0 ? 82 : 94, 标宽: label, 降序: descending ? 1 : 0 },
     data: { 数: list.map((v) => v >>> 0), 色表: [13, 12, 12, 11, 11, 9, 9, 10, 8, 8, 7, 6, 6, 5, 3, 3] },
     estimate: n * n * (n <= 16 ? 6500 : 3600),
     readout: (o) => {
