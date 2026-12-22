@@ -34,7 +34,7 @@ export const SKY = {
   day: { el: 0.5, az: 0.9, haze: 1, clouds: 0.35, stars: 0, torch: 0, rain: 0, wind: 1, power: 1 },
   dusk: { el: 0.055, az: -1.25, haze: 1.6, clouds: 0.55, stars: 0.05, torch: 0.65, rain: 0, wind: 0.8, power: 1 },
   /** 雨夜 */
-  storm: { el: -0.12, az: -1.7, haze: 2.1, clouds: 0.95, stars: 0.8, torch: 1, rain: 1, wind: 1.7, power: 1 },
+  storm: { el: -0.05, az: -1.7, haze: 1.7, clouds: 0.95, stars: 1.2, torch: 1, rain: 1, wind: 1.7, power: 1 },
   night: { el: -0.4, az: -1.7, haze: 1, clouds: 0.3, stars: 1, torch: 1, rain: 0, wind: 0.5, power: 1 },
 } satisfies Record<string, Weather>
 

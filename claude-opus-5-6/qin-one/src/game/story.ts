@@ -312,7 +312,14 @@ export async function finale(g: Game, s: Scope, order: readonly number[]): Promi
   const over = (i: number, dx: number, y: number, dz: number, fov = 44) => { const p = river.sluice(i); return shot(p.x + dx, y, p.z + dz, p.x + 20, 6, p.z, fov) }
   g.shoot(dolly(over(1, 330, 60, 620), over(1, 250, 34, 420)), 16)
   await g.fadeIn(s, 1.2)
-  g.ticker = () => { g.sound.rumble(0.15 + u.rLevel.value * 0.6) }
+  // 闪电：先亮后雷，间隔不定
+  let bolt = 2.5, glow = 0
+  g.ticker = dt => {
+    if (w.sky.rain > 0.5 && (bolt -= dt) < 0) { bolt = 5 + Math.random() * 7; glow = 1; g.sound.drum(0.35) }
+    glow = Math.max(0, glow - dt * 2.6); w.stage.pipeline.flash = glow * glow * 0.1 * (0.7 + 0.3 * Math.sin(glow * 40))
+    g.sound.rumble(0.15 + u.rLevel.value * 0.6)
+  }
+  const wideK = Math.max(1, 1.6 / w.stage.camera.aspect), gates5 = () => dolly(shot(-4300 + 2700 * wideK, 1450 * wideK, -3400, -4300, 0, -3400, 60), shot(-4300 + 2550 * wideK, 1370 * wideK, -3400, -4300, 0, -3400, 60))
   void g.tween(s, 26, k => { u.rLevel.value = Math.max(u.rLevel.value, 0.55 + 0.35 * k) }, false).catch(() => {})
   await g.line(s, '', '第三日夜里，三条支流的水头前后脚到了。')
   await g.line(s, '陆衡', '水尺一刻钟涨一格，离堤顶还有四尺。', S.warden)
@@ -320,7 +327,7 @@ export async function finale(g: Game, s: Scope, order: readonly number[]): Promi
   ui.skippable(false); g.flow.fast = false
 
   // 玩家按次序开闸
-  g.shoot(dolly(shot(-2500, 900, -3400, -4600, 0, -3400, 52), shot(-2650, 820, -3400, -4600, 0, -3400, 52)), 600, 1.2)
+  g.shoot(gates5(), 600, 1.2)
   let pick = -1
   for (const [n, want] of order.entries()) {
     ui.clearTags()
@@ -333,11 +340,11 @@ export async function finale(g: Game, s: Scope, order: readonly number[]): Promi
       g.sound.ui('error'); ui.say('阿筹', `现在开${word[pick]}号，两股水头会在下游撞上。先开${word[want]}号。`)
     }
     ui.clearTags(); ui.hush(); river.open(want); g.sound.horn('answer'); g.sound.drum(0.8)
-    g.shoot(dolly(over(want, -190, 30, 150), over(want, -150, 20, 90)), 7, 0)
+    g.shoot(dolly(over(want, -170, 26, 120, 46), over(want, -120, 15, 62, 46)), 7, 0)
     const from = u.rLevel.value
     void g.tween(s, 5, k => { u.rLevel.value = from - 0.085 * k }, false).catch(() => {})
     await s.wait(4.4, false)
-    if (n < 4) g.shoot(dolly(shot(-2500, 900, -3400, -4600, 0, -3400, 52), shot(-2650, 820, -3400, -4600, 0, -3400, 52)), 600, 0.8)
+    if (n < 4) g.shoot(gates5(), 600, 0.8)
   }
   ui.task(null); ui.skippable(true)
   g.shoot(dolly(shot(-3300, 420, -900, -4500, 0, -2600, 48), shot(-3400, 300, -1500, -4500, 0, -3200, 48)), 12, 0.8)
@@ -359,7 +366,7 @@ export async function finale(g: Game, s: Scope, order: readonly number[]): Promi
   await g.line(s, '阿筹', '令官，明年汛期还来吗？我想把阵再排得小一点。', S.reckoner)
   g.shoot(dolly(shot(-900, 700, -300, -2600, 0, -3000, 48), shot(-400, 1700, 400, -1900, 0, -3300, 48)), 24, 1)
   await s.wait(5)
-  g.ticker = null; g.music('end')
+  g.ticker = null; w.stage.pipeline.flash = 0; g.music('end')
   ui.ending(['衍河退回河槽，五座闸依次落下。', '一城的人各自回家，旗插在门口晾着。', '算阵的图纸收在望河台里，等下一个汛期。'], () => g.chapter(0), () => g.chapter(3))
   g.issued = Math.max(g.issued, 1)
   await s.until(() => false)

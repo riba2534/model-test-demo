@@ -54,7 +54,7 @@ function spill(): BufferGeometry {
       const t = i / rows, d = i < 6 ? i * 1.6 : 9.6 + ((i - 6) / (rows - 6)) * SPILL, y = i < 6 ? 5.4 * (1 - (i / 6) ** 2) + 0.5 : 0.5, w = 21 + 26 * Math.min(1, d / 400), bend = 90 * Math.sin(d * 0.0026 + k)
       for (let j = 0; j <= 4; j++) { const v = j / 2 - 1; pos.push(x0 - d, y, z + bend * Math.min(1, d / 300) + v * w); flow.push(t, v, k) }
     }
-    for (let i = 0; i < rows; i++) for (let j = 0; j < 4; j++) { const a = base + i * 5 + j, b = a + 5; idx.push(a, a + 1, b, b, a + 1, b + 1) }
+    for (let i = 0; i < rows; i++) for (let j = 0; j < 4; j++) { const a = base + i * 5 + j, b = a + 5; idx.push(a, b, a + 1, b, b + 1, a + 1) }
   })
   const g = new BufferGeometry()
   g.setAttribute('position', new BufferAttribute(new Float32Array(pos), 3)); g.setAttribute('aFlow', new BufferAttribute(new Float32Array(flow), 3)); g.setIndex(idx); g.computeVertexNormals()
@@ -130,9 +130,9 @@ export class River {
     rRain.value = rain
     for (let i = 0; i < 5; i++) {
       const d = this.goal[i]! - rOpen.value[i]!
-      rOpen.value[i] = rOpen.value[i]! + Math.sign(d) * Math.min(Math.abs(d), dt / 3.2)
-      const to = rOpen.value[i]! > 0.15 ? 1 : 0
-      rRun.value[i] = rRun.value[i]! + Math.sign(to - rRun.value[i]!) * Math.min(Math.abs(to - rRun.value[i]!), dt / 11)
+      rOpen.value[i] = rOpen.value[i]! + Math.sign(d) * Math.min(Math.abs(d), dt / 2)
+      const to = rOpen.value[i]! > 0.08 ? 1 : 0
+      rRun.value[i] = rRun.value[i]! + Math.sign(to - rRun.value[i]!) * Math.min(Math.abs(to - rRun.value[i]!), dt / (rRun.value[i]! < 0.12 ? 9 : 6))
     }
     this.rain.visible = rain > 0.01; this.lamps.visible = rLamp.value > 0.01
   }
