@@ -20,7 +20,7 @@ const RIGHT = new Map<number, number>([[Bone.ARM_L, Bone.ARM_R], [Bone.FORE_L, B
 const bothArms: BoneFn = (x, y, z, o) => { armBone(Math.abs(x), y, z, o); if (x < 0) { o[0] = RIGHT.get(o[0]) ?? o[0]; o[1] = RIGHT.get(o[1]) ?? o[1] } }
 
 /** 遮蔽用的近似外形 */
-const skirtHull = (): Clay => new Clay().add(loft([[0.44, 0.25, 0.215, 0.004], [0.6, 0.225, 0.188, 0.004], [0.8, 0.186, 0.148, 0.004], [1.02, 0.152, 0.118, 0.004]], 0.01)).sub(loft([[0.4, 0.22, 0.185, 0.004], [0.6, 0.2, 0.16, 0.004]], 0.01))
+export const skirtHull = (): Clay => new Clay().add(loft([[0.44, 0.25, 0.215, 0.004], [0.6, 0.225, 0.188, 0.004], [0.8, 0.186, 0.148, 0.004], [1.02, 0.152, 0.118, 0.004]], 0.01)).sub(loft([[0.4, 0.22, 0.185, 0.004], [0.6, 0.2, 0.16, 0.004]], 0.01))
 const armHull = (): Clay => new Clay().add(cap([0.16, 1.41, -0.012], J.elbow, 0.05, 0.05), 0, true).add(cap(J.elbow, [0.281, 0.93, 0.04], 0.05, 0.04), 0.03, true)
 
 function sleeves(seed: number, tris: readonly [number, number, number], drop: F3): Part {

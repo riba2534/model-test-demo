@@ -133,7 +133,7 @@ function direct(def: FigureDef, part: Part): PartShots {
   return { fine: make(-1), lods: Array.from({ length: def.lods }, (_, l) => make(l)) }
 }
 function draped(def: FigureDef, part: Part): PartShots {
-  const src = part.shell!(), [ax, ay, az] = part.at ?? [0, 0, 0], { pos: P } = src.tri, drop = part.drop, scene = sceneOf(def, part), goals = [part.fine!.tris, ...part.tris.filter(t => t > 0)]
+  const src = part.shell!(), [ax, ay, az] = part.at ?? [0, 0, 0], { pos: P } = src.tri, drop = part.drop, scene = sceneOf(def, part), goals = [...(part.fine ? [part.fine.tris] : []), ...part.tris.filter(t => t > 0)]
   let tri = src.tri
   if (drop) { const I: number[] = [], out = (v: number) => drop(P[v * 3]!, P[v * 3 + 1]!, P[v * 3 + 2]!) < 0; for (let t = 0; t < tri.idx.length; t += 3) if (!(out(tri.idx[t]!) && out(tri.idx[t + 1]!) && out(tri.idx[t + 2]!))) I.push(tri.idx[t]!, tri.idx[t + 1]!, tri.idx[t + 2]!); tri = compact(P, I) }
   const look = nearby(src), shots = simplify(tri, goals, part.weight)
@@ -163,8 +163,8 @@ function draped(def: FigureDef, part: Part): PartShots {
     for (const v of s.tri.idx) raw.idx.push(v)
     return raw
   })
-  let g = 1
-  return { fine: join([make(shots[0]!), ...sewn(-1)]), lods: part.tris.map((t, l) => t ? join([make(shots[g++]!), ...sewn(l)]) : null) }
+  let g = 0
+  return { fine: part.fine ? join([make(shots[g++]!), ...sewn(-1)]) : null, lods: part.tris.map((t, l) => t ? join([make(shots[g++]!), ...sewn(l)]) : null) }
 }
 /** 按空间网格查找高模上邻近顶点的法线与附加通道，取半径内的平均 */
 function nearby(s: Skin): (x: number, y: number, z: number, r: number) => { nor: V3; ch: ArrayLike<number> } {

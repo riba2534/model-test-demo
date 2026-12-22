@@ -1,10 +1,12 @@
 /** 鼓手：赤帻、短褐、半臂，双手鼓槌 */
 import { armParts, FACE, hairline, headParts, HEAD_Y, limbBone, mix3, onHead, scalp } from './human.ts'
+import { skirtSkin } from './garments.ts'
+import { bodicePart, skirtHull } from './infantry.ts'
 import { join, rod, rigid, type FigureDef, type Part, type Raw } from './part.ts'
 import { POSES } from './poses.ts'
-import { cap, Clay, ell, fn, loft, ring, smooth, tube, type V3 } from './sdf.ts'
-import { bodyParts, goatee, lapel, moustache, skirt, skirtBone, torsoBone } from './soldier.ts'
-import { gownBody, headAt, onTorso, TORSO, wider } from './tailor.ts'
+import { cap, Clay, ell, loft, ring, smooth, tube, type V3 } from './sdf.ts'
+import { bodyParts, goatee, moustache, skirtBone } from './soldier.ts'
+import { headAt, onTorso, TORSO, wider } from './tailor.ts'
 import { Bone, Mat } from './types.ts'
 
 const P = POSES.drummer.L, BODY = wider(TORSO, 0.006)
@@ -42,16 +44,11 @@ function parts(): Part[] {
   add({ name: 'moustache', mat: Mat.HAIR, f: mo.build(), box: mo.box, h: 0.0015, tris: [260, 14], at: headAt, bone: onHead, margin: 0.001, eps: 0.0006 })
   add({ name: 'goatee', mat: Mat.HAIR, f: go.build(), box: go.box, h: 0.0016, tris: [140, 12], at: headAt, bone: onHead, margin: 0.001 })
   // 短褐：上身开领，露出胸口
-  const up = gownBody(BODY, 0.004).sub(fn((x, y, z) => z < 0 ? 0.05 : (Math.abs(x + 0.01) - (y - 1.31) * 0.46) * 0.9, [-0.12, 1.3, 0, 0.12, 1.52, 0.2]), 0.006).shape((x, y, z, d) => d - 0.0035 * Math.sin(y * 58 + x * 22 + z * 14) * smooth(1.3, 1.1, y))
-  add({ name: 'body', mat: Mat.ROBE, f: up.build(), box: up.box, h: 0.0085, tris: [1900, 190], bone: torsoBone, margin: 0.01 })
-  const ch = new Clay().add(loft(BODY.map(([y, a, b, z]) => [y, a - 0.013, b - 0.013, z] as const), 0.01)).add(ell([0.07, 1.31, 0.082], [0.075, 0.055, 0.035], [-8, 14, 0]), 0.02, true).sub(cap([0, 1.36, 0.128], [0, 1.2, 0.13], 0.004), 0.016)
+  { const { fine: _, ...body } = bodicePart(29); add({ ...body, tris: [3400, 260] }) }
+  const ch = new Clay().add(loft(BODY.map(([y, a, b, z]) => [y, a - 0.034, b - 0.032, z] as const), 0.01)).add(ell([0.06, 1.31, 0.066], [0.066, 0.05, 0.032], [-8, 14, 0]), 0.02, true).sub(cap([0, 1.36, 0.112], [0, 1.2, 0.114], 0.004), 0.016).shape((_x, y, _z, d) => Math.max(d, 1.14 - y))
   add({ name: 'chest', mat: Mat.SKIN, f: ch.build(), box: ch.box, h: 0.0062, tris: [420, 34], bone: onTorso, margin: 0.004 })
-  const sk = skirt(0.545, 1.02, 0.96)
-  add({ name: 'skirt', mat: Mat.ROBE, f: sk.build(), box: sk.box, h: 0.009, tris: [1700, 170], bone: skirtBone, margin: 0.012, paint: (_x, y, _z, p) => { p[2] = 0.5 + (0.558 - y) * 4 } })
-  for (const [n, s, o, reach, low] of [['lapelL', 1, 0.007, 0.17, 1.04], ['lapelR', -1, 0.001, 0.012, 1.27]] as const) {
-    const c = lapel(s, o, 0.042, BODY, -0.012, reach, low)
-    add({ name: n, mat: Mat.ROBE, f: c.build(), box: c.box, h: 0.0048, tris: [520, s > 0 ? 120 : 44], bone: onTorso, margin: 0.02, paint: (_x, _y, _z, p) => { p[2] = 1 } })
-  }
+  const sk = skirtHull()
+  add({ name: 'skirt', mat: Mat.ROBE, f: sk.build(), box: sk.box, h: 0.01, tris: [3400, 260], bone: skirtBone, shell: () => skirtSkin(23, null) })
   // 束腰的粗布带，前系结
   const sa = new Clay().add(loft([[0.985, 0.176, 0.134, 0.004], [1.02, 0.18, 0.138, 0.004], [1.055, 0.177, 0.134, 0.004]], 0.008, (y, a) => 0.0022 * Math.sin(y * 190 + a * 2.5))).add(ell([-0.03, 1.02, 0.146], [0.024, 0.02, 0.015]), 0.006)
     .add(tube([[-0.035, 1.012, 0.152], [-0.052, 0.93, 0.176], [-0.058, 0.83, 0.192]], [0.011, 0.015, 0.018]), 0.006).add(tube([[-0.02, 1.01, 0.154], [-0.014, 0.94, 0.178], [-0.016, 0.87, 0.19]], [0.011, 0.015, 0.018]), 0.006)
