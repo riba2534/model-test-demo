@@ -1,5 +1,7 @@
 import { Color, MathUtils, Vector3, type Mesh, type ShaderMaterial } from 'three'
+import type { CastId } from '../figures/catalog.ts'
 import type { FigureLibrary } from '../figures/index.ts'
+import type { FigureMesh } from '../figures/types.ts'
 import { FIGURE_POSE, FIGURE_SURFACE } from '../figures/glsl.ts'
 import type { Monument } from '../monument/types.ts'
 import type { PipelineQuality } from '../render/pipeline.ts'
@@ -168,6 +170,12 @@ export class World {
       else return
       p.scale = this.scale; this.stage.resize()
     } else if (this.good > 9000 && this.scale < 1) { this.good = 0; this.scale = Math.min(1, this.scale * 1.12); p.scale = this.scale; this.stage.resize() }
+  }
+
+  /** 后到的精细级 */
+  refine(id: CastId, lod: number, mesh: FigureMesh): void {
+    if (lod < 0) this.crowd.refine(id, mesh)
+    if (id === 'rider') this.riders.refine(lod, mesh); else this.court.refine(id, lod, mesh)
   }
 
   /** 重建渲染目标之外的预热：把各材质都编译一遍 */

@@ -1,22 +1,33 @@
 /** 人物：载入构建时雕刻好的网格（scripts/bake.ts），转成几何 */
-import { BufferAttribute, BufferGeometry, Sphere, Vector3 } from 'three'
+import { BufferAttribute, BufferGeometry, Sphere, Vector3, type InstancedBufferGeometry } from 'three'
+import detail from '../gen/detail.bin?url'
 import men from '../gen/men.bin?url'
 import type { CastId } from './catalog.ts'
-import { decode } from './pack.ts'
+import { decode, unpack } from './pack.ts'
 import type { FigureMesh, Sculpt } from './types.ts'
 
 export type FigureLibrary = Record<CastId, Sculpt>
 
-export async function loadFigures(onProgress?: (k: number) => void): Promise<FigureLibrary> {
-  const res = await fetch(men)
+async function pull(url: string, onProgress?: (k: number) => void): Promise<Uint8Array> {
+  const res = await fetch(url)
   if (!res.ok || !res.body) throw new Error(`人物模型没有取到（${res.status}）`)
-  const total = Number(res.headers.get('content-length')) || 4e6
+  const total = Number(res.headers.get('content-length')) || 2e6
   let got = 0
   const count = new TransformStream<Uint8Array<ArrayBuffer>, Uint8Array<ArrayBuffer>>({ transform(c, out) { got += c.length; onProgress?.(Math.min(0.95, got / total)); out.enqueue(c) } })
-  const raw = await new Response(res.body.pipeThrough(count).pipeThrough(new DecompressionStream('gzip'))).arrayBuffer()
-  const lib = decode(new Uint8Array(raw)) as FigureLibrary
+  return new Uint8Array(await new Response(res.body.pipeThrough(count).pipeThrough(new DecompressionStream('gzip'))).arrayBuffer())
+}
+/** 开演所需的各级 */
+export async function loadFigures(onProgress?: (k: number) => void): Promise<FigureLibrary> {
+  const lib = decode(await pull(men, onProgress)) as FigureLibrary
   onProgress?.(1)
   return lib
+}
+/** 特写等后到的各级：开演后再取，每帧交付一件，不卡画面。取不到就一直用已有的级 */
+export async function loadDetail(put: (id: CastId, lod: number, mesh: FigureMesh) => void): Promise<void> {
+  for (let left = 3; left > 0; left--) try {
+    for (const { id, lod, mesh } of unpack(await pull(detail))) { put(id as CastId, lod, mesh); await new Promise(r => requestAnimationFrame(() => setTimeout(r))) }
+    return
+  } catch (e) { console.warn('特写模型没有取到', e); await new Promise(r => setTimeout(r, 4000)) }
 }
 
 /** 属性：position、normal、aRig（着色器里声明为 uvec4）、aPaint（归一化 vec4） */
@@ -32,5 +43,8 @@ export function toGeometry(mesh: FigureMesh): BufferGeometry {
   g.boundingSphere = new Sphere(new Vector3(0, 1.2, 0), mesh.radius)
   return g
 }
-/** 特写级在前，其后依次为各级 LOD；没有特写级时用最精细的一级顶替 */
-export const geometries = (s: Sculpt): BufferGeometry[] => { const g = s.lods.map(toGeometry); return [s.fine ? toGeometry(s.fine) : g[0]!, ...g] }
+/** 把实例化几何的底模换成另一个网格，逐实例的属性不动 */
+export function reshape(g: InstancedBufferGeometry, src: BufferGeometry): void {
+  for (const k of Object.keys(src.attributes)) g.setAttribute(k, src.attributes[k]!)
+  g.setIndex(src.index)
+}

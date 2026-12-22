@@ -20,6 +20,9 @@ const MAKERS = {
 } satisfies Record<string, () => FigureDef>
 export type CastId = keyof typeof MAKERS
 export const CAST = Object.keys(MAKERS) as CastId[]
+/** 特写级，以及只在高台上近看得到的几人与骑兵的最近一级，另包后到 */
+const LATE: readonly string[] = ['rider', 'emperor', 'officer', 'drummer', 'neumann', 'newton'] satisfies CastId[]
+export const early = (id: string, lod: number): boolean => lod > 0 || (lod === 0 && !LATE.includes(id))
 const cache = new Map<CastId, FigureDef>()
 export function figure(id: CastId): FigureDef {
   let d = cache.get(id)

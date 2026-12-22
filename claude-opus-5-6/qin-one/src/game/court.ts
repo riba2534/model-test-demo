@@ -1,6 +1,7 @@
 import { Group, Vector3, type IUniform, type PerspectiveCamera } from 'three'
+import type { CastId } from '../figures/catalog.ts'
 import type { FigureLibrary } from '../figures/index.ts'
-import type { FigureKind } from '../figures/types.ts'
+import type { FigureKind, FigureMesh } from '../figures/types.ts'
 import { FIGURE_POSE, FIGURE_SURFACE } from '../figures/glsl.ts'
 import { PIECES } from '../figures/wardrobe.ts'
 import type { Monument } from '../monument/types.ts'
@@ -54,6 +55,12 @@ export class Court {
     this.soldiers.people = [...this.trio, ...this.choir]
     this.troupes = [...heroes.map(h => h[0]), this.soldiers]
     for (const t of this.troupes) for (const p of t.people) this.home.push({ p, v: { ...p } })
+  }
+
+  /** 后到的精细级：殿上诸人各自换上，步卒按件换 */
+  refine(id: CastId, lod: number, mesh: FigureMesh): void {
+    const k = (PIECES as readonly CastId[]).indexOf(id)
+    if (k >= 0) this.soldiers.refine(lod, mesh, k); else this.troupes.find(t => t.kind === id)?.refine(lod, mesh)
   }
 
   private readonly home: { p: Person; v: Person }[] = []

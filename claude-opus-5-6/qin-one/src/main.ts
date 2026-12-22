@@ -5,7 +5,7 @@ import '@fontsource/noto-serif-sc/900.css'
 import './ui/style.css'
 import { MathUtils } from 'three'
 import { createSound } from './audio/index.ts'
-import { loadFigures } from './figures/index.ts'
+import { loadDetail, loadFigures } from './figures/index.ts'
 import { Game } from './game/game.ts'
 import { SHOWS } from './game/show.ts'
 import { World, type Tier } from './game/world.ts'
@@ -89,6 +89,8 @@ async function boot(): Promise<void> {
     ;(window as unknown as { qin: Game }).qin = game
     await pause(); await pause()
     await load.done()
+    await loadDetail((id, lod, mesh) => world.refine(id, lod, mesh))
+    performance.mark('detail')
   } catch (e) {
     console.error(e)
     load.fail((e as Error).message || '列阵失败，请刷新重试。')
