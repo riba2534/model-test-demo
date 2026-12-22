@@ -108,10 +108,10 @@ function parts(): Part[] {
   add({ name: 'moustache', mat: Mat.HAIR, f: mo.build(), box: mo.box, h: 0.0015, tris: [260, 14], at: headAt, bone: onHead, margin: 0.001, eps: 0.0006 })
   add({ name: 'beard', mat: Mat.HAIR, f: bd.build(), box: bd.box, h: 0.002, tris: [680, 40], at: headAt, bone: onHead, margin: 0.001 })
   // 玄衣
-  const up = gownBody(BODY, 0.002).shape((x, y, z, d) => d - folds(y, Math.atan2(x, z), 0.36, 0.98)).sub(loft([[0.3, 0.29, 0.25, 0.004], [0.42, 0.268, 0.23, 0.004]], 0.02), 0.004)
+  const up = gownBody(BODY, 0.002).shape((x, y, z, d) => d - folds(y, Math.atan2(x, z), 0.36, 0.98)).sub(loft([[0.3, 0.29, 0.25, 0.004], [0.42, 0.268, 0.23, 0.004]], 0.02, (y, a) => folds(y, a, 0.36, 0.98)), 0.004)
   add({ name: 'gown', mat: Mat.ROBE, f: up.build(), box: up.box, h: 0.0095, tris: [2350, 280], bone: robeBone, margin: 0.012, paint: (_x, y, _z, p) => { p[2] = 0.5 + (0.4 - y) * 4 } })
   // 纁裳与蔽膝
-  const sk = new Clay().add(loft(SKIRT, 0.008, (y, a) => folds(y, a, 0, 0.7) * 1.3)).sub(loft([[-0.05, 0.3, 0.285, -0.03], [0.1, 0.28, 0.26, -0.018]], 0.02), 0.004)
+  const sk = new Clay().add(loft(SKIRT, 0.008, (y, a) => folds(y, a, 0, 0.7) * 1.3)).sub(loft([[-0.05, 0.3, 0.285, -0.03], [0.1, 0.28, 0.26, -0.018]], 0.02, (y, a) => folds(y, a, 0, 0.7) * 1.3), 0.004)
   add({ name: 'skirt', mat: Mat.SILK, f: sk.build(), box: sk.box, h: 0.011, tris: [1440, 170], bone: robeBone, margin: 0.014, paint: (_x, y, _z, p) => { p[2] = 0.5 + (0.035 - y) * 4 } })
   const gf = up.build(), apron = (x: number, y: number, z: number) => { const d = gf(x, y, z), w = 0.075 + (1.0 - y) * 0.055; return smax(smax(d - 0.014, -0.008 - d, 0.004), Math.max(Math.abs(x) - w, y - 1.0, 0.4 - y, 0.03 - z), 0.004) }
   add({ name: 'apron', mat: Mat.SILK, f: apron, box: [-0.13, 0.38, 0.02, 0.13, 1.02, 0.33], h: 0.0085, tris: [640, 50], bone: robeBone, margin: 0.02, paint: (x, y, _z, p) => { p[0] = 1; p[2] = 0.5 + Math.max(Math.abs(x) - (0.06 + (1.0 - y) * 0.055), 0.425 - y) * 6 } })
@@ -129,8 +129,8 @@ function parts(): Part[] {
   // 领与袖
   const yoke = BODY.slice(6)
   for (const [n, s, o, w, lift, linen] of [['lapelL', 1, 0.01, 0.062, -0.01, 0], ['lapelR', -1, 0.003, 0.062, -0.01, 0], ['innerL', 1, 0, 0.03, 0.024, 1], ['innerR', -1, -0.002, 0.03, 0.024, 1]] as const) {
-    const c = lapel(s, o, w, yoke, lift)
-    add({ name: n, mat: Mat.ROBE, f: c.build(), box: c.box, h: 0.0048, tris: linen ? [200, 0] : [460, 34], bone: onTorso, margin: 0.02, paint: (_x, _y, _z, p) => { p[0] = linen; p[2] = 1 } })
+    const c = lapel(s, o, w, BODY, lift, s > 0 && !linen ? 0.2 : 0.02, s > 0 && !linen ? 1.08 : 1.27)
+    add({ name: n, mat: Mat.ROBE, f: c.build(), box: c.box, h: 0.0048, tris: linen ? [160, 0] : s > 0 ? [560, 130] : [340, 50], bone: onTorso, margin: 0.02, paint: (_x, _y, _z, p) => { p[0] = linen; p[2] = 1 } })
   }
   const ch = chest(yoke)
   add({ name: 'chest', mat: Mat.ROBE, f: ch.build(), box: ch.box, h: 0.008, tris: [90, 12], bone: onTorso, margin: 0.003, paint: (_x, _y, _z, p) => { p[0] = 1; p[2] = 1 } })

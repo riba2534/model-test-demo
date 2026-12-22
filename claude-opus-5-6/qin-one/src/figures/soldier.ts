@@ -65,7 +65,7 @@ export function pauldron(): Clay {
 const FOLDS = [[5, 0.7, 0.6], [9, 2.1, 1], [14, 4.4, 0.7], [23, 1.3, 0.35]] as const
 export function skirt(hem: number, top = 1.03, flare = 1): Clay {
   const keys: [number, number, number, number][] = [
-    [hem, 0.258 * flare, 0.222 * flare, 0.002], [hem + 0.15, 0.24 * (0.6 + 0.4 * flare), 0.205 * (0.6 + 0.4 * flare), 0.002], [0.72, 0.219, 0.18, 0.002], [0.86, 0.194, 0.152, 0.004], [0.96, 0.172, 0.132, 0.004], [top, 0.162, 0.12, 0.004],
+    [hem, 0.258 * flare, 0.222 * flare, 0.002], [hem + 0.15, 0.24 * (0.6 + 0.4 * flare), 0.205 * (0.6 + 0.4 * flare), 0.002], [0.72, 0.217, 0.178, 0.002], [0.84, 0.187, 0.145, 0.004], [0.96, 0.166, 0.126, 0.004], [top, 0.162, 0.12, 0.004],
   ]
   const fold = (y: number, a: number) => { const g = smooth(0.95, hem, y); let s = 0; for (const [n, p, w] of FOLDS) s += Math.sin(a * n + p + Math.sin(a * 2 + p) * 0.8) * w; return s * 0.0095 * g }
   const c = new Clay().add(loft(keys, 0.006, (y, a, x, z) => fold(y, a) + 0.007 * smooth(-0.006, 0.006, x + 0.085 - (y - 0.75) * 0.1) * (z > 0 ? smooth(0, 0.05, z) : 0)))
@@ -90,9 +90,9 @@ export function sleeve(r0 = 0.066, r1 = 0.057, r2 = 0.05): Clay {
 /** 领下的躯干外形：颈根向肩胸展开 */
 const YOKE: [number, number, number, number][] = [[1.24, 0.17, 0.118, 0.004], [1.33, 0.163, 0.114, 0.002], [1.4, 0.136, 0.1, -0.004], [1.44, 0.098, 0.086, -0.01], [1.475, 0.0745, 0.074, -0.014], [1.51, 0.0665, 0.068, -0.018], [1.55, 0.065, 0.066, -0.02]]
 /**
- * 交领：贴着颈胸的窄带，由一个斜面截出。side 为 1 是左襟（在外，压向右侧）
+ * 交领：贴着颈胸的窄带，由一个斜面截出。side 为 1 是左襟（在外，压向右侧）；reach 为越过中线的距离，low 为下端高度
  */
-export function lapel(side: 1 | -1, out: number, width = 0.036, yoke: readonly (readonly [number, number, number, number])[] = YOKE, lift = 0): Clay {
+export function lapel(side: 1 | -1, out: number, width = 0.036, yoke: readonly (readonly [number, number, number, number])[] = YOKE, lift = 0, reach = 0.09, low = 1.27): Clay {
   const s = side, a: V3 = [0, 1.512 + lift, -0.085], b: V3 = [s * 0.075, 1.487 + lift, -0.005], e: V3 = [s * -0.052, 1.345 + lift, 0.118]
   const u = [b[0] - a[0], b[1] - a[1], b[2] - a[2]], v = [e[0] - a[0], e[1] - a[1], e[2] - a[2]]
   let n = [u[1]! * v[2]! - u[2]! * v[1]!, u[2]! * v[0]! - u[0]! * v[2]!, u[0]! * v[1]! - u[1]! * v[0]!]
@@ -101,10 +101,10 @@ export function lapel(side: 1 | -1, out: number, width = 0.036, yoke: readonly (
   const f = (x: number, y: number, z: number) => {
     const h = Math.abs((x - a[0]) * n[0]! + (y - a[1]) * n[1]! + (z - a[2]) * n[2]!) - width / 2
     // 只取自后颈绕本侧到对侧胸前的一段
-    const cutBack = z < 0 ? -x * s - 0.004 : (-x * s - 0.09), m = smax(smax(A(x, y, z), -B(x, y, z), 0.004), h, 0.004)
+    const cutBack = z < 0 ? -x * s - 0.004 : (-x * s - reach), m = smax(smax(A(x, y, z), -B(x, y, z), 0.004), h, 0.004)
     return smax(m, cutBack, 0.004)
   }
-  return new Clay().add(fn(f, [-0.14, 1.27 + lift, -0.12, 0.14, 1.54 + lift, 0.15]))
+  return new Clay().add(fn(f, [-Math.max(0.14, reach), low + lift, -0.12, Math.max(0.14, reach), 1.54 + lift, low < 1.2 ? 0.2 : 0.15]))
 }
 /** 领内的衬衣与胸口 */
 export function chest(yoke: readonly (readonly [number, number, number, number])[] = YOKE): Clay {
@@ -217,8 +217,8 @@ export function bodyParts(): Part[] {
   const pa = pauldron()
   add({ name: 'pauldron', mat: Mat.ARMOR, f: pa.build(), box: pa.box, h: 0.0075, tris: [235, 52, 0], bone: armBone, pair: true, paint: (_x, _y, _z, p) => { p[0] = 1 }, eps: 0.0026 })
   const sk = skirt(0.43)
-  add({ name: 'skirt', mat: Mat.ROBE, f: sk.build(), box: sk.box, h: 0.0095, tris: [710, 160, 0], bone: skirtBone, margin: 0.012, paint: (_x, y, _z, p) => { p[2] = 0.5 + (0.447 - y) * 2 } })
-  const k2 = new Clay().add(loft([[0.43, 0.25, 0.215, 0.002], [0.72, 0.219, 0.18, 0.002], [0.9, 0.17, 0.13, 0.004]], 0.008))
+  add({ name: 'skirt', mat: Mat.ROBE, f: sk.build(), box: sk.box, h: 0.0095, tris: [710, 160, 0], bone: skirtBone, margin: 0.004, paint: (_x, y, _z, p) => { p[2] = 0.5 + (0.447 - y) * 2 } })
+  const k2 = new Clay().add(loft([[0.43, 0.25, 0.215, 0.002], [0.7, 0.216, 0.177, 0.002], [0.81, 0.178, 0.138, 0.004]], 0.008))
   add({ name: 'skirt2', mat: Mat.ROBE, f: k2.build(), box: k2.box, h: 0.018, tris: [0, 0, 28], bone: skirtBone, solid: false })
   const sl = sleeve()
   add({ name: 'sleeve', mat: Mat.ROBE, f: sl.build(), box: sl.box, h: 0.008, tris: [245, 48, 0], bone: armBone, pair: true, paint: (_x, y, z, p) => { p[2] = 0.5 + (0.921 - y + (z - 0.05) * 0.35) * 6 } })
@@ -228,7 +228,7 @@ export function bodyParts(): Part[] {
   }
   const ch = chest()
   add({ name: 'chest', mat: Mat.ROBE, f: ch.build(), box: ch.box, h: 0.008, tris: [70, 16, 0], bone: torsoBone, margin: 0.003, paint: (_x, _y, _z, p) => { p[0] = 1; p[2] = 1 } })
-  const a2 = new Clay().add(cap(J.shoulder, J.elbow, 0.066, 0.056)).add(cap(J.elbow, [0.286, 0.89, 0.058], 0.056, 0.046), 0.03)
+  const a2 = new Clay().add(cap([0.206, 1.345, -0.016], J.elbow, 0.052, 0.056)).add(cap(J.elbow, [0.286, 0.89, 0.058], 0.056, 0.046), 0.03)
   add({ name: 'sleeve2', mat: Mat.ROBE, f: a2.build(), box: a2.box, h: 0.014, tris: [0, 0, 12], bone: armBone, pair: true, solid: false })
   const p2 = new Clay().add(cap([0.192, 1.42, -0.012], [0.238, 1.215, -0.024], 0.074, 0.077)).add(ell([0.148, 1.445, -0.014], [0.066, 0.036, 0.07], [0, 0, -26]), 0.035)
   add({ name: 'pauldron2', mat: Mat.ARMOR, f: p2.build(), box: p2.box, h: 0.014, tris: [0, 0, 12], bone: armBone, pair: true, solid: false, paint: (_x, _y, _z, p) => { p[0] = 1 } })

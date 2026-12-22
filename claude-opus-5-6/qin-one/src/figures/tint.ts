@@ -14,6 +14,6 @@ export const TINTS: Record<FigureKind, TintSet> = {
   emperor: { robe: [0.016, 0.014, 0.017], armor: [0.12, 0.03, 0.02], cord: [0.2, 0.026, 0.02], trouser: [0.115, 0.02, 0.016], flagR: WHITE, flagL: BLACK, skin: 0.25, wear: 0 },
   neumann: { robe: [0.05, 0.052, 0.06], armor: [0.05, 0.052, 0.06], cord: [0.09, 0.02, 0.024], trouser: [0.05, 0.052, 0.06], flagR: WHITE, flagL: BLACK, skin: 0, wear: 0 },
   newton: { robe: [0.11, 0.026, 0.02], armor: [0.05, 0.036, 0.03], cord: [0.42, 0.3, 0.12], trouser: [0.05, 0.04, 0.035], flagR: WHITE, flagL: BLACK, skin: 0, wear: 0 },
-  officer: { robe: [0.03, 0.05, 0.075], armor: [0.06, 0.05, 0.05], cord: [0.42, 0.055, 0.03], trouser: [0.09, 0.03, 0.028], flagR: WHITE, flagL: BLACK, skin: 0.45, wear: 0.2 },
+  officer: { robe: [0.028, 0.048, 0.07], armor: [0.05, 0.036, 0.032], cord: [0.36, 0.04, 0.022], trouser: [0.12, 0.022, 0.018], flagR: WHITE, flagL: BLACK, skin: 0.45, wear: 0.2 },
   drummer: { robe: [0.16, 0.075, 0.035], armor: [0.05, 0.036, 0.03], cord: [0.4, 0.05, 0.028], trouser: [0.09, 0.085, 0.07], flagR: WHITE, flagL: BLACK, skin: 0.7, wear: 0.4 },
 }
