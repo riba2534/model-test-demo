@@ -18,7 +18,12 @@ interface SkyState {
   clouds: number
   /** 星空亮度 0–1 */
   stars: number
+  /** 积雪 0–1：地面反光变白，扬尘也少 */
+  snow: number
 }
+
+/** 黄尘里的天光色，亮度权重下和为一 */
+const WARM = [1.1, 0.985, 0.79] as const
 
 function chapman(h: number, H: number, mu: number): number {
   const c = Math.sqrt((RE / H) * 1.5707963)
@@ -66,7 +71,7 @@ vec3 scatter(vec3 rd){
 `
 
 export class Atmosphere {
-  readonly state: SkyState = { suns: [], haze: 1.2, clouds: 0.45, stars: 0 }
+  readonly state: SkyState = { suns: [], haze: 1.2, clouds: 0.45, stars: 0, snow: 0 }
   readonly dome: Mesh
   /** 供曝光使用：场景平均照度的估计 */
   luminance = 1
@@ -142,7 +147,7 @@ export class Atmosphere {
 
   /** 在 CPU 上粗略积分天空，得到环境光立方 */
   private ambient(): void {
-    const N = 48
+    const N = 48, { snow } = this.state
     if (!this.probe.length) {
       this.probe = new Float32Array(N * 3)
       for (let i = 0; i < N; i++) { const y = (i + 0.5) / N, a = i * 2.399963, r = Math.sqrt(1 - y * y); this.probe.set([Math.cos(a) * r, y, Math.sin(a) * r], i * 3) }
@@ -160,8 +165,11 @@ export class Atmosphere {
     // 地面反弹：黄土反照率
     const sc = [0, 0, 0]
     for (let i = 0; i < MAX_SUNS; i++) { const d = Math.max(G.uSunDir.value[i]!.y, 0) / Math.PI, k = G.uSunCol.value[i]!; sc[0]! += k.r * d; sc[1]! += k.g * d; sc[2]! += k.b * d }
-    const f = 2 / N
-    const bounce = [(gr * f + sc[0]!) * 0.3, (gg * f + sc[1]!) * 0.23, (gb * f + sc[2]!) * 0.15]
+    // 天光穿过近地的黄尘才落到人身上：去掉一部分蓝，亮度不变。夜里不变，保留冷色
+    const day = Math.min(1, (sc[0]! + sc[1]!) * 4) * 0.62 * (1 - 0.6 * snow)
+    for (let k = 0; k < 6; k++) { const a = acc[k]!, l = a[0]! * 0.3 + a[1]! * 0.6 + a[2]! * 0.1; WARM.forEach((t, i) => { a[i]! += (l * t - a[i]!) * day }) }
+    const f = 2 / N, ground = (dry: number, white: number) => dry + (white - dry) * 0.6 * snow
+    const bounce = [(gr * f + sc[0]!) * ground(0.3, 0.5), (gg * f + sc[1]!) * ground(0.23, 0.52), (gb * f + sc[2]!) * ground(0.15, 0.56)]
     for (let k = 0; k < 6; k++) {
       const v = G.uAmb.value[k]!
       if (k === 3) v.set(bounce[0]! * 0.7, bounce[1]! * 0.7, bounce[2]! * 0.7)
