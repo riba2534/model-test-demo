@@ -89,8 +89,11 @@ export class Game {
     c.onFault = () => { this.running = false }
     ui.on = this.handlers()
     ui.setSamples(SAMPLES); ui.pushVolume()
+  }
+  /** 开始接受键鼠。载入画面撤下时才调用，免得幕后的按键先生了效 */
+  listen(): void {
     // 浏览器要等玩家动过手才许出声，不论是从标题进来还是由地址直接入章
-    for (const t of ['click', 'keydown']) addEventListener(t, () => { void sound.start() }, true)
+    for (const t of ['click', 'keydown']) addEventListener(t, () => { void this.sound.start() }, true)
     this.bindInput()
   }
 
@@ -184,7 +187,8 @@ export class Game {
     try { await s.wait(dur, skippable) } finally { this.tweens.delete(t) }
     fn(1)
   }
-  fadeOut(s: Scope, d = 0.6): Promise<void> { const p = this.world.stage.pipeline, a = p.fade; return this.tween(s, d, k => { p.fade = a + (1 - a) * k }, false) }
+  /** 已是黑场就不必再等 */
+  fadeOut(s: Scope, d = 0.6): Promise<void> { const p = this.world.stage.pipeline, a = p.fade; return a >= 1 ? Promise.resolve() : this.tween(s, d, k => { p.fade = a + (1 - a) * k }, false) }
   fadeIn(s: Scope, d = 0.8): Promise<void> { const p = this.world.stage.pipeline; return this.tween(s, d, k => { p.fade = 1 - k }, false) }
   /** 说一句话并等玩家读完 */
   async line(s: Scope, who: string, text: string, cam?: ShotFn | Shot): Promise<void> {

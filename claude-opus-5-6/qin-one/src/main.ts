@@ -77,12 +77,13 @@ async function boot(): Promise<void> {
     else game.title()
     // 时间停住，先画一帧看看眼前这一幕还要用哪些着色器，等它们编好
     const still = () => { game.update(0); world.render(game.conductor.clock, 0) }
-    still(); await world.settle(k => { built = 0.6 + k * 0.4; show() })
+    await pause(); still(); await world.settle(k => { built = 0.6 + k * 0.4; show() })
     label = '大军入场'; built = 1; show()
     await figures.men
     // 网格上传、日影与量空地都在头几帧，多画几帧把停顿留在幕后
     for (let i = 0; i < 5; i++) { still(); await world.settle(); await pause() }
     label = '候旨'; load.set(1, label)
+    game.listen()
     performance.mark('open')
     const dressed = figures.rest()
     let last = performance.now(), frames = 0

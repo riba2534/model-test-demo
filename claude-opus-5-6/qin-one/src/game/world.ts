@@ -63,6 +63,10 @@ export class World {
   private goalDur = 1
   private fireGoal = 0.15
   private slow = 0
+  /** 连着几帧偏慢 */
+  private streak = 0
+  /** 开演前等着色器等到什么时候为止 */
+  private until = 0
   private good = 0
   /** 动态分辨率倍率 */
   scale = 1
@@ -159,7 +163,10 @@ export class World {
 
   /** 按帧时长调节分辨率：连续偏慢时降，长时间有余量时升 */
   adapt(ms: number): void {
-    if (!this.adaptive || (ms > 100 && this.stage.programs.busy)) return // 后台编译着色器引起的停顿不算画质的账
+    if (!this.adaptive) return
+    // 后台编译着色器会带来零星的停顿，那不是画质的账；连着慢才是
+    this.streak = ms > 24 ? this.streak + 1 : 0
+    if (this.streak && this.streak < 12 && this.stage.programs.busy) return
     if (ms > 24) { this.slow += ms; this.good = 0 } else { this.slow = Math.max(0, this.slow - ms * 0.5); if (ms < 15) this.good += ms; else this.good = Math.max(0, this.good - ms) }
     const p = this.stage.pipeline
     if (this.slow > 900) {
@@ -173,12 +180,13 @@ export class World {
     } else if (this.good > 9000 && this.scale < 1) { this.good = 0; this.scale = Math.min(1, this.scale * 1.12); p.scale = this.scale; this.stage.resize() }
   }
 
-  /** 等用得着的着色器都编好。onProgress 收到 0–1 */
+  /** 等用得着的着色器都编好。开演前会调用几次，合计最多等 PATIENCE。onProgress 收到 0–1 */
   async settle(onProgress: (k: number) => void = () => {}): Promise<void> {
-    const p = this.stage.programs, end = performance.now() + PATIENCE
-    for (let most = p.missing; p.missing && performance.now() < end; most = Math.max(most, p.missing)) { p.step(true); onProgress(1 - p.missing / most); await new Promise(ok => setTimeout(ok, 12)) }
+    const p = this.stage.programs
+    this.until ||= performance.now() + PATIENCE
+    for (let most = p.missing; p.missing && performance.now() < this.until; most = Math.max(most, p.missing)) { p.step(true); onProgress(1 - p.missing / most); await new Promise(ok => setTimeout(ok, 12)) }
   }
 }
-/** 开演前最多为着色器等多久（毫秒）。到时仍没好的，开演后陆续出现 */
+/** 开演前最多为着色器等多久（毫秒），从头一回等的时候算起。到时仍没好的，开演后陆续出现 */
 const PATIENCE = 20000
 const SUN_TINT = new Color(1, 1, 1)

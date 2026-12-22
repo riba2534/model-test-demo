@@ -46,7 +46,8 @@ const halton = (i: number, b: number): number => { let f = 1, r = 0; for (; i > 
 /** 半浮点 HDR 主缓冲，多重采样；其后依次为环境光遮蔽、跨帧累积、日芒、景深、泛光与合成 */
 export class Pipeline {
   exposure = 1
-  fade = 0
+  /** 1 为全黑。每一幕都从黑场淡入，开场也是 */
+  fade = 1
   /** 望远镜视野 0–1 */
   scope = 0
   /** 景深强度与焦距（米） */
