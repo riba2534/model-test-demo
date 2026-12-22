@@ -118,10 +118,10 @@ export interface Chant {
   onsets: number[]
 }
 
-/** 书中军令与常用口令的声调；未列出的按平调处理 */
+/** 书中军令与常用口令的声调；未列出的按平调处理，也可在音节后直接写声调数字 */
 const TONES: Record<string, string> = {
-  'cheng ji suan ji dui lie': '244144', 'ji suan ji dui lie': '44144', 'cheng dui lie': '244', 'jie san': '34', 'jie chu dui lie': '3244', 'fang zhen': '14', 'ling': '4', 'zi jian': '43', 'xi tong zi jian': '4343',
-  'qi dong': '34', 'yun xing': '42', 'kai shi': '13', 'kai shi yun xing': '1342', 'kai shi ji suan': '1344', 'chong qi': '23', 'ting': '2', 'jin': '4', 'nuo': '4', 'wan sui': '44', 'da feng': '41', 'feng': '1', 'da qin': '42', 'shuai qi': '14', 'ju qi': '32', 'huan zhen': '44', 'gui wei': '14', 'bing xing': '42', 'qin yi hao': '244',
+  'cheng ji suan ji dui lie': '244144', 'ji suan ji dui lie': '44144', 'feng zhao': '44', 'zi jian': '43', 'xi tong zi jian': '4343', 'jie san': '34', 'jie chu dui lie': '3244',
+  'qi dong': '34', 'yun xing': '42', 'kai shi': '13', 'kai shi yun xing': '1342', 'kai shi ji suan': '1344', 'chong qi': '23', 'wan sui': '44', 'ju qi': '32', 'huan zhen': '44', 'gui wei': '14',
 }
 /** 声调走向：起点、终点（半音） */
 const CONTOUR: readonly Point[] = [[1.2, -0.3], [1.6, 1.3], [-2, 1.4], [-1.6, -2.1], [2.6, -2.6], [0, -0.6]]
@@ -134,7 +134,7 @@ const step = (n: number): number => STEPS[((n % 5) + 5) % 5] + 12 * Math.floor(n
 export function chant(syllables: readonly string[], seed = 1): Chant {
   const list = syllables.map(parse), n = list.length
   const known = TONES[syllables.map(s => s.toLowerCase().replace(/[^a-z]/g, '')).join(' ')]
-  const slot = n > 9 ? 0.36 : 0.43, frames: number[] = [], pitch: Point[] = [], onsets: number[] = []
+  const slot = n > 9 ? 0.4 : 0.51, frames: number[] = [], pitch: Point[] = [], onsets: number[] = []
   const push = (t: number, f: readonly number[], voice: number, breath = 0, fric = 0, freq = 3000, nasal = 0): void => { frames.push(t, f[0], f[1], f[2], voice, breath, fric, freq, nasal, vowelGain(f, nasal)) }
   const span = (c: Consonant): number => (c.stop ?? 0) + (c.fric?.[0] ?? 0) + (c.breath ?? 0) + (c.voiced?.[0] ?? 0)
   const shape = [[0, 0, 1, 1, 2, 0], [0, 1, 0, 2, 1, 0], [0, 0, 2, 1, 1, 0]][seed % 3]
@@ -143,7 +143,7 @@ export function chant(syllables: readonly string[], seed = 1): Chant {
   const lead = Math.max(0.03, span(INITIALS[list[0].initial] ?? {}))
   let t = lead
   list.forEach((s, i) => {
-    const c = INITIALS[s.initial] ?? {}, last = i === n - 1, dur = last ? 1.25 + Math.min(0.35, n * 0.05) : (i === n - 2 || i === 0 ? slot * 1.14 : slot)
+    const c = INITIALS[s.initial] ?? {}, last = i === n - 1, dur = last ? 1.35 + Math.min(0.35, n * 0.05) : (i === n - 2 || i === 0 ? slot * 1.14 : slot)
     const first = VOWELS[s.path[0][0]], next = last ? {} : INITIALS[list[i + 1].initial] ?? {}
     const back = !s.initial || s.initial === 'g' || s.initial === 'k' || s.initial === 'h'
     const locus = [Math.min(first[0], 420), back ? first[1] : first[1] + ((c.locus ?? first[1]) - first[1]) * 0.7, first[2]]

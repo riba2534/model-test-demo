@@ -82,6 +82,9 @@ interface GroupSpec {
   fall: number
   vibrato: number
   body: boolean
+  weight?: number
+  /** 整组随时间的涨落 */
+  swell?: (t: number) => number
 }
 
 /** 共用一条声道的几名士兵 */
@@ -104,7 +107,7 @@ class Group {
   constructor(s: GroupSpec, r: Rng, sr: number) {
     this.s = s; this.r = r; this.sr = sr
     this.wander = new Drift(1.1, r)
-    this.gl = Math.cos((s.pan + 1) * Math.PI / 4); this.gr = Math.sin((s.pan + 1) * Math.PI / 4)
+    const w = s.weight ?? 1; this.gl = Math.cos((s.pan + 1) * Math.PI / 4) * w; this.gr = Math.sin((s.pan + 1) * Math.PI / 4) * w
     let top = 0
     for (const p of s.pitch) top = Math.max(top, p[1])
     this.voices = s.notes.map(({ note, gain }) => ({
@@ -136,10 +139,11 @@ class Group {
     this.frame(t)
     const semis = curve(s.pitch, t) + this.wander.step(dt) * s.spread / 260
     const src = scratch; src.fill(0)
+    const swell = s.swell ? s.swell(t) : 1
     let alive = false, sum = 0
     for (const v of this.voices) {
       const over = t - v.end, on = clamp(t / s.attack), tail = over > 0 ? Math.exp(-over / v.fall) : 1
-      const amp = v.gain * (on * on * (3 - 2 * on)) * tail * (1 + 0.22 * v.flutter.step(dt))
+      const amp = v.gain * (on * on * (3 - 2 * on)) * tail * swell * (1 + 0.22 * v.flutter.step(dt))
       if (over < 0 || tail > 0.0008) alive = true
       v.vib += TAU * v.rate * dt
       const deep = s.vibrato * smooth(0.25, 0.9, t) * Math.sin(v.vib)
@@ -177,7 +181,7 @@ class Group {
       y = p5.run(p4.run(p3.run(p2.run(p1.run(p0.run(y)))))) * this.gain
       hiss.run(n); hiss2.run(hiss.bp)
       // 声道之上残余的气声，给齐唱一层空气感
-      y += hiss2.bp * this.fric * 0.85 + n * this.breath * 0.012
+      y += hiss2.bp * this.fric + n * this.breath * 0.012
       L[i] += y * this.gl; R[i] += y * this.gr
     }
     this.tilt = tilt; this.tone = tone
@@ -211,8 +215,8 @@ interface Phrase {
   tag?: string; fadeAt: number; fade: number
 }
 
-/** 同时存在的声道组上限，超出时新乐句按比例减员 */
-const MAX_GROUPS = 56
+/** 同时存在的声道组上限。超出时配乐长音先让路，传令与欢呼减员但不会哑 */
+const MAX_GROUPS = 72, MAX_MUSIC = 44, MIN_CROWD = 5
 
 export class Choir {
   private phrases: Phrase[] = []
@@ -228,8 +232,8 @@ export class Choir {
       for (const p of this.phrases) if (p.tag === e.tag && p.fadeAt === Infinity) { p.fadeAt = e.at; p.fade = Math.max(0.02, e.fade); p.end = Math.min(p.end, e.at + e.fade * 5) }
       return
     }
-    const room = MAX_GROUPS - this.active
-    if (room < 1) return
+    const active = this.active, room = Math.max(MIN_CROWD, MAX_GROUPS - active)
+    if (active > (e.type === 'tone' ? MAX_MUSIC : MAX_GROUPS + 24)) return
     if (e.type === 'chorus') this.chorus(e, room)
     else if (e.type === 'cheer') this.cheer(e, room)
     else this.tone(e)
@@ -246,14 +250,15 @@ export class Choir {
         const u = members === 1 ? 0 : (k + r()) / members
         return u < 0.5 ? { note: e.root, gain: 1 } : u < 0.8 ? { note: e.root - 12, gain: 1.15 } : u < 0.93 ? { note: e.root + 7, gain: 0.5 } : { note: e.root + 12, gain: 0.32 }
       })
-      const wide = n > 1 ? (i / (n - 1)) * 2 - 1 : 0
+      // 最前一排的传令官齐整而响亮，字音由他们咬清，气势由身后的人海托起
+      const herald = i === n >> 1 && members > 1 && e.distance < 0.6, wide = n > 1 ? (i / (n - 1)) * 2 - 1 : 0
       groups.push(new Group({
-        notes, frames, pitch: c.pitch, offset: members === 1 ? 0 : Math.abs(gauss(r)) * mix(0.016, 0.045, e.distance) + 0.0015 * i, tract: 1 + gauss(r) * 0.035,
-        pan: clamp(wide * mix(0.9, 0.55, e.distance) + gauss(r) * 0.1, -1, 1), spread: members === 1 ? 6 : 26, attack: 0.02, effort: 1, breath: 0.1, end: c.hold, endJitter: 0.2, fall: 0.17, vibrato: 9, body: false,
+        notes, frames, pitch: c.pitch, weight: herald ? 2.1 * mix(1, 0.6, e.distance) : 1, offset: members === 1 || herald ? 0 : Math.abs(gauss(r)) * mix(0.016, 0.045, e.distance) + 0.0015 * i, tract: 1 + gauss(r) * 0.035,
+        pan: herald ? 0 : clamp(wide * mix(0.9, 0.55, e.distance) + gauss(r) * 0.1, -1, 1), spread: members === 1 ? 6 : herald ? 13 : 26, attack: 0.02, effort: 1, breath: 0.1, end: c.hold, endJitter: 0.2, fall: 0.17, vibrato: 9, body: false,
       }, r, this.sr))
     }
-    const level = db(-15 * e.distance) * (0.6 + 0.4 * e.size) * 1.2 / Math.sqrt(n)
-    this.phrases.push(this.phrase(e.at, groups, c.duration + 1.4, level * (0.12 + 0.88 * near ** 1.3), level * mix(0.3, 0.85, e.distance), 750 + 15000 * near ** 2.2, false))
+    const level = db(-17 * e.distance) * (0.6 + 0.4 * e.size) * 0.45 / Math.sqrt(n)
+    this.phrases.push(this.phrase(e.at, groups, c.duration + 1.4, level * (0.12 + 0.88 * near ** 1.3), level * mix(0.17, 0.62, e.distance), 750 + 15000 * near ** 2.2, false))
   }
 
   private cheer(e: CheerEvent, room: number): void {
@@ -272,12 +277,15 @@ export class Choir {
         pitch.push([t, top - 4], [t + d * 0.25, top], [t + d * 0.65, top - 1], [t + d * 0.95, top - 6])
         t += d
       }
+      // 人潮从一侧涌向另一侧，两起两落
+      const side = n > 1 ? (i / (n - 1)) * 2 - 1 : 0, c1 = 0.75 + 0.3 * side + 0.25 * r(), c2 = c1 + long * (0.42 + 0.1 * r()), w1 = 0.5 + 0.2 * r(), w2 = 0.7 + 0.3 * r()
+      const swell = (t: number): number => 0.16 + 0.95 * Math.exp(-(((t - c1) / w1) ** 2)) + 0.8 * Math.exp(-(((t - c2) / w2) ** 2))
       groups.push(new Group({
-        notes: Array.from({ length: 4 }, () => ({ note: 53 + gauss(r) * 4.5, gain: 0.7 + 0.5 * r() })), frames: Float32Array.from(frames), pitch,
-        offset: 0.55 * r() ** 1.6, tract: 1.03 + gauss(r) * 0.05, pan: (i / Math.max(1, n - 1)) * 2 - 1, spread: 60, attack: 0.22, effort: 1, breath: 0.32, end: t * (0.75 + 0.25 * r()), endJitter: 0.4, fall: 0.5, vibrato: 0, body: false,
+        swell, notes: Array.from({ length: 4 }, () => ({ note: 53 + gauss(r) * 4.5, gain: 0.7 + 0.5 * r() })), frames: Float32Array.from(frames), pitch,
+        offset: 0.35 * r() ** 1.6, tract: 1.03 + gauss(r) * 0.05, pan: side, spread: 60, attack: 0.22, effort: 1, breath: 0.32, end: t * (0.75 + 0.25 * r()), endJitter: 0.4, fall: 0.5, vibrato: 0, body: false,
       }, r, this.sr))
     }
-    const level = mix(0.45, 1.05, e.strength) / Math.sqrt(n)
+    const level = mix(0.24, 0.72, e.strength) / Math.sqrt(n)
     this.phrases.push(this.phrase(e.at, groups, long + 5, level * 0.75, level * 0.6, 7000, false))
   }
 
@@ -288,11 +296,11 @@ export class Choir {
       groups.push(new Group({
         notes: Array.from({ length: string ? 4 : 4 }, () => ({ note: e.note, gain: 1 })), frames, pitch: e.bend ?? [[0, 0]],
         offset: 0.05 * r(), tract: 1 + gauss(r) * 0.03, pan: clamp(pan + (i / (count - 1) - 0.5) * 0.9, -1, 1), spread, attack: Math.max(0.02, e.attack), effort: e.bright, breath: string ? 0 : 0.05,
-        end: e.dur, endJitter: Math.min(0.15, e.dur * 0.1), fall: e.release / 4, vibrato: string ? 7 : 5, body: string,
+        end: Math.max(e.dur * 0.5, e.dur - e.release * 0.35), endJitter: Math.min(0.5, e.release * 0.2), fall: e.release / 2.6, vibrato: string ? 7 : 5, body: string,
       }, r, this.sr))
     }
     const level = e.gain / Math.sqrt(count), send = e.send ?? 0.4
-    this.phrases.push(this.phrase(e.at, groups, e.dur + e.release * 2.2 + 0.4, level, level * send, 9000, true, e.tag))
+    this.phrases.push(this.phrase(e.at, groups, e.dur + e.release * 2.6 + 0.4, level, level * send, 9000, true, e.tag))
   }
 
   private phrase(at: number, groups: Group[], length: number, dry: number, send: number, air: number, music: boolean, tag?: string): Phrase {

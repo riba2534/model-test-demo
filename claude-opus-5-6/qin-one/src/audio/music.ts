@@ -1,6 +1,6 @@
 /**
  * 生成式配乐。音高取自 D 宫五声（D E F♯ A B），变徵 G♯ 作经过色彩；
- * 同一组音换不同的主音就换了情绪，因此各状态之间可以在小节线上直接相接。
+ * 同一组音换不同的主音就换了情绪，因此各状态之间可以在小节线上直接相接。旋律均为本作原创，
  * 全曲只有一个动机：上行五度的一声「令」，再经变徵落回，各状态对它拆解、放慢或倒置
  */
 import type { ToneEvent } from './choir.ts'
@@ -31,7 +31,7 @@ type Tone = Omit<ToneEvent, 'type' | 'seed' | 'at' | 'tag'>
 const SCALE = [0, 2, 4, 7, 9]
 /** 五声音级转 MIDI，0 为 D4 */
 export const degree = (i: number): number => 62 + SCALE[((i % 5) + 5) % 5] + 12 * Math.floor(i / 5)
-const D2 = 38, E2 = 40, FS2 = 42, GS2 = 44, A2 = 45, B2 = 47, D3 = 50, E3 = 52, FS3 = 54, A3 = 57, B3 = 59, E1 = 28, A1 = 33, B1 = 35, D4 = 62, E4 = 64, FS4 = 66, GS4 = 68, A4 = 69, B4 = 71, D5 = 74, E5 = 76, FS5 = 78, A5 = 81
+const D2 = 38, E2 = 40, FS2 = 42, GS2 = 44, A2 = 45, B2 = 47, D3 = 50, E3 = 52, FS3 = 54, A3 = 57, B3 = 59, A1 = 33, B1 = 35, D4 = 62, E4 = 64, FS4 = 66, GS4 = 68, A4 = 69, B4 = 71, D5 = 74, E5 = 76, FS5 = 78, A5 = 81
 
 /** 主题：[拍位, 音高, 时值]。前句问，后句答 */
 const THEME: readonly (readonly [number, number, number])[][] = [
@@ -51,7 +51,7 @@ interface Bar {
   tone(beat: number, e: Tone): void
 }
 
-interface Section { bpm: number; beats: number; fade: number; compose(b: Bar): void }
+interface Section { bpm: number; beats: number; fade: number; level: number; compose(b: Bar): void }
 
 const hum = (note: number, dur: number, gain: number, vowels = 'mUoU', o: Partial<Tone> = {}): Tone => ({ timbre: 'hum', note, dur, gain, attack: dur * 0.35, release: dur * 0.35, bright: 0.32, vowels, send: 0.7, ...o })
 const bow = (note: number, dur: number, gain: number, o: Partial<Tone> = {}): Tone => ({ timbre: 'string', note, dur, gain, attack: dur * 0.3, release: dur * 0.3, bright: 0.35, send: 0.5, ...o })
@@ -59,9 +59,9 @@ const bow = (note: number, dur: number, gain: number, o: Partial<Tone> = {}): To
 const SECTIONS: Record<Exclude<MusicState, 'silent'>, Section> = {
   /** 天未亮：空五度的底，零星泛音，远处一声钟 */
   dawn: {
-    bpm: 58, beats: 3, fade: 3, compose(b) {
+    bpm: 58, beats: 3, fade: 3, level: 0.85, compose(b) {
       const { n, beat } = b, phrase = n % 8
-      if (n % 4 === 0) { b.tone(0, hum(E2, beat * 10, 0.17, 'mUU')); b.tone(0.8, hum(n % 8 ? A2 : B2, beat * 9, 0.11, 'mU')) }
+      if (n % 4 === 0) { b.tone(0, hum(E2, beat * 10, 0.17, 'mUm')); b.tone(0.8, hum(n % 8 ? A2 : B2, beat * 9, 0.11, 'mUm')) }
       if (n % 8 === 4) b.tone(0, bow(E3, beat * 9, 0.07, { bright: 0.2 }))
       if (phrase === 0) b.note('bell', E3, 0, 0.42, { send: 0.9 })
       else if (phrase === 5) b.note('bell', b.pick([B2, A2, D3]), 0, 0.3, { send: 0.9 })
@@ -76,12 +76,12 @@ const SECTIONS: Record<Exclude<MusicState, 'silent'>, Section> = {
   },
   /** 演示门部件：两个节奏型甲与乙，第三个声部奏出它们的「与、或、异或」 */
   gate: {
-    bpm: 92, beats: 4, fade: 1.6, compose(b) {
+    bpm: 92, beats: 4, fade: 1.6, level: 1.1, compose(b) {
       const { n, beat } = b, k = Math.floor(n / 4), root = [D3, B2, E3, A2][k % 4]
       const A = [0b10010010, 0b10100100, 0b10001010, 0b11001000][k % 4], B = [0b10101001, 0b01010010, 0b11000101, 0b10010110][Math.floor(n / 2) % 4]
       const gate = [A & B, A | B, A ^ B, ~(A & B) & 255][n % 4], on = (m: number, i: number): boolean => ((m >> (7 - i)) & 1) === 1
       const lo = [0, 7, 12, 7, 0, 5, 7, 12], hi = [0, 1, 3, 2, 4, 3, 1, 2], top = [4, 6, 5, 8, 7, 5, 6, 4], turn = Math.floor(b.r() * 3)
-      if (n % 4 === 0) { b.note('bell', root + 12, 0, 0.26, { send: 0.7 }); if (n) b.tone(0, hum(root - 12, beat * 14, 0.085, 'mU', { bright: 0.25 })) }
+      if (n % 4 === 0) { b.note('bell', root + 12, 0, 0.26, { send: 0.7 }); if (n) b.tone(0, hum(root - 12, beat * 14, 0.1, 'mUm', { bright: 0.25 })) }
       for (let i = 0; i < 8; i++) {
         const soft = i % 2 ? 0.75 : 1
         if (on(A, i)) b.note('qin', root + (lo[i] === 5 ? 7 : lo[i]) - (i === 0 ? 12 : 0), i / 2, 0.3 * soft, { dur: 0.5, pan: -0.35, send: 0.18 })
@@ -93,8 +93,8 @@ const SECTIONS: Record<Exclude<MusicState, 'silent'>, Section> = {
   },
   /** 统帅全军：低音逐级上行，主题由钟奏出，八小节为一层，层层抬高 */
   command: {
-    bpm: 76, beats: 4, fade: 2.2, compose(b) {
-      const { n, beat } = b, k = n % 8, bass = [E2, FS2, A2, B2, D3, B2, GS2, A2][k], lift = mix(0.75, 1.1, k / 7) * (n < 2 ? 0.75 : 1), second = n % 16 >= 8
+    bpm: 76, beats: 4, fade: 2.2, level: 0.95, compose(b) {
+      const { n, beat } = b, k = n % 8, bass = [E2, FS2, A2, B2, D3, B2, GS2, A2][k], lift = mix(0.58, 1.12, k / 7) * (n < 2 ? 0.75 : 1), second = n % 16 >= 8
       b.tone(0, bow(bass, beat * 3.6, 0.24 * lift, { attack: 0.35, release: 1.5, bright: 0.42 + 0.02 * k }))
       b.tone(0, bow(bass - 12, beat * 3.6, 0.2 * lift, { attack: 0.3, release: 1.4, bright: 0.36 }))
       if (n > 1) b.tone(0, hum([B2, D3, E3, FS3, FS3, E3, E3, E3][k], beat * 3.8, 0.17 * lift, k > 3 ? 'oao' : 'Uo', { attack: 0.7, release: 1.8, bright: 0.45 + 0.04 * k }))
@@ -112,7 +112,7 @@ const SECTIONS: Record<Exclude<MusicState, 'silent'>, Section> = {
   },
   /** 全速运行：三三二的固定音型，层次随时间加厚，每四十小节退潮一次再重新涨起 */
   run: {
-    bpm: 116, beats: 4, fade: 1.4, compose(b) {
+    bpm: 116, beats: 4, fade: 1.4, level: 0.95, compose(b) {
       const { n, beat } = b, cycle = n % 40, layer = n < 4 ? 0 : n < 8 ? 1 : cycle < 2 && n >= 40 ? 1 : cycle < 16 ? 2 : cycle < 30 ? 3 : cycle < 36 ? 4 : 1
       const h = Math.floor(n / 2) % 8, root = [E2, E2, D2, D2, A1, A1, B1, n % 32 > 23 ? GS2 - 12 : B1][h], fifth = root === GS2 - 12 ? root + 3 : root + 7
       const grid = [[0, 3, 6, 8, 11, 14], [0, 3, 6, 10, 12, 14], [0, 2, 6, 8, 11, 13]][Math.floor(n / 4) % 3], tones = [root + 12, fifth + 12, root + 24, root + 12, root + 24, fifth + 12]
@@ -136,7 +136,7 @@ const SECTIONS: Record<Exclude<MusicState, 'silent'>, Section> = {
   },
   /** 夜：火边的独奏。琴在低处走手，余下是呼吸 */
   night: {
-    bpm: 54, beats: 3, fade: 3, compose(b) {
+    bpm: 54, beats: 3, fade: 3, level: 0.85, compose(b) {
       const { n, beat } = b, k = n % 8
       if (n % 2 === 0) { b.tone(0, hum([B1 + 12, A2, FS2, B1 + 12][(n / 2) % 4], beat * 5.6, 0.15, 'mUm', { bright: 0.24 })); if (n % 4 === 2) b.tone(0.6, hum([D3, E3][(n >> 2) % 2], beat * 5, 0.075, 'mU', { bright: 0.22 })) }
       if (k === 6) b.tone(0, bow(FS2, beat * 5.5, 0.12, { bright: 0.22 }))
@@ -148,7 +148,7 @@ const SECTIONS: Record<Exclude<MusicState, 'silent'>, Section> = {
   },
   /** 算出来了：转到宫调，大三度第一次站稳，钟声逐级展开后归于平静 */
   result: {
-    bpm: 72, beats: 4, fade: 2.4, compose(b) {
+    bpm: 72, beats: 4, fade: 2.4, level: 0.9, compose(b) {
       const { n, beat } = b, k = n % 4, calm = clamp((n - 6) / 6), root = [D3, B2, E3, A2][k], g = mix(1, 0.62, calm)
       b.tone(0, bow(root - 12, beat * 4.1, 0.2 * g, { attack: 0.8, release: 1.8, bright: 0.38 })); b.tone(0, bow([A3, FS3, B3, E3][k], beat * 4.1, 0.12 * g, { attack: 1, release: 1.8, bright: 0.45 }))
       b.tone(0.2, hum([D3, D3, E3, E3][k], beat * 3.9, 0.15 * g, 'oaA', { attack: 0.9, release: 1.9, bright: 0.5 })); b.tone(0.2, hum([FS3, FS3, A3, A3][k], beat * 3.9, 0.11 * g, 'oaA', { attack: 1.1, release: 1.9, bright: 0.5 }))
@@ -163,14 +163,14 @@ const SECTIONS: Record<Exclude<MusicState, 'silent'>, Section> = {
   },
   /** 三日连珠：从一个低音开始，每小节叠上一个半音或三全音，所有声部极慢地上滑，像地面在离开 */
   syzygy: {
-    bpm: 60, beats: 4, fade: 2.5, compose(b) {
+    bpm: 60, beats: 4, fade: 2.5, level: 1, compose(b) {
       const { n, beat } = b, x = clamp(n / 14), stack = [E2, B1 + 12, 41, GS2 + 2, 48, FS3, 55, 61, 65, 70], voices = Math.min(3 + Math.floor(n / 2), 7)
       const rise = mix(0.4, 2.2, x), long = beat * 7.4
       if (n % 2 === 0) {
-        for (let i = 0; i < voices; i += 2) b.tone(i * 0.12, bow(stack[(i + (n >> 1)) % Math.min(stack.length, voices + 2)], long, 0.17 * mix(0.8, 1, x), { attack: 2, release: 3.4, bright: mix(0.28, 0.62, x), bend: [[0, 0], [long + 3, rise]], spread: mix(9, 26, x), pan: (i % 3 - 1) * 0.5 }))
-      } else for (let i = 1; i < voices; i += 2) b.tone(i * 0.12, hum(stack[(i + (n >> 1)) % Math.min(stack.length, voices + 2)], long, 0.16 * mix(0.75, 1.1, x), x < 0.35 ? 'mUU' : x < 0.7 ? 'Uoo' : 'oaa', { attack: 2.2, release: 3.4, bright: mix(0.3, 0.75, x), bend: [[0, 0], [long + 3, rise]], spread: mix(10, 34, x), pan: (i % 3 - 1) * 0.6 }))
-      if (n % 4 === 1) b.tone(0, bow(E1 + 12, beat * 15, 0.2, { attack: 5, release: 5, bright: 0.3, bend: [[0, 0], [beat * 17, 12]] })) // 贯穿的长滑音，一升就是八度
-      if (n > 5 && n % 2) b.tone(1, bow(b.pick([E5, 77, 75, 82]), beat * 5, 0.035 + 0.03 * x, { attack: 2.4, release: 2.6, bright: 0.7, spread: 18, send: 0.9 }))
+        for (let i = 0; i < voices; i += 2) b.tone(i * 0.12, bow(stack[(i + (n >> 1)) % Math.min(stack.length, voices + 2)], long, 0.29 * mix(0.75, 1, x), { attack: 2, release: 3.4, bright: mix(0.28, 0.62, x), bend: [[0, 0], [long + 3, rise]], spread: mix(9, 26, x), pan: (i % 3 - 1) * 0.5 }))
+      } else for (let i = 1; i < voices; i += 2) b.tone(i * 0.12, hum(stack[(i + (n >> 1)) % Math.min(stack.length, voices + 2)], long, 0.29 * mix(0.7, 1.1, x), x < 0.35 ? 'mUU' : x < 0.7 ? 'Uoo' : 'oaa', { attack: 2.2, release: 3.4, bright: mix(0.3, 0.75, x), bend: [[0, 0], [long + 3, rise]], spread: mix(10, 34, x), pan: (i % 3 - 1) * 0.6 }))
+      if (n % 4 === 1) b.tone(0, bow(E2, beat * 15, 0.32, { attack: 5, release: 5, bright: 0.3, bend: [[0, 0], [beat * 17, 12]] })) // 贯穿的长滑音，一升就是八度
+      if (n > 5 && n % 2) b.tone(1, bow(b.pick([E5, 77, 75, 82]), beat * 5, 0.06 + 0.05 * x, { attack: 2.4, release: 2.6, bright: 0.7, spread: 18, send: 0.9 }))
       if (n % 2 === 0) { b.note('bell', n % 4 ? 46 : E2, 0, 0.3 + 0.12 * x, { send: 0.8 }); if (n > 7) b.note('bell', 41 + 12, 2, 0.2, { send: 0.9, pan: 0.4 }) }
       // 心跳由缓渐急
       const beats = x < 0.35 ? [0] : x < 0.7 ? [0, 2] : [0, 1, 2, 3]
@@ -179,7 +179,7 @@ const SECTIONS: Record<Exclude<MusicState, 'silent'>, Section> = {
   },
   /** 散场：只剩一个音 */
   end: {
-    bpm: 40, beats: 3, fade: 5, compose(b) {
+    bpm: 40, beats: 3, fade: 5, level: 0.9, compose(b) {
       const { n } = b
       if (n === 0) b.tone(0, hum(E2, 9, 0.09, 'mUm', { bright: 0.2, release: 6 }))
       if (n === 0 || (n > 1 && n % 3 === 2)) b.note('qin', n % 9 === 8 ? B2 : E3, 0.2, 0.34, { shake: 22, send: 0.7, slide: n % 2 ? -2 : 0, tone: 2200 })
@@ -229,9 +229,9 @@ export class Composer {
     const pan = (style?: NoteStyle): NoteStyle => ({ ...style, pan: style?.pan ?? r() * 0.3 - 0.15 })
     s.compose({
       n: this.bar, beat, r, pick: l => l[Math.floor(r() * l.length)], chance: p => r() < p,
-      note: (i, p, b, g, style) => { const st = pan(style), v = g * (0.9 + 0.2 * r()); queue.push({ at: at(b, 0.014), late: 0.12, play: t => sink.note(i, p, t, v, st) }) },
-      hit: (name, b, g, style) => { const st = pan(style), v = g * (0.92 + 0.16 * r()); queue.push({ at: at(b, 0.008), late: 0.08, play: t => sink.hit(name, t, v, st) }) },
-      tone: (b, e) => queue.push({ at: at(b, 0.03), late: 2, play: t => sink.tone({ ...e, at: t, tag }) }),
+      note: (i, p, b, g, style) => { const st = pan(style), v = g * s.level * (0.9 + 0.2 * r()); queue.push({ at: at(b, 0.014), late: 0.12, play: t => sink.note(i, p, t, v, st) }) },
+      hit: (name, b, g, style) => { const st = pan(style), v = g * s.level * (0.92 + 0.16 * r()); queue.push({ at: at(b, 0.008), late: 0.08, play: t => sink.hit(name, t, v, st) }) },
+      tone: (b, e) => queue.push({ at: at(b, 0.03), late: 2, play: t => sink.tone({ ...e, gain: e.gain * s.level, at: t, tag }) }),
     })
     queue.sort((a, b) => a.at - b.at)
   }

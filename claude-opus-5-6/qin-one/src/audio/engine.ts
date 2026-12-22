@@ -13,9 +13,9 @@ interface Strip { tone: BiquadFilterNode; gain: GainNode; pan: StereoPannerNode;
 interface Shot extends NoteStyle { gain?: number; rate?: number; delay?: number; rank?: number }
 
 /** 各音色在力度 1、近处时的增益 */
-const LEVEL = { drum: db(-5), beat: [db(-9), db(-13), db(-12), db(-10), db(-15.5), db(-7)], bell: db(-13), horn: db(-10), sword: db(-15), flag: db(-14), scroll: db(-15), ui: { hover: db(-31), click: db(-20), confirm: db(-19), error: db(-19), type: db(-29) } }
+const LEVEL = { drum: db(-2.5), beat: [db(-7), db(-11), db(-10), db(-8), db(-14), db(-5)], bell: db(-12), horn: db(-9), sword: db(-10), flag: db(-8), scroll: db(-10), ui: { hover: db(-29), click: db(-18), confirm: db(-17), error: db(-17), type: db(-27) } }
 const NOTES: Record<Instrument, readonly number[]> = { bell: BELL_NOTES, qin: QIN_NOTES, harmonic: HARMONIC_NOTES, qing: QING_NOTES }
-const TRIM: Record<Instrument, number> = { bell: 0.5, qin: 0.5, harmonic: 0.42, qing: 0.5 }
+const TRIM: Record<Instrument, number> = { bell: 0.8, qin: 0.78, harmonic: 0.66, qing: 0.85 }
 const FULL_BAND = 18000
 
 export class Engine implements Sink {
@@ -25,7 +25,7 @@ export class Engine implements Sink {
   private readonly fx: Strip[]; private readonly score: Strip[]
   private readonly synth: AudioWorkletNode
   private readonly plain: GainNode; private readonly near: GainNode; private readonly volume: GainNode
-  private readonly music: GainNode; private readonly hall: GainNode; private readonly duck: GainNode; private readonly duckHall: GainNode
+  private readonly music: GainNode; private readonly hall: GainNode; private readonly duck: GainNode; private readonly duckHall: GainNode; private readonly beds: GainNode
   private readonly rooms: Record<'ir.near' | 'ir.plain' | 'ir.throng', ConvolverNode>
   private readonly recent = new Map<string, number>()
   private readonly sent: Record<Layer, number> = { wind: 0, flags: 0, hoof: 0, fire: 0, rumble: 0, crowd: 0 }
@@ -38,16 +38,16 @@ export class Engine implements Sink {
     const gain = (v = 1): GainNode => { const g = ctx.createGain(); g.gain.value = v; return g }
     const room = (): ConvolverNode => { const c = ctx.createConvolver(); c.normalize = false; return c }
     this.rooms = { 'ir.near': room(), 'ir.plain': room(), 'ir.throng': room() }
-    const output = new AudioWorkletNode(ctx, 'qin-output', { numberOfInputs: 1, numberOfOutputs: 1, outputChannelCount: [2], channelCount: 2, channelCountMode: 'explicit' })
+    const output = new AudioWorkletNode(ctx, 'output', { numberOfInputs: 1, numberOfOutputs: 1, outputChannelCount: [2], channelCount: 2, channelCountMode: 'explicit' })
     this.volume = gain(); output.connect(this.volume).connect(ctx.destination)
     const bus = gain(); bus.connect(output)
     this.near = gain(); this.near.connect(bus); this.near.connect(gain(0.16)).connect(this.rooms['ir.near']).connect(bus)
     this.plain = gain(); this.plain.connect(this.rooms['ir.plain']).connect(gain(0.85)).connect(bus)
-    this.music = gain(0.8); this.hall = gain(0.8); this.duck = gain(); this.duckHall = gain()
+    this.music = gain(0.8); this.hall = gain(0.8); this.duck = gain(); this.duckHall = gain(); this.beds = gain()
     this.music.connect(this.duck).connect(bus); this.hall.connect(this.duckHall).connect(this.plain)
-    this.synth = new AudioWorkletNode(ctx, 'qin-synth', { numberOfInputs: 0, numberOfOutputs: 5, outputChannelCount: [2, 2, 2, 2, 2] })
+    this.synth = new AudioWorkletNode(ctx, 'synth', { numberOfInputs: 0, numberOfOutputs: 5, outputChannelCount: [2, 2, 2, 2, 2] })
     this.synth.connect(this.rooms['ir.throng'], 0).connect(gain(0.72)).connect(bus)
-    this.synth.connect(bus, 1); this.synth.connect(this.plain, 2); this.synth.connect(this.music, 3); this.synth.connect(this.hall, 4)
+    this.synth.connect(this.beds, 1).connect(bus); this.synth.connect(this.plain, 2); this.synth.connect(this.music, 3); this.synth.connect(this.hall, 4)
     this.fx = this.strips(30, this.near, this.plain); this.score = this.strips(34, this.music, this.hall)
     this.composer = new Composer(this)
   }
@@ -120,8 +120,8 @@ export class Engine implements Sink {
 
   horn(kind: 'call' | 'answer' | 'alarm'): void {
     const g = LEVEL.horn
-    if (kind === 'answer') this.shot('horn.answer', { gain: g * 0.42, send: 1.3, tone: 1500, pan: this.r() < 0.5 ? -0.55 : 0.55, rank: 2 })
-    else this.shot(`horn.${kind}`, { gain: g * (kind === 'alarm' ? 0.85 : 1), send: 0.55, tone: 7000, pan: 0, rank: 2 })
+    if (kind === 'answer') this.shot('horn.answer', { gain: g * 0.24, send: 1.1, tone: 1500, pan: this.r() < 0.5 ? -0.55 : 0.55, rank: 2 })
+    else this.shot(`horn.${kind}`, { gain: g * (kind === 'alarm' ? 0.95 : 0.9), send: 0.55, tone: 7000, pan: 0, rank: 2 })
   }
 
   sword(): void { this.shot('sword', { gain: LEVEL.sword, send: 0.3, pan: 0.08 }) }
@@ -142,11 +142,11 @@ export class Engine implements Sink {
     this.post({ type: 'cheer', at, strength: s, seed: this.seed++ }); this.lower(at, 3, mix(0.85, 0.6, s))
   }
 
-  /** 人声响起时配乐让位 */
+  /** 人声响起时配乐与环境声让位 */
   private lower(at: number, seconds: number, to: number): void {
     const end = at + seconds
     if (end <= this.ducked) return
-    for (const g of [this.duck.gain, this.duckHall.gain]) {
+    for (const g of [this.duck.gain, this.duckHall.gain, this.beds.gain]) {
       if (this.ducked < at) g.cancelScheduledValues(at)
       g.setTargetAtTime(to, at, 0.08); g.setTargetAtTime(1, end, 0.6)
     }
@@ -157,7 +157,7 @@ export class Engine implements Sink {
 
   note(instrument: Instrument, pitch: number, at: number, gain: number, style?: NoteStyle): void { this.pitched(this.score, instrument, pitch, at, gain * TRIM[instrument], style ?? {}) }
   hit(name: string, at: number, gain: number, style?: NoteStyle & { rate?: number }): void { this.play(this.score, this.variant(name), at, gain, { ...style }) }
-  tone(e: Parameters<Sink['tone']>[0]): void { this.post({ type: 'tone', seed: this.seed++, ...e, gain: e.gain * 0.55 }) }
+  tone(e: Parameters<Sink['tone']>[0]): void { this.post({ type: 'tone', seed: this.seed++, ...e, gain: e.gain * 0.17 }) }
   release(tag: string, at: number, fade: number): void { this.post({ type: 'stop', at, tag, fade }) }
 
   /* ------------------------------------------------------------ 声轨 */

@@ -39,5 +39,5 @@ class Output extends AudioWorkletProcessor {
   }
 }
 
-registerProcessor('qin-synth', Synth)
-registerProcessor('qin-output', Output)
+registerProcessor('synth', Synth)
+registerProcessor('output', Output)

@@ -26,7 +26,8 @@ function renderBank(onClip: (name: string, clip: Clip) => void): Promise<void> {
  *
  * chorus 的 size 取 0–1（0 为一人，1 为全军），大于 1 时按人数取对数折算；
  * distance 取 0–1（0 在塔下，1 在阵列尽头），大于 1 时按米折算。
- * 返回值为从开口到余音落定的秒数，不含 delay 与混响。
+ * rumble 在 0.3 以下为远处震颤，0.3 起夹有地裂，0.7 起有巨石坠落（塔崩）。
+ * chorus 返回从开口到余音落定的秒数，不含 delay 与混响。
  */
 export function createSound(): Sound {
   const levels: Record<Layer, number> = { wind: 0, flags: 0, hoof: 0, fire: 0, rumble: 0, crowd: 0 }
