@@ -31,6 +31,8 @@ export const TRAPS: Record<number, string> = {
   3: '自检不符：演算军算错了',
   4: '自检不符：堆栈取出的次序不对',
   5: '自检不符：内存读回的旗与写入的不同',
+  6: '数目过大，摆不下',
+  7: '负数没有平方根',
 }
 
 export function faultText(word: number): string {

@@ -22,6 +22,7 @@ type Expr =
   | { t: 'idx'; n: string | null; i: Expr }
   | { t: 'bin'; op: string; a: Expr; b: Expr }
   | { t: 'call'; f: string; args: Expr[] }
+  | { t: 'pick'; c: Expr; a: Expr; b: Expr }
 
 type Stmt =
   | { t: 'let'; n: string; e: Expr | null }
@@ -41,7 +42,7 @@ const KEYWORDS: Record<string, string> = {
 
 function lex(src: string): Tok[] {
   const out: Tok[] = []
-  const re = /\s+|\/\/[^\n]*|(0x[0-9a-fA-F]+|\d+)|([\p{L}_][\p{L}\p{N}_]*)|(>>>=|<<=|>>=|>>>|<<|>>|<=|>=|==|!=|&&|\|\||[-+*\/%&|^]=|[-+*\/%&|^~!<>=(){}\[\],;])/uy
+  const re = /\s+|\/\/[^\n]*|(0x[0-9a-fA-F]+|\d+)|([\p{L}_][\p{L}\p{N}_]*)|(>>>=|<<=|>>=|>>>|<<|>>|<=|>=|==|!=|&&|\|\||[-+*\/%&|^]=|[-+*\/%&|^~!<>=(){}\[\],;?:])/uy
   let line = 1
   while (re.lastIndex < src.length) {
     const at = re.lastIndex, m = re.exec(src)
@@ -199,9 +200,13 @@ class Parser {
     return s
   }
 
-  private expr(min = 1): Expr {
+  private expr(min = 0): Expr {
     let a = this.unary()
     for (;;) {
+      if (min === 0 && this.eat('?')) {
+        const yes = this.expr(); this.need(':'); const no = this.expr()
+        return a.t === 'num' ? (a.v !== 0 ? yes : no) : { t: 'pick', c: a, a: yes, b: no }
+      }
       const op = this.cur.v, pr = this.cur.k === 'op' ? PREC[op] : undefined
       if (pr === undefined || pr < min) return a
       this.p++
@@ -246,12 +251,13 @@ const NEGATE: Record<string, string> = { '==': '!=', '!=': '==', '<': '>=', '>='
 const ALU: Record<string, Op> = { '+': Op.ADD, '-': Op.SUB, '&': Op.AND, '|': Op.OR, '^': Op.XOR, '<<': Op.SHL, '>>': Op.SAR, '>>>': Op.SHR }
 const isCompare = (op: string) => op in BRANCH || op === '&&' || op === '||'
 
-const hasCall = (e: Expr): boolean => e.t === 'call' || (e.t === 'idx' && hasCall(e.i)) || (e.t === 'bin' && (hasCall(e.a) || hasCall(e.b)))
+const hasCall = (e: Expr): boolean => e.t === 'call' || (e.t === 'pick' && (hasCall(e.c) || hasCall(e.a) || hasCall(e.b))) || (e.t === 'idx' && hasCall(e.i)) || (e.t === 'bin' && (hasCall(e.a) || hasCall(e.b)))
 /** 求值要占几个临时寄存器 */
 const demand = (e: Expr): number => {
   if (e.t === 'num' || e.t === 'var') return 1
   if (e.t === 'idx') return demand(e.i)
   if (e.t === 'call') return 3
+  if (e.t === 'pick') return Math.max(demand(e.c), demand(e.a), demand(e.b))
   const a = demand(e.a), b = e.b.t === 'num' && small(e.b.v) ? 0 : demand(e.b)
   return a === b ? a + 1 : Math.max(a, b)
 }
@@ -290,8 +296,8 @@ class FuncGen {
   private free(r: number): void { this.live.delete(r) }
 
   private slot(n: string): Imm {
-    if (this.globals.has(n)) return { sym: `g:${n}`, add: 0 }
     if (this.home.has(n)) return { sym: `v:${this.f.name}:${n}`, add: 0 }
+    if (this.globals.has(n)) return { sym: `g:${n}`, add: 0 }
     throw new Error(`「${this.f.name}」里没有交代过「${n}」`)
   }
   private homeReg(n: string): number { return this.home.get(n) ?? 0 }
@@ -320,7 +326,7 @@ class FuncGen {
       case 'var': {
         const h = this.homeReg(e.n)
         // 光写数组名就是它的首地址
-        if ((this.globals.get(e.n) ?? 0) > 0) { this.emit(Op.ADD, d, 0, 0, this.slot(e.n)); return }
+        if (!this.home.has(e.n) && (this.globals.get(e.n) ?? 0) > 0) { this.emit(Op.ADD, d, 0, 0, this.slot(e.n)); return }
         if (h > 0) { if (h !== d) this.emit(Op.ADD, d, h, 0, 0) } else this.emit(Op.LD, d, 0, 0, this.slot(e.n))
         return
       }
@@ -331,6 +337,17 @@ class FuncGen {
         return
       }
       case 'call': this.call(e, d); return
+      case 'pick': {
+        const no = this.label(), end = this.label(), held = temp && this.live.delete(d)
+        this.cond(e.c, null, no)
+        if (held) this.live.add(d)
+        this.into(e.a, d)
+        this.jump(end)
+        this.place(no)
+        this.into(e.b, d)
+        this.place(end)
+        return
+      }
       case 'bin': {
         if (isCompare(e.op)) {
           const yes = this.label(), end = this.label()
@@ -551,7 +568,7 @@ const callees = (f: Func): Set<string> => {
   const out = new Set<string>()
   const ex = (e: Expr | null): void => {
     if (!e) return
-    if (e.t === 'call') { out.add(e.f); e.args.forEach(ex) } else if (e.t === 'idx') ex(e.i); else if (e.t === 'bin') { ex(e.a); ex(e.b) }
+    if (e.t === 'call') { out.add(e.f); e.args.forEach(ex) } else if (e.t === 'idx') ex(e.i); else if (e.t === 'bin' || e.t === 'pick') { ex(e.a); ex(e.b); if (e.t === 'pick') ex(e.c) }
   }
   const st = (l: Stmt[]): void => l.forEach((s) => {
     if (s.t === 'let' || s.t === 'ret' || s.t === 'expr') ex(s.e)
@@ -575,6 +592,7 @@ function weigh(f: Func): { names: string[]; weight: Map<string, number> } {
     else if (e.t === 'idx') ex(e.i, w)
     else if (e.t === 'call') e.args.forEach((a) => ex(a, w))
     else if (e.t === 'bin') { ex(e.a, w); ex(e.b, w) }
+    else if (e.t === 'pick') { ex(e.c, w); ex(e.a, w * 0.6); ex(e.b, w * 0.6) }
   }
   const st = (l: Stmt[], w: number): void => l.forEach((s) => {
     if (s.t === 'let') { if (!names.includes(s.n)) names.push(s.n); if (s.e) { hit(s.n, w); ex(s.e, w) } }
@@ -630,7 +648,7 @@ export function compile(source: string, opt: CompileOptions): Program {
       const { names, weight } = weigh(f)
       const regs = [...HOMES].sort((p, q) => Number(busy.has(p)) - Number(busy.has(q)) || p - q)
       for (const n of names) home.set(n, 0)
-      const hot = names.filter((n) => (weight.get(n) ?? 0) > 2 && !sizes.has(n)).sort((p, q) => weight.get(q)! - weight.get(p)!).slice(0, 4)
+      const hot = names.filter((n) => (weight.get(n) ?? 0) > 2).sort((p, q) => weight.get(q)! - weight.get(p)!).slice(0, 4)
       hot.forEach((n, i) => home.set(n, regs[i]))
       used = hot.map((_, i) => regs[i])
     }

@@ -1,0 +1,5 @@
+export { buildChip } from './chip.ts'
+export { createMachine } from './machine.ts'
+export { EDICT_SAMPLES, compileEdict } from './edict.ts'
+export { STACK_DEPTH, REG_COUNT } from './isa.ts'
+export * from './types.ts'
