@@ -212,14 +212,14 @@ export function ear(): Clay {
 
 
 /** 全身距离场（不含耳、蹄壳与眼球） */
-export const { skin, skull } = (() => {
+export const skin: F3 = (() => {
   const b = body().build(), hc = head(), h = posed(hc.build(), hc.box, HEAD)
   const B = h.box
-  return { skull: h, skin: ((x, y, z) => {
+  return (x, y, z) => {
     const d = b(x, y, z)
     if (z < B[2] - 0.1 || y < B[1] - 0.1 || y > B[4] + 0.1) return d
     return smin(d, h.f(x, y, z), 0.035)
-  }) as F3 }
+  }
 })()
 
 /** 蹄壳：上小下大，前壁斜、蹄踵低。z 为球节中心 */

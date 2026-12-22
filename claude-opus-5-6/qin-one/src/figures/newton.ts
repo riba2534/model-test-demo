@@ -91,4 +91,4 @@ function parts(): Part[] {
   return list
 }
 
-export const newton = (): FigureDef => ({ kind: 'newton', lods: 2, parts: parts(), raws: [{ name: 'buttons', raw: buttons }], radius: 1.5 })
+export const newton = (): FigureDef => ({ lods: 2, parts: parts(), raws: [{ name: 'buttons', raw: buttons }], radius: 1.5 })

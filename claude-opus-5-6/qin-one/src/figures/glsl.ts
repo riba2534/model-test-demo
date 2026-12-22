@@ -663,7 +663,7 @@ void figureSurface(int mat, vec3 rest, vec3 restN, vec4 paint, FigureTint t, ino
       if(near&&paint.w<.5&&paint.y<.5&&rest.z>.03){ vec2 f=abs(vec2(abs(rest.x)-.134,rest.y-.905+(abs(rest.x)-.134)*.08))-vec2(.041,.0235), g=abs(vec2(rest.x-.105,rest.y-1.27-(rest.x-.105)*.12))-vec2(.026,.0085); float e=min(abs(max(f.x,f.y)),abs(max(g.x,g.y))); c*=mix(1.,.3,smoothstep(.0021,.0008,e)); s.ao*=mix(1.,.6,smoothstep(.006,.001,e)); } }
     #endif
     #if FIGURE_KIND == 5
-    if(mat==15){ c*=1.; s.rough=.78; float g=smoothstep(.5,.56,paint.w);
+    if(mat==15){ s.rough=.78; float g=smoothstep(.5,.56,paint.w);
       if(near&&rest.z>-.02&&rest.y>.8&&rest.y<.89){ vec2 q=vec2(abs(rest.x)-.166,rest.y-.845); float f=max(abs(q.x)-.052,abs(q.y)-.028), a=fwidth(f); g=max(g,smoothstep(.0055+a,.0055-a,abs(f+.0065))); float b=length(vec2(abs(q.x)-.03*step(.015,abs(q.x)),q.y)); g=max(g,smoothstep(.0062+a,.0062-a,b)); s.ao*=mix(1.,.45,smoothstep(.005,.0,abs(f-.002))); }
       if(g>0.){ float k=(rest.x+rest.y+rest.z)*620., f=near?finer(vec2(k*.16)):0.; c=mix(c,vec3(.46,.3,.095)*(1.-f*.45*(.5+.5*sin(k))),g); s.metal=.55*g; s.rough=mix(s.rough,.42,g); } }
     #endif
@@ -739,7 +739,7 @@ void figureSurface(int mat, vec3 rest, vec3 restN, vec4 paint, FigureTint t, ino
     vec3 c=vec3(.052,.03,.018); if(near){ float k=vnoise3(rest*160.); c*=.7+.6*k; float h0=.0006*vnoise3(rest*230.); N=relief(N,.0006*vnoise3((rest+rx)*230.)-h0,.0006*vnoise3((rest+ry)*230.)-h0); s.rough=(TROOP?.66:.5)+.25*k; }
     if(paint.z>.5){ c=vec3(.013,.011,.011)*(near?.8+.4*vnoise3(rest*300.):1.); s.rough=.4; }
     c=mix(c,vec3(.3,.215,.13),t.wear*smoothstep(.2,.0,at.y)*(.35+.6*grime)); s.albedo=c;
-  } else if(mat==6||mat==19){ // 青铜、钢
+  } else if(mat==6){ // 青铜
     vec3 c=mat==6?vec3(.62,.41,.17)*(TROOP?.6:1.):vec3(.56,.56,.55); float pat=0.; s.rough=.34;
     #if FIGURE_KIND == 3
     if(paint.y>.5){ // 剑身：青白带菱形暗纹

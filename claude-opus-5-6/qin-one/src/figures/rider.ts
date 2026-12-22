@@ -107,7 +107,7 @@ function riderParts(): Part[] {
   const list: Part[] = [], add = (p: Part) => list.push(p), base: V3 = [0, HEAD_Y, 0]
   // 脸与眉须取自步卒的第四张脸
   for (const p of GUISE.parts) if (['eye', 'whiskers', 'face', 'face1'].includes(p.name)) add(p)
-  add(plainHead({ tris: [0, 0, 20] }))
+  add(plainHead([0, 0, 20]))
   // 落到脸皮上，再抬起 d
   const face = GUISE.parts[0]!.f, on = (d: number, ...p: V3): V3 => { for (let i = 0; i < 8; i++) { const e = 0.001, k = face(...p) - d, n = unit([face(p[0] + e, p[1], p[2]) - face(p[0] - e, p[1], p[2]), face(p[0], p[1] + e, p[2]) - face(p[0], p[1] - e, p[2]), face(p[0], p[1], p[2] + e) - face(p[0], p[1], p[2] - e)]); p = [p[0] - n[0] * k, p[1] - n[1] * k, p[2] - n[2] * k] } return p }
   // 皮弁：贴头的圆帽，前低后高，缘口一道厚边，两侧垂耳系于颏下。着色器按 paint 画朱色梅花点
@@ -206,5 +206,5 @@ const HAND: V3 = [REIN.H[0] - 0.004, REIN.H[1] + SEAT[1] - 0.012, REIN.H[2] + SE
 /** 面部的不对称只作用于骑手的头 */
 const warp = ([x, y, z]: V3): V3 => { const [sx, sy, sz] = SEAT; if (y - sy < 1.5 || z < -0.17) return [x, y, z]; const q = GUISE.warp!([x - sx, y - sy, z - sz]); return [q[0] + sx, q[1] + sy, q[2] + sz] }
 export function rider(): FigureDef {
-  return { kind: 'rider', lods: 4, warp, parts: [...horseParts(), ...tackParts(), ...lifted(riderParts(), SEAT)], raws: [{ name: 'hair', raw: hair }, { name: 'eartips', raw: earTips }, { name: 'straps', raw: straps }, { name: 'trimmings', raw: trimmings }, { name: 'reins', raw: lod => reins(lod, HAND) }, { name: 'banner', raw: banner }], far, radius: 2.2 }
+  return { lods: 4, warp, parts: [...horseParts(), ...tackParts(), ...lifted(riderParts(), SEAT)], raws: [{ name: 'hair', raw: hair }, { name: 'eartips', raw: earTips }, { name: 'straps', raw: straps }, { name: 'trimmings', raw: trimmings }, { name: 'reins', raw: lod => reins(lod, HAND) }, { name: 'banner', raw: banner }], far, radius: 2.2 }
 }

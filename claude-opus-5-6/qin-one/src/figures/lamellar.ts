@@ -21,8 +21,8 @@ function settle(f: F3, cuts: readonly F3[], p: V3): V3 {
 type Sort = 0 | 1 | 2
 interface Row { /** 片内 (u, v) ∈ [-1, 1] → 曲面附近的点，v 向上 */ at: (u: number, v: number) => V3; w: number; h: number; sort: Sort; /** 压在外面的一端：1 上端、-1 下端 */ lip: 1 | -1; seed: number }
 
-/** 圆角矩形的轮廓 */
-const outline = (w: number, h: number, r: number, k: number): [number, number][] => { const o: [number, number][] = []; for (const [sx, sy, a0] of [[1, 1, 0], [-1, 1, 1], [-1, -1, 2], [1, -1, 3]] as const) for (let i = 0; i < k; i++) { const a = (a0 + (k === 1 ? 0.5 : i / (k - 1))) * Math.PI / 2, c = k === 1 ? 0.6 : 1; o.push([sx * (w - r) + Math.cos(a) * r * c, sy * (h - r) + Math.sin(a) * r * c]) } return o }
+/** 边长为 2 的圆角方片的轮廓 */
+const outline = (r: number, k: number): [number, number][] => { const o: [number, number][] = []; for (const [sx, sy, a0] of [[1, 1, 0], [-1, 1, 1], [-1, -1, 2], [1, -1, 3]] as const) for (let i = 0; i < k; i++) { const a = (a0 + (k === 1 ? 0.5 : i / (k - 1))) * Math.PI / 2, c = k === 1 ? 0.6 : 1; o.push([sx * (1 - r) + Math.cos(a) * r * c, sy * (1 - r) + Math.sin(a) * r * c]) } return o }
 
 function plate(out: Raw, f: F3, cuts: readonly F3[], row: Row, bone: BoneFn, fine: boolean): void {
   const c = row.at(0, 0)
@@ -30,17 +30,18 @@ function plate(out: Raw, f: F3, cuts: readonly F3[], row: Row, bone: BoneFn, fin
   const hw = row.w / 2, hh = row.h / 2, rig: [number, number, number] = [0, 0, 0], centre = settle(f, cuts, c), thick = 0.0024, jig = (n: number) => { const s = Math.sin(row.seed * 91.7 + n * 47.3) * 43758.5; return s - Math.floor(s) - 0.5 }
   bone(...centre, rig)
   const id = 1 + row.sort * 84 + Math.floor((jig(1) + 0.5) * 83), w8 = Math.round(rig[2] * 255), tilt = jig(2) * 0.0012, lift = jig(3) * 0.0007, spin = jig(4) * 0.03
+  // 片面离曲面的高度：压在外面的一端翘起一层，片面略拱
+  const rise = (u: number, v: number) => 0.0012 + 0.0046 * (0.5 + 0.5 * v * row.lip) + 0.0013 * u + tilt * u + lift + 0.0016 * (1 - u * u) * (1 - v * v)
   const put = (u: number, v: number, h: number, ao: number, lean: readonly [number, number] = [0, 0]): number => {
     const x = u + v * spin * hh / hw, y = v, p = settle(f, cuts, row.at(x, y)), n = grad(f, p)
-    // 压在外面的一端翘起一层，片面略拱
-    const out0 = 0.0012 + 0.0046 * (0.5 + 0.5 * v * row.lip) + 0.0013 * u + tilt * u + lift + 0.0016 * (1 - u * u) * (1 - v * v) + h
+    const out0 = rise(u, v) + h
     out.pos.push(p[0] + n[0] * out0, p[1] + n[1] * out0, p[2] + n[2] * out0)
     const q = row.at(x + 0.1, y), q2 = row.at(x, y + 0.1), a = [q[0] - row.at(x, y)[0], q[1] - row.at(x, y)[1], q[2] - row.at(x, y)[2]], b = [q2[0] - row.at(x, y)[0], q2[1] - row.at(x, y)[1], q2[2] - row.at(x, y)[2]], la = Math.hypot(...a) || 1, lb = Math.hypot(...b) || 1
-    const s = -0.0032 * u / hw * 1 + lean[0], t = -0.0032 * v / hh - row.lip * 0.0023 / hh + lean[1], m = [n[0] + a[0]! / la * -(-s) + b[0]! / lb * t, n[1] + a[1]! / la * s + b[1]! / lb * t, n[2] + a[2]! / la * s + b[2]! / lb * t]
+    const s = -0.0032 * u / hw + lean[0], t = -0.0032 * v / hh - row.lip * 0.0023 / hh + lean[1], m = [n[0] + a[0]! / la * s + b[0]! / lb * t, n[1] + a[1]! / la * s + b[1]! / lb * t, n[2] + a[2]! / la * s + b[2]! / lb * t]
     out.nor.push(...m); out.rig.push(rig[0], rig[1], w8, Mat.PLATE); out.paint.push(ao, Math.round((clamp(u, -1, 1) * 0.5 + 0.5) * 255), Math.round((clamp(v, -1, 1) * 0.5 + 0.5) * 255), id)
     return out.pos.length / 3 - 1
   }
-  const rim = outline(1, 1, 0.16, fine ? 3 : 1), n = rim.length, k = 1.4
+  const rim = outline(0.16, fine ? 3 : 1), n = rim.length, k = 1.4
   const base = rim.map(([u, v]) => put(u, v, -thick * 0.7, 120, [u * k * 1.3, v * k * 1.3])), top = rim.map(([u, v]) => put(u * (fine ? 0.985 : 0.97), v * (fine ? 0.985 : 0.97), thick * 0.45, 235, [u * k * 0.7, v * k * 0.7]))
   for (let i = 0; i < n; i++) { const j = (i + 1) % n; out.idx.push(base[i]!, base[j]!, top[j]!, base[i]!, top[j]!, top[i]!) }
   let last = top
@@ -48,35 +49,35 @@ function plate(out: Raw, f: F3, cuts: readonly F3[], row: Row, bone: BoneFn, fin
   if (fine) { const mid = put(0, 0, thick, 255); for (let i = 0; i < n; i++) out.idx.push(last[i]!, last[(i + 1) % n]!, mid) } else out.idx.push(last[0]!, last[1]!, last[2]!, last[0]!, last[2]!, last[3]!)
   if (!fine) return
   // 甲钉：小圆丘；甲带：凸起的一道
-  const bump = (u: number, v: number, ru: number, rv: number, h: number, m: number, seg: number, tint: number) => {
+  const bump = (u: number, v: number, ru: number, rv: number, h: number, m: number, seg: number) => {
     const o = out.pos.length / 3, p0 = settle(f, cuts, row.at(u, v)), nn = grad(f, p0), at = (a: number, b: number, up: number, spread: number) => {
-      const p = settle(f, cuts, row.at(u + a, v + b)), lv = 0.0012 + 0.0046 * (0.5 + 0.5 * v * row.lip) + 0.0013 * u + tilt * u + lift + 0.0016 * (1 - u * u) * (1 - v * v) + thick
+      const p = settle(f, cuts, row.at(u + a, v + b)), lv = rise(u, v) + thick
       out.pos.push(p[0] + nn[0] * (lv + up), p[1] + nn[1] * (lv + up), p[2] + nn[2] * (lv + up))
       const d = [p[0] - p0[0], p[1] - p0[1], p[2] - p0[2]], l = Math.hypot(...d) || 1; out.nor.push(nn[0] + d[0]! / l * spread, nn[1] + d[1]! / l * spread, nn[2] + d[2]! / l * spread)
-      out.rig.push(rig[0], rig[1], w8, m); out.paint.push(up > 0 ? 255 : 150, tint, Math.round(clamp(b / rv * 0.5 + 0.5, 0, 1) * 255), 0)
+      out.rig.push(rig[0], rig[1], w8, m); out.paint.push(up > 0 ? 255 : 150, 0, Math.round(clamp(b / rv * 0.5 + 0.5, 0, 1) * 255), 0)
     }
     for (let i = 0; i < seg; i++) { const a = i / seg * 6.2832; at(Math.cos(a) * ru, Math.sin(a) * rv, -0.0003, 1.6) }
     for (let i = 0; i < seg; i++) { const a = i / seg * 6.2832; at(Math.cos(a) * ru * 0.66, Math.sin(a) * rv * 0.78, h * 0.8, 0.6) }
     at(0, 0, h, 0)
     for (let i = 0; i < seg; i++) { const j = (i + 1) % seg; out.idx.push(o + i, o + j, o + seg + j, o + i, o + seg + j, o + seg + i, o + seg + i, o + seg + j, o + seg * 2) }
   }
-  const pin = (u: number, v: number) => { for (const q of cuts) if (q(...row.at(u, v)) < 0.006) return; bump(u, v, 0.0026 / hw, 0.0026 / hh, 0.0014, Mat.BRONZE, 6, 0) }
+  const pin = (u: number, v: number) => { for (const q of cuts) if (q(...row.at(u, v)) < 0.006) return; bump(u, v, 0.0026 / hw, 0.0026 / hh, 0.0014, Mat.BRONZE, 6) }
   pin(-0.62, 0.55); pin(0.62, 0.55); pin(-0.62, -0.42); pin(0.62, -0.42)
   for (const q of cuts) if (q(...row.at(0, 0.6)) < 0.004) return
-  if (row.sort === 0) { bump(-0.2, 0.52, 0.0019 / hw, 0.0058 / hh, 0.0016, Mat.CORD, 6, 0); bump(0.2, 0.52, 0.0019 / hw, 0.0058 / hh, 0.0016, Mat.CORD, 6, 0) }
-  else bump(0, 0.16, 0.0031 / hw, 0.0125 / hh, 0.0019, Mat.CORD, 8, 0)
+  if (row.sort === 0) { bump(-0.2, 0.52, 0.0019 / hw, 0.0058 / hh, 0.0016, Mat.CORD, 6); bump(0.2, 0.52, 0.0019 / hw, 0.0058 / hh, 0.0016, Mat.CORD, 6) }
+  else bump(0, 0.16, 0.0031 / hw, 0.0125 / hh, 0.0019, Mat.CORD, 8)
 }
 
-/** 沿一圈点的软包边 */
-function piping(out: Raw, pts: V3[], r: number, seg: number, mat: number, bone: BoneFn, closed = true): void {
+/** 沿一圈点的软包边，首尾相接 */
+function piping(out: Raw, pts: V3[], r: number, seg: number, mat: number, bone: BoneFn): void {
   const n = pts.length, o = out.pos.length / 3, rig: [number, number, number] = [0, 0, 0], c = pts.reduce((s, p) => [s[0] + p[0] / n, s[1] + p[1] / n, s[2] + p[2] / n] as V3, [0, 0, 0] as V3)
   for (let i = 0; i < n; i++) {
-    const p = pts[i]!, a = pts[closed ? (i + n - 1) % n : Math.max(0, i - 1)]!, b = pts[closed ? (i + 1) % n : Math.min(n - 1, i + 1)]!, T = [b[0] - a[0], b[1] - a[1], b[2] - a[2]], l = Math.hypot(...T) || 1, t = T.map(v => v / l)
+    const p = pts[i]!, a = pts[(i + n - 1) % n]!, b = pts[(i + 1) % n]!, T = [b[0] - a[0], b[1] - a[1], b[2] - a[2]], l = Math.hypot(...T) || 1, t = T.map(v => v / l)
     let u = [p[0] - c[0], p[1] - c[1], p[2] - c[2]]; const d = u[0]! * t[0]! + u[1]! * t[1]! + u[2]! * t[2]!; u = u.map((v, k) => v - t[k]! * d); const ul = Math.hypot(...u) || 1; u = u.map(v => v / ul)
     const w = [t[1]! * u[2]! - t[2]! * u[1]!, t[2]! * u[0]! - t[0]! * u[2]!, t[0]! * u[1]! - t[1]! * u[0]!]
     bone(...p, rig)
     for (let k = 0; k < seg; k++) { const q = k / seg * 6.2832, x = Math.cos(q), y = Math.sin(q); for (let e = 0; e < 3; e++) { out.pos.push(p[e]! + (u[e]! * x + w[e]! * y) * r); out.nor.push(u[e]! * x + w[e]! * y) } out.rig.push(rig[0], rig[1], Math.round(rig[2] * 255), mat); out.paint.push(235, 0, 0, 0) }
-    if (closed || i < n - 1) for (let k = 0; k < seg; k++) { const j = (i + 1) % n, k1 = (k + 1) % seg; out.idx.push(o + i * seg + k, o + j * seg + k, o + j * seg + k1, o + i * seg + k, o + j * seg + k1, o + i * seg + k1) }
+    for (let k = 0; k < seg; k++) { const j = (i + 1) % n, k1 = (k + 1) % seg; out.idx.push(o + i * seg + k, o + j * seg + k, o + j * seg + k1, o + i * seg + k, o + j * seg + k1, o + i * seg + k1) }
   }
 }
 /** 两个曲面的交线：绕 c 一周，方向由 e1、e2 张成 */

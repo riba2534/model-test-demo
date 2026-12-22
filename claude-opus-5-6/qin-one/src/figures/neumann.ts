@@ -101,4 +101,4 @@ function parts(): Part[] {
   return list
 }
 
-export const neumann = (): FigureDef => ({ kind: 'neumann', lods: 2, parts: parts(), raws: [{ name: 'cigar', raw: cigar }, { name: 'buttons', raw: buttons }], radius: 1.5 })
+export const neumann = (): FigureDef => ({ lods: 2, parts: parts(), raws: [{ name: 'cigar', raw: cigar }, { name: 'buttons', raw: buttons }], radius: 1.5 })

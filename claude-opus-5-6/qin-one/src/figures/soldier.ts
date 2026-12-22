@@ -213,5 +213,5 @@ export function soldier(): FigureDef {
   add({ name: 'leg2', mat: Mat.TROUSER, f: l2.build(), box: l2.box, h: 0.012, tris: [0, 0, 8], bone: legBone, pair: true })
   const s2 = new Clay().add(box([0.114, 0.04, 0.045], [0.043, 0.04, 0.135], 0.012, [6, 7, 0]))
   add({ name: 'shoe2', mat: Mat.LEATHER, f: s2.build(), box: s2.box, h: 0.012, tris: [0, 0, 8], bone: rigid(Bone.SHIN_L), pair: true })
-  return { kind: 'soldier', lods: 4, parts, raws: [{ name: 'flags', raw: lod => lod === 2 ? handFlags().raw(2) : null }], far: farSoldier, radius: 1.5 }
+  return { lods: 4, parts, raws: [{ name: 'flags', raw: lod => lod === 2 ? handFlags().raw(2) : null }], far: farSoldier, radius: 1.5 }
 }

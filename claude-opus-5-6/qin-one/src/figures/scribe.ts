@@ -12,7 +12,7 @@ import { Bone, Mat } from './types.ts'
 const G = -SIT // 站姿坐标里的地面高度
 const LIFT: V3 = [0, SIT, 0], P = POSES.scribe
 const sunk = (f: F3): F3 => (x, y, z) => f(x, y - SIT, z)
-const piece = (parts: Part[], cover: F3, raws: FigureDef['raws'] = []): FigureDef => ({ kind: 'scribe', lods: 2, parts: lifted(parts, LIFT), raws, cover: sunk(cover), radius: 1.3 })
+const piece = (parts: Part[], cover: F3, raws: FigureDef['raws'] = []): FigureDef => ({ lods: 2, parts: lifted(parts, LIFT), raws, cover: sunk(cover), radius: 1.3 })
 
 /** 遮蔽用的宽袖外形 */
 const sleeveHull = (p: ArmPose): Clay => new Clay().add(cap(mix3(p.S, p.E, 0.3), p.E, 0.05, 0.062)).add(cap(p.E, p.H, 0.062, 0.05), 0.03).add(cap([p.E[0], p.E[1] - 0.07, p.E[2]], [p.H[0], p.H[1] - 0.16, p.H[2]], 0.05, 0.05), 0.06)
@@ -82,7 +82,7 @@ function plain(): Part[] {
   const sc = scalp(hairline(0.076, 0.04)).add(ell([0, 0.135, -0.026], [0.03, 0.04, 0.042]), 0.008)
   const arms = [P.L, P.R].map((p, i) => wideSleeve(p, i ? -1 : 1, { name: i ? 'sleeveR' : 'sleeveL', drop: 0.17, tris: [0, 0, 28] }))
   return [
-    plainHead({ tris: [0, 0, 32] }), { name: 'scalp', mat: Mat.HAIR, f: sc.build(), box: sc.box, h: 0.008, tris: [0, 0, 26], at: headAt, bone: onHead, margin: 0.003 },
+    plainHead([0, 0, 32]), { name: 'scalp', mat: Mat.HAIR, f: sc.build(), box: sc.box, h: 0.008, tris: [0, 0, 26], at: headAt, bone: onHead, margin: 0.003 },
     { name: 'gown', mat: Mat.ROBE, f: up.build(), box: up.box, h: 0.0095, tris: [0, 0, 28], bone: onTorso }, { name: 'skirt', mat: Mat.ROBE, f: lo.build(), box: lo.box, h: 0.0125, tris: [0, 0, 60], bone: rigid(Bone.ROOT), margin: 0.012 },
     ...arms, { name: 'board', mat: Mat.BAMBOO, f: bd.build(), box: bd.box, h: 0.0062, tris: [0, 0, 12], bone: rigid(Bone.ROOT), eps: 0.003 },
   ]
@@ -98,4 +98,4 @@ function far(): Raw {
     shard([[-0.23, 0.29, 0.18], [0.27, 0.29, 0.18], [0.27, 0.26, 0.42]], Bone.ROOT, Mat.BAMBOO, [0, 1, 0.1]), shard([[-0.23, 0.29, 0.18], [0.27, 0.26, 0.42], [-0.23, 0.26, 0.42]], Bone.ROOT, Mat.BAMBOO, [0, 1, 0.1])])
 }
 
-export const scribe = (): FigureDef => ({ kind: 'scribe', lods: 4, parts: lifted(plain(), LIFT), raws: [], far, radius: 1.3 })
+export const scribe = (): FigureDef => ({ lods: 4, parts: lifted(plain(), LIFT), raws: [], far, radius: 1.3 })

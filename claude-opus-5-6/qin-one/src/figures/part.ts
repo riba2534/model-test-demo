@@ -2,7 +2,7 @@
 import type { Skin } from './cloth.ts'
 import { compact, polygonize, simplify, type Tri } from './mesh.ts'
 import { clamp, type Box, type F3, type V3 } from './sdf.ts'
-import { Bone, type FigureKind } from './types.ts'
+import { Bone } from './types.ts'
 
 /** [主骨骼, 次骨骼, 次骨骼权重 0–1] */
 type Rig = [number, number, number]
@@ -51,7 +51,6 @@ export const emptyRaw = (): Raw => ({ pos: [], nor: [], idx: [], rig: [], paint:
 export interface RawPart { name: string; raw: (lod: number) => Raw | null }
 
 export interface FigureDef {
-  kind: FigureKind
   lods: number
   parts: Part[]
   raws: RawPart[]

@@ -108,4 +108,4 @@ function parts(): Part[] {
   return list
 }
 
-export const officer = (): FigureDef => ({ kind: 'officer', lods: 2, parts: parts(), raws: [handFlags({ ...BIG, r: 1.35, nu: 22, nv: 14 }), { name: 'plumes', raw: plumes }, { name: 'cape', raw: cape }], radius: 2.2 })
+export const officer = (): FigureDef => ({ lods: 2, parts: parts(), raws: [handFlags({ ...BIG, r: 1.35, nu: 22, nv: 14 }), { name: 'plumes', raw: plumes }, { name: 'cape', raw: cape }], radius: 2.2 })

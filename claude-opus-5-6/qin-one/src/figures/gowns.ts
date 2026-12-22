@@ -33,8 +33,8 @@ export function lapSkin(seed: number): Skin {
   const { rows, cols, pos } = c
   for (let j = 0; j <= rows; j++) { const t = j / rows; for (let i = 0; i < cols; i++) { const a = i / cols * 6.283185, d = ((a - FLAP) % 6.283185 + 9.424778) % 6.283185 - 3.141593, k = d > 0 ? 0.0055 * (1 - smooth(0, 0.5, d)) * smooth(0.02, 0.15, t) : 0; if (k) { const o = (j * cols + i) * 3; pos[o + 1]! += k * 0.8; pos[o + 2]! += k * 0.6 } } }
   const s = sheet(c)
-  for (let j = 0; j <= rows; j++) for (let i = 0; i < cols; i++) { const q = (j * cols + i) * 4; s.ch[q + 3] = 0.5 + (j / rows - 0.925) * 1.1; s.ch[q + 2] = j / rows }
-  s.trims = lod => [band(c, u => [lerp(0.02, 0.985, u), FLAP], 60, 0.021, 0.003, [0, 0.5, 1], lod)]
+  for (let j = 0; j <= rows; j++) for (let i = 0; i < cols; i++) { const q = (j * cols + i) * 4; s.ch[q + 3] = 0.5 + (j / rows - 0.925) * 1.1 }
+  s.trims = lod => [band(c, u => [lerp(0.02, 0.985, u), FLAP], 60, 0.021, 0.003, lod)]
   return s
 }
 
@@ -59,8 +59,7 @@ export function broadSkin(p: ArmPose, side: 1 | -1, seed: number): Skin {
   const solid: F3 = (x, y, z) => Math.min(arm(x, y, z), lap(x, y, z) - 0.018, pad(x, y, z) - 0.004, web(x, y, z))
   const c = drape({ rows: 132, cols: 136, seed, pleats: 7, at, length: all * 1.08, pin: tS * 0.96, girth: t => 3.1416 * (3 * (tall(t) + wide(t)) - Math.sqrt((3 * tall(t) + wide(t)) * (tall(t) + 3 * wide(t)))) * lerp(1, 1.4, smooth(tS, tE + 0.1, t)), body: solid, gap: 0.005, soft: 1.3, seconds: 1.4 })
   const s = sheet(c), { rows, cols } = c
-  for (let j = 0; j <= rows; j++) for (let i = 0; i < cols; i++) { const q = (j * cols + i) * 4; s.ch[q + 2] = 0.3 }
   s.tri = { pos: s.tri.pos, idx: s.tri.idx.slice(0, Math.round(rows * 0.965) * cols * 6) }
-  s.trims = lod => [band(c, k => [0.955, k * 6.283185], 64, 0.0235, 0.0028, [0, 0.5, 1], lod, 4)]
+  s.trims = lod => [band(c, k => [0.955, k * 6.283185], 64, 0.0235, 0.0028, lod, 4)]
   return s
 }

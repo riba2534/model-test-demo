@@ -1,24 +1,19 @@
 /** 鼓手：赤帻、短褐、半臂，双手鼓槌 */
-import { armParts, FACE, hairline, headParts, HEAD_Y, limbBone, onHead, scalp } from './human.ts'
+import { armParts, FACE, hairline, headParts, limbBone, onHead, scalp } from './human.ts'
 import { skirtSkin } from './garments.ts'
 import { bodicePart, skirtHull } from './infantry.ts'
-import { join, rod, rigid, type FigureDef, type Part, type Raw } from './part.ts'
+import { mirrored, rod, rigid, type FigureDef, type Part, type Raw } from './part.ts'
 import { POSES } from './poses.ts'
-import { cap, Clay, ell, loft, mix3, ring, smooth, tube, type V3 } from './sdf.ts'
+import { cap, Clay, ell, loft, mix3, ring, smooth, tube, unit, type V3 } from './sdf.ts'
 import { bodyParts, goatee, moustache, skirtBone } from './soldier.ts'
 import { headAt, onTorso, TORSO, wider } from './tailor.ts'
 import { Bone, Mat } from './types.ts'
 
 const P = POSES.drummer.L, BODY = wider(TORSO, 0.006)
-const unit = (d: V3): V3 => { const l = Math.hypot(...d); return [d[0] / l, d[1] / l, d[2] / l] }
 /** 槌：握于拳中，沿 prop 伸出 0.42 米 */
 const U = unit(P.prop!), on = (t: number): V3 => [P.H[0] + U[0] * t, P.H[1] + U[1] * t, P.H[2] + U[2] * t]
 function stick(lod: number): Raw | null {
-  const g: [number, number, number] = [Bone.FLAG_L, Bone.FLAG_L, 0], one = rod(on(-0.1), on(0.36), t => 0.0118 - 0.002 * t, lod ? 5 : 10, lod ? 1 : 4, g, Mat.WOOD, true), n = one.pos.length / 3
-  const m = { pos: one.pos.map((v, i) => i % 3 ? v : -v), nor: one.nor.map((v, i) => i % 3 ? v : -v), rig: one.rig.map((v, i) => i % 4 < 2 ? Bone.FLAG_R : v), paint: one.paint.slice(), idx: [] as number[] }
-  for (let i = 0; i < one.idx.length; i += 3) m.idx.push(one.idx[i]!, one.idx[i + 2]!, one.idx[i + 1]!)
-  void n
-  return join([one, m])
+  return mirrored(rod(on(-0.1), on(0.36), t => 0.0118 - 0.002 * t, lod ? 5 : 10, lod ? 1 : 4, [Bone.FLAG_L, Bone.FLAG_L, 0], Mat.WOOD, true))
 }
 
 function headcloth(): { wrap: Clay; tails: Clay } {
@@ -65,8 +60,7 @@ function parts(): Part[] {
   const tie = new Clay().add(tube([on(0.312), on(0.318)], 0.021)).add(tube([on(-0.09), [on(-0.09)[0] + 0.004, on(-0.09)[1] - 0.06, on(-0.09)[2] - 0.004], [on(-0.09)[0] - 0.004, on(-0.09)[1] - 0.13, on(-0.09)[2]]], [0.004, 0.007, 0.0095]))
   add({ name: 'tassel', mat: Mat.CORD, f: tie.build(), box: tie.box, h: 0.0036, tris: [200, 12], bone: rigid(Bone.FLAG_L), pair: true, margin: 0.002 })
   for (const p of bodyParts()) if (p.name === 'legs' || p.name === 'shoe') add({ ...p, tris: p.name === 'legs' ? [620, 60] : [330, 24] })
-  void HEAD_Y
   return list
 }
 
-export const drummer = (): FigureDef => ({ kind: 'drummer', lods: 2, parts: parts(), raws: [{ name: 'sticks', raw: stick }], radius: 1.6 })
+export const drummer = (): FigureDef => ({ lods: 2, parts: parts(), raws: [{ name: 'sticks', raw: stick }], radius: 1.6 })

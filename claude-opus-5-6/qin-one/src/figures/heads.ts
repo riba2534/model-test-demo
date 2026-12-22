@@ -118,7 +118,7 @@ const aged = (r: Raw, gray: number): Raw => { if (gray) for (let i = 1; i < r.pa
 /** 文吏的头：随坐姿下沉 */
 export function sage(i: number): FigureDef {
   const d = head(SAGES[i]!), w = d.warp!
-  return { ...d, kind: 'scribe', parts: lifted(d.parts, [0, SIT, 0]), warp: p => { const q = w([p[0], p[1] - SIT, p[2]]); return [q[0], q[1] + SIT, q[2]] } }
+  return { ...d, parts: lifted(d.parts, [0, SIT, 0]), warp: p => { const q = w([p[0], p[1] - SIT, p[2]]); return [q[0], q[1] + SIT, q[2]] } }
 }
 export function head(h: HeadSpec): FigureDef {
   const f: Face = { ...FACE, ...h.face }, at = h.at ?? [0, 0, 0], parts: Part[] = headParts(f, { tris: [2600, 260], fine: true }), add = (p: Part) => parts.push(p), back = h.style === 'plait'
@@ -192,5 +192,5 @@ export function head(h: HeadSpec): FigureDef {
   const all = whiskers(h, f)
   add({ name: 'whiskers', mat: Mat.HAIR, f: () => 1, box: [0, 0, 0, 0, 0, 0], h: 1, tris: [], solid: false, bone: onHead, ao: 0.6, raw: lod => { const r = lod < 0 ? grow(skin, [...all, fringe, loose], base, h.seed) : lod === 0 ? grow(skin, all.filter((_, k) => k !== 1), base, h.seed, 0.3, 2.3) : lod === 1 && h.tache ? grow(skin, all.slice(2), base, h.seed, 0.045, 9) : null; return r && aged(r, h.gray ?? 0) } })
   const s = h.skew * 0.0016, warp = (p: V3): V3 => { const y = p[1] - HEAD_Y, k = smooth(-0.16, -0.06, y); return [p[0] + k * s * (Math.sin(y * 22 + h.seed) - 0.6 * smooth(-0.03, -0.09, y)) * 1.4, p[1] + k * s * p[0] * 14 * smooth(0.0, 0.05, p[2]), p[2] + k * s * p[0] * 9] }
-  return { kind: 'soldier', lods: 2, parts, raws: [], radius: 0.4, warp }
+  return { lods: 2, parts, raws: [], radius: 0.4, warp }
 }

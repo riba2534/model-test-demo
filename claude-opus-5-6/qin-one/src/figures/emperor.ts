@@ -151,4 +151,4 @@ function parts(): Part[] {
   return list
 }
 
-export const emperor = (): FigureDef => ({ kind: 'emperor', lods: 2, parts: parts(), raws: [{ name: 'strings', raw: strings }, { name: 'sword', raw: sword }], radius: 1.8 })
+export const emperor = (): FigureDef => ({ lods: 2, parts: parts(), raws: [{ name: 'strings', raw: strings }, { name: 'sword', raw: sword }], radius: 1.8 })

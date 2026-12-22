@@ -24,8 +24,8 @@ export function skirtSkin(seed: number, armored: F3 | null): Skin {
   // 外襟压在内襟上，边缘处高出一层
   for (let j = 0; j <= rows; j++) { const t = j / rows, a0 = FLAP - 0.12 * t; for (let i = 0; i < cols; i++) { const a = i / cols * 6.283185, d = ((a - a0) % 6.283185 + 9.424778) % 6.283185 - 3.141593, k = d > 0 ? 0.0055 * (1 - smooth(0, 0.7, d)) * smooth(0.02, 0.15, t) : 0; if (k) { const o = (j * cols + i) * 3, l = Math.hypot(pos[o]!, pos[o + 2]!); pos[o]! += pos[o]! / l * k; pos[o + 2]! += pos[o + 2]! / l * k } } }
   const s = sheet(c)
-  for (let j = 0; j <= rows; j++) for (let i = 0; i < cols; i++) { const q = (j * cols + i) * 4; s.ch[q + 3] = 0.5 + (j / rows - 0.956) * 1.1; s.ch[q + 2] = j / rows }
-  s.trims = lod => [band(c, u => [lerp(armored ? 0.3 : 0.01, 0.985, u), FLAP - 0.12 * u], 56, 0.013, 0.0032, [0, 0.5, 1], lod)]
+  for (let j = 0; j <= rows; j++) for (let i = 0; i < cols; i++) { const q = (j * cols + i) * 4; s.ch[q + 3] = 0.5 + (j / rows - 0.956) * 1.1 }
+  s.trims = lod => [band(c, u => [lerp(armored ? 0.3 : 0.01, 0.985, u), FLAP - 0.12 * u], 56, 0.013, 0.0032, lod)]
   return s
 }
 
@@ -42,7 +42,7 @@ export function bodiceSkin(seed: number): Skin {
   const gone = (v: number) => { const j = Math.floor(v / cols), a = Math.abs((((v % cols) / cols * 6.283185 + 3.141593) % 6.283185) - 3.141593); return a < 1.25 && j / rows < edge(Math.max(a, 0.004)) - 0.004 }, I: number[] = []
   for (let k = 0; k < s.tri.idx.length; k += 3) { const [x, y, z] = [s.tri.idx[k]!, s.tri.idx[k + 1]!, s.tri.idx[k + 2]!]; if (!(gone(x) && gone(y) && gone(z))) I.push(x, y, z) }
   s.tri = { pos: s.tri.pos, idx: Uint32Array.from(I) }
-  s.trims = lod => [band(c, u => collar(-1)(u * 0.645), 60, 0.0195, 0.0035, [0, 0.5, 1], lod), band(c, collar(1), 90, 0.021, 0.0075, [0, 0.5, 1], lod)]
+  s.trims = lod => [band(c, u => collar(-1)(u * 0.645), 60, 0.0195, 0.0035, lod), band(c, collar(1), 90, 0.021, 0.0075, lod)]
   return s
 }
 
@@ -63,9 +63,8 @@ export function sleeveSkin(seed: number): Skin {
   const arm = new Clay().add(cap([0.06, 1.4, -0.012], [0.172, 1.391, -0.012], 0.045, 0.049)).add(cap([0.172, 1.391, -0.012], J.elbow, 0.049, 0.043), 0.02).add(cap(J.elbow, WRIST, 0.044, 0.034), 0.02).build()
   const c = drape({ rows: 160, cols: 104, seed, pleats: 7, at, length: all * 1.075, girth: t => 6.2832 * (t < 0.2 ? lerp(0.051, 0.064, smooth(0, 0.2, t)) : lerp(0.068, 0.0525, smooth(0.34, 1, t))), body: arm, gap: 0.005, hold: true, soft: 1.2, seconds: 1.3 })
   const s = sheet(c), { rows, cols } = c
-  for (let j = 0; j <= rows; j++) for (let i = 0; i < cols; i++) { const q = (j * cols + i) * 4; s.ch[q + 2] = 0.3 }
   // 袖口的缘边，袖身收在它底下
   s.tri = { pos: s.tri.pos, idx: s.tri.idx.slice(0, Math.round(rows * 0.972) * cols * 6) }
-  s.trims = lod => [band(c, u => [0.962, u * 6.283185], 48, 0.0175, 0.0026, [0, 0.5, 1], lod, 4)]
+  s.trims = lod => [band(c, u => [0.962, u * 6.283185], 48, 0.0175, 0.0026, lod, 4)]
   return s
 }

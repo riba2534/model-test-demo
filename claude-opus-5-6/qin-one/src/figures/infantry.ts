@@ -13,7 +13,7 @@ import { box, cap, Clay, ell, loft, mix3, smooth, type F3 } from './sdf.ts'
 import { armBone, chest, COLLAR, fistParts, handFlags, lapel, legBone, shoe, skirtBone, torsoBone, trousers, YOKE } from './soldier.ts'
 import { Bone, Mat } from './types.ts'
 
-const def = (parts: Part[], raws: FigureDef['raws'] = []): FigureDef => ({ kind: 'soldier', lods: 2, parts, raws, radius: 1.5 })
+const def = (parts: Part[], raws: FigureDef['raws'] = []): FigureDef => ({ lods: 2, parts, raws, radius: 1.5 })
 const flip = (s: Skin): Skin => { const m = (v: ArrayLike<number>) => Float64Array.from(v, (q, i) => i % 3 ? q : -q), idx = s.tri.idx.slice(); for (let i = 0; i < idx.length; i += 3) { const t = idx[i + 1]!; idx[i + 1] = idx[i + 2]!; idx[i + 2] = t } return { tri: { pos: m(s.tri.pos), idx }, nor: m(s.nor), ch: s.ch, trims: lod => s.trims?.(lod).map(flip) ?? [] } }
 const RIGHT = new Map<number, number>([[Bone.ARM_L, Bone.ARM_R], [Bone.FORE_L, Bone.FORE_R]])
 /** 两臂各按自己一侧取骨骼 */

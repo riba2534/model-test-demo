@@ -147,7 +147,7 @@ function normals(t: Tri): Float64Array {
 }
 
 /** 缝在布上的一条镶边：path 给出 [t, a]（t 可小于 0，沿上缘续出），half 为半宽，thick 为厚 */
-export function band(c: Cloth, path: (s: number) => readonly [number, number], n: number, half: number, thick: number, ch: readonly [number, number, number], lod = -1, blur = 5): Skin {
+export function band(c: Cloth, path: (s: number) => readonly [number, number], n: number, half: number, thick: number, lod = -1, blur = 5): Skin {
   // 越粗的级段数越少，并垫高一些，免得陷进简化后的底布
   n = Math.max(6, Math.round(n * [1, 0.5, 0.2][lod + 1]!)); thick += [0, 0.0015, 0.004][lod + 1]!
   const { pos, rows, cols } = c, at = (t: number, a: number): V3 => {
@@ -175,7 +175,7 @@ export function band(c: Cloth, path: (s: number) => readonly [number, number], n
   const P: number[] = [], C: number[] = [], I: number[] = [], prof: [number, number][] = lod > 0 ? [[-1, -0.6], [-0.85, 1], [0.85, 1], [1, -0.6]] : lod === 0 ? [[-1, -0.6], [-0.92, 0.9], [0, 1.05], [0.92, 0.9], [1, -0.6]] : [[-1, -0.6], [-0.96, 0.7], [-0.8, 1], [0, 1.08], [0.8, 1], [0.96, 0.7], [1, -0.6]], m = prof.length
   for (let i = 0; i <= n; i++) {
     const { p, N, S } = F[i]!
-    for (const [w, h] of prof) { for (let e = 0; e < 3; e++) P.push(p[e]! + S[e]! * w * half + N[e]! * sign * (h > 0 ? raised[i]! + h * thick : h * thick)); C.push(0, ...ch) }
+    for (const [w, h] of prof) { for (let e = 0; e < 3; e++) P.push(p[e]! + S[e]! * w * half + N[e]! * sign * (h > 0 ? raised[i]! + h * thick : h * thick)); C.push(0, 0, 0.5, 1) }
     if (i < n) for (let k = 0; k < m - 1; k++) { const o = i * m + k; I.push(o, o + 1, o + m + 1, o, o + m + 1, o + m) }
   }
   const tri: Tri = { pos: Float64Array.from(P), idx: Uint32Array.from(I) }, nor = normals(tri), mid = ((n >> 1) * m + (m >> 1)) * 3, N = F[n >> 1]!.N
