@@ -1,20 +1,19 @@
 /** 信号官：鹖冠双羽、鱼鳞彩甲、朱红披风，双手各执一面大旗 */
+import { CUIRASS, opened, ribs } from './armor.ts'
+import { BIG, J } from './joints.ts'
 import { FACE, hairline, headParts, HEAD_Y, onHead, scalp } from './human.ts'
 import { emptyRaw, faced, rigid, type FigureDef, type Part, type Raw } from './part.ts'
 import { ball, box, cap, Clay, ell, loft, ring, smax, smooth, tube, type V3 } from './sdf.ts'
-import { bodyParts, CUIRASS, fistParts, goatee, handFlags, J, moustache, pauldron, POLE, skirt, skirtBone, torsoBone } from './soldier.ts'
+import { bodyParts, fistParts, goatee, handFlags, moustache, pauldron, skirt, skirtBone, torsoBone } from './soldier.ts'
 import { chinCord, headAt, onTorso } from './tailor.ts'
 import { Bone, Mat } from './types.ts'
 
-/** 大旗：杆自足侧直到头顶上方，与着色器 FLAG_* 一致 */
-export const BIG = { x: POLE.x, z: POLE.z, y0: 0.42, y1: 2.24, w: 0.96, h: 0.68 }
 
 /** 甲身前襟下垂成尖角 */
 const HEM = (x: number, z: number) => z > 0 ? 0.735 + Math.abs(x) * 1.15 : 0.9
 function scales(): Clay {
   const c = new Clay().add(loft([[0.7, 0.215, 0.176, 0.004], ...CUIRASS.slice(1)], 0.006))
-  c.shape((x, y, z, d) => d - 0.006 * Math.exp(-(((Math.abs(x) - 0.075) / 0.06) ** 2) - ((y - 1.29) / 0.09) ** 2) * (z > 0 ? 1 : 0.8))
-  c.sub(ell([0, 1.49, 0.012], [0.083, 0.075, 0.088]), 0.006).sub(ell([0, 1.475, 0.1], [0.062, 0.062, 0.06]), 0.012).sub(ball([0.262, 1.385, -0.012], 0.098), 0.008, true)
+  opened(c.shape((x, y, z, d) => d - ribs(x, y, z)))
   return c.shape((x, y, z, d) => smax(d, (HEM(x, z) - y) * 0.66, 0.005))
 }
 
@@ -85,8 +84,8 @@ function parts(): Part[] {
   add({ name: 'moustache', mat: Mat.HAIR, f: mo.build(), box: mo.box, h: 0.0015, tris: [260, 14], at: headAt, bone: onHead, margin: 0.001, eps: 0.0006 })
   add({ name: 'goatee', mat: Mat.HAIR, f: go.build(), box: go.box, h: 0.0016, tris: [160, 12], at: headAt, bone: onHead, margin: 0.001 })
   // 衣、裤、履沿用步卒，近观加密；甲换成鱼鳞甲
-  const near: Record<string, number> = { skirt: 1700, sleeve: 560, lapelL: 320, lapelR: 320, legs: 420, shoe: 260, hook: 200, belt: 320 }
-  for (const p of bodyParts()) { if (!p.tris[0] || p.name === 'cuirass' || p.name === 'pauldron' || p.name === 'skirt') continue; add({ ...p, tris: [near[p.name] ?? p.tris[0], p.tris[1] ?? 0] }) }
+  const near: Record<string, number> = { sleeve: 560, lapelL: 320, lapelR: 320, legs: 420, shoe: 260, hook: 200, belt: 320 }
+  for (const p of bodyParts()) add({ ...p, tris: [near[p.name] ?? p.tris[0]!, p.tris[1]!] })
   const cu = scales()
   add({ name: 'cuirass', mat: Mat.ARMOR, f: cu.build(), box: cu.box, h: 0.0072, tris: [1700, 230], bone: torsoBone, paint: (x, y, z, p) => { p[2] = 0.5 + (HEM(x, z) * 0.66 + 0.024 - y * 0.66) * 6 } })
   const pa = pauldron()
@@ -109,4 +108,4 @@ function parts(): Part[] {
   return list
 }
 
-export const officer = (): FigureDef => ({ kind: 'officer', lods: 2, parts: parts(), raws: [handFlags({ ...BIG, r: 1.35, nu: 22, nv: 14 }), { name: 'plumes', raw: plumes }, { name: 'cape', raw: cape }], radius: 2.2 })
+export const officer = (): FigureDef => ({ lods: 2, parts: parts(), raws: [handFlags({ ...BIG, r: 1.35, nu: 22, nv: 14 }), { name: 'plumes', raw: plumes }, { name: 'cape', raw: cape }], radius: 2.2 })

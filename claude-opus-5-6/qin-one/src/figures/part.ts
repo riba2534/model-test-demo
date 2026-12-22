@@ -1,7 +1,8 @@
 /** 部件：一块材质单一的曲面。人物由若干相互穿插的部件拼成，看不见的内侧在简化前剔除 */
+import type { Skin } from './cloth.ts'
 import { compact, polygonize, simplify, type Tri } from './mesh.ts'
 import { clamp, type Box, type F3, type V3 } from './sdf.ts'
-import { Bone, type FigureKind } from './types.ts'
+import { Bone } from './types.ts'
 
 /** [主骨骼, 次骨骼, 次骨骼权重 0–1] */
 type Rig = [number, number, number]
@@ -16,6 +17,8 @@ export interface Part {
   h: number
   /** 各级 LOD 的三角形预算（成对部件为单侧），0 为该级不出现 */
   tris: readonly number[]
+  /** 特写级的步长与三角形预算，不写则沿用第 0 级，tris 为 0 则该级不出现。f 可以换成更细致的距离场 */
+  fine?: { h: number; tris: number; f?: F3; eps?: number }
   bone: BoneFn
   /** 附加通道 [g, b, a]，0–1 */
   paint?: (x: number, y: number, z: number, out: [number, number, number]) => void
@@ -31,23 +34,33 @@ export interface Part {
   eps?: number | undefined
   /** 环境光遮蔽的强度 */
   ao?: number
+  /** 布料等直接给出高模的部件：各级由它简化而来。f 与 box 只是它的近似外形，供遮蔽用；drop 为负处剔除 */
+  shell?: () => Skin
+  drop?: F3
+  /** 直接给出几何的部件，如甲片、须发。lod 为 -1 时是特写级；遮蔽与所给的值相乘 */
+  raw?: (lod: number) => Raw | null
 }
 
 export interface Raw { pos: number[]; nor: number[]; idx: number[]; rig: number[]; paint: number[] }
+/** 一个部件的雕刻结果 */
+export interface PartShots { fine: Raw | null; lods: (Raw | null)[] }
 type Loose = { [K in keyof Raw]: ArrayLike<number> }
 export const emptyRaw = (): Raw => ({ pos: [], nor: [], idx: [], rig: [], paint: [] })
 
-/** 直接给出几何的部件：旗、杆、缨带等 */
+/** 直接给出几何的部件：旗、杆、缨带等。lod 为 -1 时是特写级 */
 export interface RawPart { name: string; raw: (lod: number) => Raw | null }
 
 export interface FigureDef {
-  kind: FigureKind
   lods: number
   parts: Part[]
   raws: RawPart[]
   /** 最远一级的手工简模 */
   far?: () => Raw
   radius: number
+  /** 穿在别的件之下时，外层的近似外形，只用来算遮蔽 */
+  cover?: F3
+  /** 雕好后对全体顶点的微小位移，如面部的不对称 */
+  warp?: (p: V3) => V3
 }
 
 const SWAP = new Map<number, number>([
@@ -66,10 +79,10 @@ export const lifted = (parts: Part[], d: V3): Part[] => parts.map(p => {
 const pack = (n: number) => Math.round(clamp(n, 0, 1) * 255)
 
 /** 场景距离：所有实体部件的并 */
-function sceneOf(def: FigureDef): F3 {
-  const S = def.parts.filter(p => p.solid !== false).map(p => { const b = p.box, a = p.at ?? [0, 0, 0]; return { f: p.f, pair: !!p.pair, a, cx: (b[0] + b[3]) / 2, cy: (b[1] + b[4]) / 2, cz: (b[2] + b[5]) / 2, hx: (b[3] - b[0]) / 2, hy: (b[4] - b[1]) / 2, hz: (b[5] - b[2]) / 2 } })
+function sceneOf(def: FigureDef, skip?: Part): F3 {
+  const S = def.parts.filter(p => p.solid !== false && p !== skip).map(p => { const b = p.box, a = p.at ?? [0, 0, 0]; return { f: p.f, pair: !!p.pair, a, cx: (b[0] + b[3]) / 2, cy: (b[1] + b[4]) / 2, cz: (b[2] + b[5]) / 2, hx: (b[3] - b[0]) / 2, hy: (b[4] - b[1]) / 2, hz: (b[5] - b[2]) / 2 } })
   return (x, y, z) => {
-    let d = 0.5
+    let d = def.cover ? Math.min(0.5, def.cover(x, y, z)) : 0.5
     for (const s of S) {
       const px = (s.pair ? Math.abs(x) : x) - s.a[0], py = y - s.a[1], pz = z - s.a[2]
       const u = Math.max(Math.abs(px - s.cx) - s.hx, 0), v = Math.max(Math.abs(py - s.cy) - s.hy, 0), w = Math.max(Math.abs(pz - s.cz) - s.hz, 0)
@@ -99,21 +112,92 @@ function occlusion(sc: F3, x: number, y: number, z: number, nx: number, ny: numb
 }
 
 /** 雕刻一个部件的全部 LOD */
-export function buildPart(def: FigureDef, part: Part): (Raw | null)[] {
-  const scene = sceneOf(def), a = part.at ?? [0, 0, 0], mesh = polygonize(part.f, part.box, part.h), kept = cull(def, part, mesh)
-  const goals = part.tris.filter(t => t > 0)
-  const shots = simplify(kept, goals, part.weight), rig: Rig = [0, 0, 0], ch: [number, number, number] = [0, 0, 0]
+export function buildPart(def: FigureDef, part: Part): PartShots {
+  const shots = part.raw ? direct(def, part) : part.shell ? draped(def, part) : carved(def, part)
+  if (def.warp) for (const r of [shots.fine, ...shots.lods]) if (r) for (let i = 0; i < r.pos.length; i += 3) { const q = def.warp([r.pos[i]!, r.pos[i + 1]!, r.pos[i + 2]!]); r.pos[i] = q[0]; r.pos[i + 1] = q[1]; r.pos[i + 2] = q[2] }
+  return shots
+}
+function carved(def: FigureDef, part: Part): PartShots {
+  const { fine } = part, own = fine?.tris ? cull(def, part, polygonize(fine.f ?? part.f, part.box, fine.h)) : null
+  return { fine: own && dress(def, part, simplify(own, [fine!.tris], part.weight)[0]!, 0, fine!.f ?? part.f, fine!.eps ?? part.eps), lods: rough(def, part) }
+}
+function direct(def: FigureDef, part: Part): PartShots {
+  const scene = sceneOf(def), k = part.ao ?? 1, at = part.at
+  const make = (lod: number) => {
+    const r = part.raw!(lod)
+    if (r && at) for (let i = 0; i < r.pos.length; i++) r.pos[i]! += at[i % 3]!
+    if (r && k > 0) for (let i = 0, n = r.pos.length / 3; i < n; i++) { const o = i * 3, l = Math.hypot(r.nor[o]!, r.nor[o + 1]!, r.nor[o + 2]!) || 1, x = r.nor[o]! / l, y = r.nor[o + 1]! / l, z = r.nor[o + 2]! / l; r.paint[i * 4] = Math.round(r.paint[i * 4]! * occlusion(scene, r.pos[o]! + x * 0.006, r.pos[o + 1]! + y * 0.006, r.pos[o + 2]! + z * 0.006, x, y, z, k)) }
+    return r && r.idx.length ? r : null
+  }
+  return { fine: make(-1), lods: Array.from({ length: def.lods }, (_, l) => make(l)) }
+}
+function draped(def: FigureDef, part: Part): PartShots {
+  const src = part.shell!(), [ax, ay, az] = part.at ?? [0, 0, 0], { pos: P } = src.tri, drop = part.drop, scene = sceneOf(def, part), goals = [...(part.fine ? [part.fine.tris] : []), ...part.tris.filter(t => t > 0)]
+  let tri = src.tri
+  if (drop) { const I: number[] = [], out = (v: number) => drop(P[v * 3]!, P[v * 3 + 1]!, P[v * 3 + 2]!) < 0; for (let t = 0; t < tri.idx.length; t += 3) if (!(out(tri.idx[t]!) && out(tri.idx[t + 1]!) && out(tri.idx[t + 2]!))) I.push(tri.idx[t]!, tri.idx[t + 1]!, tri.idx[t + 2]!); tri = compact(P, I) }
+  const look = nearby(src), shots = simplify(tri, goals, part.weight)
+  const make = (m: Tri): Raw => {
+    const raw = emptyRaw(), n = m.pos.length / 3, rig: Rig = [0, 0, 0]
+    let area = 0
+    for (let i = 0; i < m.idx.length; i += 3) { const a = m.idx[i]! * 3, b = m.idx[i + 1]! * 3, c = m.idx[i + 2]! * 3, Q = m.pos, ux = Q[b]! - Q[a]!, uy = Q[b + 1]! - Q[a + 1]!, uz = Q[b + 2]! - Q[a + 2]!, vx = Q[c]! - Q[a]!, vy = Q[c + 1]! - Q[a + 1]!, vz = Q[c + 2]! - Q[a + 2]!; area += Math.hypot(uy * vz - uz * vy, uz * vx - ux * vz, ux * vy - uy * vx) / 2 }
+    const reach = clamp(Math.sqrt(area / m.idx.length * 3) * 0.45, 0.002, 0.02)
+    for (let i = 0; i < n; i++) {
+      const { nor, ch } = look(m.pos[i * 3]!, m.pos[i * 3 + 1]!, m.pos[i * 3 + 2]!, reach), x = m.pos[i * 3]! + ax, y = m.pos[i * 3 + 1]! + ay, z = m.pos[i * 3 + 2]! + az
+      raw.pos.push(x, y, z); raw.nor.push(...nor)
+      part.bone(x, y, z, rig)
+      raw.rig.push(rig[0], rig[1], pack(rig[2]), part.mat)
+      const o = occlusion(scene, x + nor[0]! * 0.008, y + nor[1]! * 0.008, z + nor[2]! * 0.008, nor[0]!, nor[1]!, nor[2]!, part.ao ?? 1)
+      raw.paint.push(pack(o * (1 - 0.55 * clamp(ch[0]!, 0, 1))), pack(ch[1]!), pack(clamp(0.5 - ch[0]! * 0.5, 0, 1)), pack(ch[3]!))
+    }
+    for (const v of m.idx) raw.idx.push(v)
+    return raw
+  }
+  const sewn = (lod: number): Raw[] => (src.trims?.(lod) ?? []).map(s => {
+    const raw = emptyRaw(), rig: Rig = [0, 0, 0]
+    for (let i = 0; i < s.tri.pos.length / 3; i++) {
+      const [x, y, z] = [s.tri.pos[i * 3]! + ax, s.tri.pos[i * 3 + 1]! + ay, s.tri.pos[i * 3 + 2]! + az], [u, v, w] = [s.nor[i * 3]!, s.nor[i * 3 + 1]!, s.nor[i * 3 + 2]!]
+      raw.pos.push(x, y, z); raw.nor.push(u, v, w); part.bone(x, y, z, rig); raw.rig.push(rig[0], rig[1], pack(rig[2]), part.mat)
+      raw.paint.push(pack(occlusion(scene, x + u * 0.006, y + v * 0.006, z + w * 0.006, u, v, w, part.ao ?? 1)), pack(s.ch[i * 4 + 1]!), pack(s.ch[i * 4 + 2]!), pack(s.ch[i * 4 + 3]!))
+    }
+    for (const v of s.tri.idx) raw.idx.push(v)
+    return raw
+  })
   let g = 0
-  return part.tris.map((t, lod) => {
-    if (!t) return null
-    const m = shots[g++]!, n = m.pos.length / 3, raw = emptyRaw()
+  return { fine: part.fine ? join([make(shots[g++]!), ...sewn(-1)]) : null, lods: part.tris.map((t, l) => t ? join([make(shots[g++]!), ...sewn(l)]) : null) }
+}
+/** 按空间网格查找高模上邻近顶点的法线与附加通道，取半径内的平均 */
+function nearby(s: Skin): (x: number, y: number, z: number, r: number) => { nor: V3; ch: ArrayLike<number> } {
+  const C = 0.01, map = new Map<number, number[]>(), P = s.tri.pos, key = (i: number, j: number, k: number) => ((i + 512) * 1024 + j + 512) * 1024 + k + 512
+  for (let v = 0; v < P.length / 3; v++) { const k = key(Math.floor(P[v * 3]! / C), Math.floor(P[v * 3 + 1]! / C), Math.floor(P[v * 3 + 2]! / C)), l = map.get(k); if (l) l.push(v); else map.set(k, [v]) }
+  return (x, y, z, r) => {
+    let near = -1, nd = 1e9
+    const seen: number[] = [], w = Math.ceil(r / C), i0 = Math.floor(x / C), j0 = Math.floor(y / C), k0 = Math.floor(z / C)
+    for (let q = w; near < 0 && q < 8; q++) for (let i = -q; i <= q; i++) for (let j = -q; j <= q; j++) for (let k = -q; k <= q; k++) for (const v of map.get(key(i0 + i, j0 + j, k0 + k)) ?? []) { const d = (P[v * 3]! - x) ** 2 + (P[v * 3 + 1]! - y) ** 2 + (P[v * 3 + 2]! - z) ** 2; if (d < nd) { nd = d; near = v } if (d < r * r) seen.push(v) }
+    // 只取与最近点同一层的顶点，镶边与底布互不混淆
+    const a = near * 3, N = s.nor, o = [N[a]! * 1e-3, N[a + 1]! * 1e-3, N[a + 2]! * 1e-3], ch = [0, s.ch[near * 4 + 1]!, s.ch[near * 4 + 2]!, s.ch[near * 4 + 3]!]
+    let n = 0
+    for (const v of seen) { if (Math.abs(s.ch[v * 4 + 3]! - ch[3]!) > 0.45) continue; const f = N[v * 3]! * N[a]! + N[v * 3 + 1]! * N[a + 1]! + N[v * 3 + 2]! * N[a + 2]!; if (f < 0) continue; for (let e = 0; e < 3; e++) o[e]! += N[v * 3 + e]!; ch[0]! += s.ch[v * 4]!; n++ }
+    if (n) ch[0]! /= n; else ch[0] = s.ch[near * 4]!
+    const l = Math.hypot(o[0]!, o[1]!, o[2]!) || 1
+    return { nor: [o[0]! / l, o[1]! / l, o[2]! / l], ch }
+  }
+}
+function rough(def: FigureDef, part: Part): (Raw | null)[] {
+  const goals = part.tris.filter(t => t > 0), shots = goals.length ? simplify(cull(def, part, polygonize(part.f, part.box, part.h)), goals, part.weight) : []
+  let g = 0
+  return part.tris.map((t, lod) => t ? dress(def, part, shots[g++]!, lod, part.f, part.eps) : null)
+}
+/** 给网格配上法线、骨骼、遮蔽与附加通道 */
+function dress(def: FigureDef, part: Part, m: Tri, lod: number, f: F3, eps: number | undefined): Raw {
+    const scene = sceneOf(def), a = part.at ?? [0, 0, 0], rig: Rig = [0, 0, 0], ch: [number, number, number] = [0, 0, 0]
+    const n = m.pos.length / 3, raw = emptyRaw()
     let area = 0
     for (let i = 0; i < m.idx.length; i += 3) {
       const p = m.idx[i]! * 3, q = m.idx[i + 1]! * 3, r = m.idx[i + 2]! * 3, P = m.pos
       const ux = P[q]! - P[p]!, uy = P[q + 1]! - P[p + 1]!, uz = P[q + 2]! - P[p + 2]!, vx = P[r]! - P[p]!, vy = P[r + 1]! - P[p + 1]!, vz = P[r + 2]! - P[p + 2]!
       area += Math.hypot(uy * vz - uz * vy, uz * vx - ux * vz, ux * vy - uy * vx) / 2
     }
-    const e = Math.min(clamp(Math.sqrt(area / m.idx.length * 3) * 0.22, 0.0012, 0.03), part.eps ? part.eps * [1, 2.5, 4][lod]! : 1), f = part.f
+    const e = Math.min(clamp(Math.sqrt(area / m.idx.length * 3) * 0.22, 0.0012, 0.03), eps ? eps * [1, 2.5, 4][lod]! : 1)
     for (let i = 0; i < n; i++) {
       const x = m.pos[i * 3]!, y = m.pos[i * 3 + 1]!, z = m.pos[i * 3 + 2]!
       const A = f(x + e, y - e, z - e), B = f(x - e, y - e, z + e), C = f(x - e, y + e, z - e), D = f(x + e, y + e, z + e)
@@ -129,7 +213,6 @@ export function buildPart(def: FigureDef, part: Part): (Raw | null)[] {
     }
     for (let i = 0; i < m.idx.length; i++) raw.idx.push(m.idx[i]!)
     return part.pair ? mirrored(raw) : raw
-  })
 }
 
 /** 剔除埋在同骨骼部件内侧的三角形 */
@@ -217,11 +300,8 @@ export function rod(a: V3, b: V3, radius: (t: number) => number, n: number, seg:
   return r
 }
 
-export const packRaw = (r: Raw) => ({ pos: Float32Array.from(r.pos), nor: Float32Array.from(r.nor), idx: Uint32Array.from(r.idx), rig: Uint8Array.from(r.rig), paint: Uint8Array.from(r.paint) })
-export type Packed = ReturnType<typeof packRaw>
-
 export function finish(r: Raw, radius: number) {
-  const n = r.pos.length / 3, normal = new Int8Array(n * 4)
-  for (let i = 0; i < n; i++) { const l = Math.hypot(r.nor[i * 3]!, r.nor[i * 3 + 1]!, r.nor[i * 3 + 2]!) || 1; for (let k = 0; k < 3; k++) normal[i * 4 + k] = Math.round(r.nor[i * 3 + k]! / l * 127) }
+  const n = r.pos.length / 3, normal = new Int16Array(n * 4)
+  for (let i = 0; i < n; i++) { const l = Math.hypot(r.nor[i * 3]!, r.nor[i * 3 + 1]!, r.nor[i * 3 + 2]!) || 1; for (let k = 0; k < 3; k++) normal[i * 4 + k] = Math.round(r.nor[i * 3 + k]! / l * 32767) }
   return { position: Float32Array.from(r.pos), normal, rig: Uint8Array.from(r.rig), paint: Uint8Array.from(r.paint), index: Uint32Array.from(r.idx), radius }
 }

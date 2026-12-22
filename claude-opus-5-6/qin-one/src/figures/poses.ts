@@ -28,7 +28,7 @@ function axis(q: Q): string {
   const v = s < 1e-6 ? [0, 1, 0] : [q[0] / s, q[1] / s, q[2] / s]
   return `vec4(${[...v, w].map(n => n.toFixed(5)).join(',')})`
 }
-const vec = (v: V3) => `vec3(${v.map(n => n.toFixed(4)).join(',')})`
+export const vec = (v: V3) => `vec3(${v.map(n => n.toFixed(4)).join(',')})`
 
 function lines(n: string, p: ArmPose): string {
   const u = dir(p.S, p.E), f = dir(p.E, p.H), U = between(u, dir(p.S, p.E1)), V = between(turn(U, f), dir(p.E1, p.H1)), F = mul(V, U)

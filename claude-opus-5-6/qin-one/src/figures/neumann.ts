@@ -1,8 +1,8 @@
 /** 冯·诺伊曼：圆脸谢顶，三件套西装，左手雪茄 */
-import { armParts, FACE, headParts, onHead, scalp, sub3, unit, mix3 } from './human.ts'
+import { armParts, FACE, headParts, onHead, scalp } from './human.ts'
 import { join, rod, rigid, type BoneFn, type FigureDef, type Part, type Raw } from './part.ts'
 import { POSES } from './poses.ts'
-import { ball, box, cap, Clay, clamp, ell, fn, lerp, loft, smax, smooth, type V3 } from './sdf.ts'
+import { ball, box, cap, clamp, Clay, ell, fn, lerp, loft, mix3, smax, smooth, sub3, unit, type V3 } from './sdf.ts'
 import { legBone, torsoBone } from './soldier.ts'
 import { coat, headAt, leatherShoe, onBody, onTorso, pant, patch, studs } from './tailor.ts'
 import { Bone, Mat } from './types.ts'
@@ -101,4 +101,4 @@ function parts(): Part[] {
   return list
 }
 
-export const neumann = (): FigureDef => ({ kind: 'neumann', lods: 2, parts: parts(), raws: [{ name: 'cigar', raw: cigar }, { name: 'buttons', raw: buttons }], radius: 1.5 })
+export const neumann = (): FigureDef => ({ lods: 2, parts: parts(), raws: [{ name: 'cigar', raw: cigar }, { name: 'buttons', raw: buttons }], radius: 1.5 })

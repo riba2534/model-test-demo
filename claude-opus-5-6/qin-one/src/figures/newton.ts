@@ -1,8 +1,8 @@
 /** 牛顿：银白卷曲假发，绛红长外套镶金边，领巾、长马甲、及膝马裤与带扣鞋 */
-import { armParts, FACE, headParts, mix3, sub3, unit } from './human.ts'
+import { armParts, FACE, headParts } from './human.ts'
 import { join, rigid, type BoneFn, type FigureDef, type Part, type Raw } from './part.ts'
 import { POSES } from './poses.ts'
-import { box, cap, Clay, ell, loft, ring, smax, smooth, tube, type Prim, type V3 } from './sdf.ts'
+import { box, cap, Clay, ell, loft, mix3, ring, smax, smooth, sub3, tube, unit, type Prim, type V3 } from './sdf.ts'
 import { legBone, skirtBone, torsoBone } from './soldier.ts'
 import { coat, headAt, leatherShoe, onBody, onTorso, pant, patch, studs } from './tailor.ts'
 import { Bone, Mat } from './types.ts'
@@ -91,4 +91,4 @@ function parts(): Part[] {
   return list
 }
 
-export const newton = (): FigureDef => ({ kind: 'newton', lods: 2, parts: parts(), raws: [{ name: 'buttons', raw: buttons }], radius: 1.5 })
+export const newton = (): FigureDef => ({ lods: 2, parts: parts(), raws: [{ name: 'buttons', raw: buttons }], radius: 1.5 })

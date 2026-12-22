@@ -89,7 +89,7 @@ vec3 floorTile(vec2 q, vec3 P, inout vec3 N, inout float rough, inout float cav,
   float low=(1.-h)*fil(.12)*amp; c=mix(c,vec3(.17,.135,.095),clamp(wear*.35+.22*smoothstep(.6,.0,e/.25)*n+low*.30*smoothstep(.35,.7,n),0.,.8));
   float chip=smoothstep(.80,.86,vnoise(q*5.3+id)+.22*(n3-.5)); c=mix(c,vec3(.135,.128,.112),chip*.6*fil(.1)); amp*=1.-.8*chip;
   float a=(hash12(id+9.)-.5)*.012, b=(hash12(id+17.)-.5)*.012; N=normalize(N+vec3(a,0.,b));
-  N=bump2(N,P,(hx-h)*amp,(hy-h)*amp,.028*fil(.12));
+  N=relief(N,(hx-h)*amp*.028*fil(.12),(hy-h)*amp*.028*fil(.12));
   N=bump(N,P,(vnoise(q*7.)-.5)*.004*fil(.15)+j*.012*fil(.06),1.);
   c*=mix(1.,.28+.72*j,kj); cav*=mix(1.,.45+.55*j,kj)*mix(1.,.72+.28*h,amp*fil(.2));
   // 光泽：低处像留着夜露，踩磨处更亮
@@ -122,7 +122,7 @@ void body(inout Surf s, vec3 P){
   vec3 fw=fwidth(R); PX=max(max(fw.x,fw.y),fw.z);
   bool zf=abs(R.z)>=abs(R.x); vec3 outw=zf?vec3(0,0,sign(R.z)):vec3(sign(R.x),0,0);
   vec3 N=s.N, c=vec3(.2); float rough=.92, cav=1., dust=.55, metal=0.;
-  if(PX<.7&&(k==0||k==1||k==2||k==3||k==7)){ float h0=surfH(k,uv,R.y,sd); N=bump2(N,P,surfH(k,uv+dFdx(uv),R.y+dFdx(R.y),sd)-h0,surfH(k,uv+dFdy(uv),R.y+dFdy(R.y),sd)-h0,1.); }
+  if(PX<.7&&(k==0||k==1||k==2||k==3||k==7)){ float h0=surfH(k,uv,R.y,sd); N=relief(N,surfH(k,uv+dFdx(uv),R.y+dFdx(R.y),sd)-h0,surfH(k,uv+dFdy(uv),R.y+dFdy(R.y),sd)-h0); }
   if(k==0){ c=earthC(uv,R,sd,cav); rough=.96; dust=.3; }
   else if(k==5){ float n=vnoise3(R*.7), m=vnoise3(R*4.); c=mix(vec3(.10,.058,.034),vec3(.19,.115,.068),n)*(.8+.4*m); N=bump(N,P,(m-.5)*.14*fil(.3)+(n-.5)*.5*fil(1.5),1.); rough=1.; dust=0.; }
   else if(k==1){ c=stoneC(uv,R,sd,rough); }
@@ -131,7 +131,7 @@ void body(inout Surf s, vec3 P){
   else if(k==4){ // 丹陛：云气为主纹，边框回纹
     vec2 p=uv; float e=5.25-abs(p.x); vec2 q=p/6.+vec2(.5,0.), dx=dFdx(q), dy=dFdy(q);
     float inb=smoothstep(.95,1.,e), a=texture(tCloud,q).r, ax=textureGrad(tCloud,q+dx,dx,dy).r, ay=textureGrad(tCloud,q+dy,dx,dy).r;
-    c=stoneC(uv,R,.8,rough)*1.25; N=bump2(N,P,(ax-a)*inb,(ay-a)*inb,.17*fil(.3)); float fa=mix(.62,mix(.50,1.,a),fil(1.4)); c*=mix(.8,fa+.14,inb); cav*=mix(1.,mix(.55,1.,a),inb*.8*fil(1.));
+    c=stoneC(uv,R,.8,rough)*1.25; N=relief(N,(ax-a)*inb*.17*fil(.3),(ay-a)*inb*.17*fil(.3)); float fa=mix(.62,mix(.50,1.,a),fil(1.4)); c*=mix(.8,fa+.14,inb); cav*=mix(1.,mix(.55,1.,a),inb*.8*fil(1.));
     float bd=1.-smoothstep(.92,.97,e), w=leiwen(vec2(e/.92,p.y/.92)); N=bump(N,P,w*.03*bd*fil(.2),1.); c*=mix(1.,.6+.5*w,bd*fil(.3)); c*=1.-.5*smoothstep(.03,.0,abs(e-.97))*fil(.15); dust=.25; }
   else if(k==6){ c=floorTile(R.xz,P,N,rough,cav,sd); dust=0.; }
   else if(k==8){ c=starChart(uv,8.6,N,rough,metal,P); dust=0.; }

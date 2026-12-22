@@ -4,7 +4,7 @@ import { Pipeline, type PipelineQuality } from './pipeline.ts'
 import { G } from './shared.ts'
 import { Shadows } from './shadow.ts'
 
-interface StageOptions { canvas: HTMLCanvasElement; shadowSize: number; quality: PipelineQuality; pixelRatio: number }
+interface StageOptions { canvas: HTMLCanvasElement; shadowSize: number; softShadow: boolean; quality: PipelineQuality; pixelRatio: number }
 
 /** 渲染器、相机、天空、日影与后期的组合 */
 export class Stage {
@@ -24,7 +24,7 @@ export class Stage {
     this.renderer.autoClear = false
     this.renderer.info.autoReset = false
     this.pixelRatio = o.pixelRatio
-    this.shadows = new Shadows(this.renderer, o.shadowSize)
+    this.shadows = new Shadows(this.renderer, o.shadowSize, o.softShadow)
     this.pipeline = new Pipeline(this.renderer, o.quality)
     this.scene.add(this.sky.dome)
   }
@@ -48,10 +48,10 @@ export class Stage {
     const target = 0.42 / (this.sky.luminance * 0.62 + 0.05 + G.uTorch.value * 0.25)
     this.meter = this.meter ? this.meter + (target - this.meter) * (1 - Math.exp(-dt * 1.6)) : target
     this.pipeline.exposure = this.meter
-    this.shadows.render(this.renderer, this.scene, this.camera)
+    this.shadows.render(this.renderer, this.scene, this.camera, this.sky.state.suns[0]?.angular ?? 0)
     this.pipeline.render(this.scene, this.camera)
   }
 
-  /** 立即完成曝光适应，切镜头时使用 */
-  snapExposure(): void { this.meter = 0 }
+  /** 立即完成曝光适应并丢弃画面历史，切镜头或天色突变时使用 */
+  snapExposure(): void { this.meter = 0; this.pipeline.cut() }
 }

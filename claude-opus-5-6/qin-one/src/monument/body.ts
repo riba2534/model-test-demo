@@ -3,7 +3,7 @@ import { Group, Mesh } from 'three'
 import { BUMP, surfaceMaterial, type LitMaterial } from '../render/lit.ts'
 import { Geo, rng, vnoise } from './geo.ts'
 import { BODY_GLSL } from './bodyglsl.ts'
-import { BUMP2, BLK_GLSL, CRACK, MACRO_SHADOW, S, TOWER_LIGHT } from './glsl.ts'
+import { BLK_GLSL, CRACK, MACRO_SHADOW, S, TOWER_LIGHT } from './glsl.ts'
 import { BATTER, CHOIR, PIER, PLINTH_R, PLINTH_Y, RE, RF, RS, SIGNAL, STEP, TIERS, TY, rampOf, rampY, wallFree, type Face } from './layout.ts'
 
 /** 塔身材质编号 */
@@ -372,7 +372,7 @@ function bodyMaterial(): LitMaterial {
     vertex: /* glsl */ `
       vUv=aUv; vK=vec3(aKey.x,aKey.y/255.,aKey.z/255.); vR=P; vec3 C=aBlk.xyz*BLK_RANGE; vC=vec4(C,aBlk.w);
       if(aBlk.y*BLK_RANGE>-300.) crackMove(P,N,C,aBlk.w);`,
-    fragmentHead: BUMP + BUMP2 + TOWER_LIGHT + MACRO_SHADOW + BODY_GLSL,
+    fragmentHead: BUMP + TOWER_LIGHT + MACRO_SHADOW + BODY_GLSL,
     surface: /* glsl */ `body(s,P);`,
   })
 }

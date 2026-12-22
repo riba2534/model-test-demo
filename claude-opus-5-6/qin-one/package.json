@@ -4,9 +4,10 @@
   "private": true,
   "type": "module",
   "scripts": {
-    "dev": "vite",
+    "bake": "node scripts/bake.ts",
+    "dev": "npm run bake && vite",
     "check": "tsc --noEmit",
-    "build": "npm run check && vite build",
+    "build": "npm run bake && npm run check && vite build",
     "test": "node --test test/*.test.ts",
     "preview": "vite preview",
     "deploy": "npm run build && npx wrangler pages deploy dist --project-name claude-opus-5-6-qin-one --branch main"

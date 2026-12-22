@@ -1,5 +1,5 @@
 import { Color, MathUtils, Vector3 } from 'three'
-import { toGeometry, type FigureLibrary } from '../figures/index.ts'
+import type { FigureLibrary } from '../figures/index.ts'
 import { FIGURE_POSE, FIGURE_SURFACE } from '../figures/glsl.ts'
 import type { Monument } from '../monument/types.ts'
 import type { PipelineQuality } from '../render/pipeline.ts'
@@ -16,13 +16,15 @@ import { Torches } from '../world/torches.ts'
 import { Court } from './court.ts'
 
 export type Tier = 'low' | 'medium' | 'high' | 'ultra'
-interface TierSpec { lod: [number, number, number, number]; ratio: number; shadow: number; board: number; bake: number; pipe: PipelineQuality }
+interface TierSpec { lod: [number, number, number, number]; ratio: number; /** 起始时最多渲染多少像素。小屏像素少，因此能用更高的倍率 */ pixels: number; shadow: number; /** 半影随遮挡物远近变宽。与投影尺寸一样，开机时选定 */ soft: boolean; board: number; bake: number; pipe: PipelineQuality }
 const TIERS: Record<Tier, TierSpec> = {
-  low: { lod: [6, 20, 70, 190], ratio: 0.85, shadow: 1024, board: 1024, bake: 4, pipe: { samples: 0, ao: false, rays: false, dof: false } },
-  medium: { lod: [9, 32, 120, 340], ratio: 1, shadow: 1024, board: 2048, bake: 3, pipe: { samples: 4, ao: false, rays: true, dof: false } },
-  high: { lod: [12, 46, 180, 560], ratio: 1.25, shadow: 2048, board: 2048, bake: 2, pipe: { samples: 4, ao: true, rays: true, dof: true } },
-  ultra: { lod: [15, 64, 240, 800], ratio: 2, shadow: 2048, board: 2048, bake: 1, pipe: { samples: 4, ao: true, rays: true, dof: true } },
+  low: { lod: [6, 20, 70, 190], ratio: 1.5, pixels: 1.5e6, shadow: 1024, soft: false, board: 1024, bake: 4, pipe: { samples: 0, ao: false, rays: false, dof: false, taa: false } },
+  medium: { lod: [9, 32, 120, 340], ratio: 1, pixels: Infinity, shadow: 1024, soft: false, board: 2048, bake: 3, pipe: { samples: 4, ao: false, rays: true, dof: false, taa: true } },
+  high: { lod: [12, 46, 180, 560], ratio: 1.25, pixels: Infinity, shadow: 2048, soft: true, board: 2048, bake: 2, pipe: { samples: 4, ao: true, rays: true, dof: true, taa: true } },
+  ultra: { lod: [15, 64, 240, 800], ratio: 2, pixels: Infinity, shadow: 2048, soft: true, board: 2048, bake: 1, pipe: { samples: 4, ao: true, rays: true, dof: true, taa: true } },
 }
+
+const ratioOf = (q: TierSpec) => Math.min(devicePixelRatio, q.ratio, Math.sqrt(q.pixels / (innerWidth * innerHeight)))
 
 /** 天色。角度为弧度，方位 0 朝 -z、正向为 +x */
 interface Weather { el: number; az: number; haze: number; clouds: number; stars: number; torch: number; snow: number; wind: number; power: number }
@@ -72,17 +74,18 @@ export class World {
   constructor(canvas: HTMLCanvasElement, chip: Chip, lib: FigureLibrary, monument: Monument, tier: Tier) {
     this.chip = chip; this.tier = this.preset = tier; this.monument = monument
     const q = TIERS[tier]
-    this.stage = new Stage({ canvas, shadowSize: q.shadow, quality: { ...q.pipe }, pixelRatio: Math.min(devicePixelRatio, q.ratio) })
+    this.stage = new Stage({ canvas, shadowSize: q.shadow, softShadow: q.soft, quality: { ...q.pipe }, pixelRatio: ratioOf(q) })
     this.formation = new Formation(chip)
     const f = this.formation.uniforms
-    this.crowd = new Crowd(this.stage.renderer, this.formation, { soldier: lib.soldier.map(toGeometry), scribe: lib.scribe.map(toGeometry), pose: FIGURE_POSE, surface: FIGURE_SURFACE })
+    this.crowd = new Crowd(this.stage.renderer, this.formation, lib, { pose: FIGURE_POSE, surface: FIGURE_SURFACE })
     this.ground = new Ground(this.stage.renderer, this.formation, q.board)
     this.court = new Court(lib, monument, f)
-    const riders = new Troupe('rider', lib.rider.map(toGeometry), { pose: FIGURE_POSE, surface: FIGURE_SURFACE }, 2600, [16, 70, 260, 3200], f)
+    const riders = new Troupe('rider', lib, { pose: FIGURE_POSE, surface: FIGURE_SURFACE }, 2600, [16, 70, 260, 3200], f)
     this.cavalry = new Cavalry(riders, this.dust)
     this.stage.scene.add(this.ground.mesh, this.crowd.group, this.court.group, riders.group, this.dust.mesh, new Torches(f).group, monument.group)
     this.riders = riders
     this.stage.shadows.onCascade = (c, cam) => this.crowd.cascade(c, cam)
+    this.stage.shadows.onDone = () => this.crowd.endShadow()
     this.setTier(tier)
   }
   private readonly riders: Troupe
@@ -93,7 +96,7 @@ export class World {
     const q = TIERS[t], p = this.stage.pipeline
     this.crowd.range.lod = [...q.lod]
     this.ground.interval = q.bake
-    this.stage.pixelRatio = Math.min(devicePixelRatio, q.ratio)
+    this.stage.pixelRatio = ratioOf(q)
     p.quality = { ...q.pipe }
     this.scale = 1; p.scale = 1
     this.riders.ranges = [q.lod[0], q.lod[1], q.lod[2], 3200]
@@ -112,7 +115,7 @@ export class World {
     const dir = (el: number, az: number) => new Vector3(Math.sin(az) * Math.cos(el), Math.sin(el), -Math.cos(az) * Math.cos(el))
     st.suns = [{ dir: dir(s.el, s.az), power: s.power, angular: this.sunSize, tint: SUN_TINT }]
     for (const e of this.extra) st.suns.push({ dir: dir(s.el + e.dy, s.az + e.dx), power: e.power, angular: e.angular, tint: e.tint })
-    st.haze = s.haze; st.clouds = s.clouds; st.stars = s.stars
+    st.haze = s.haze; st.clouds = s.clouds; st.stars = s.stars; st.snow = s.snow
     G.uTorch.value = s.torch
     // 从高处俯瞰时减薄近地尘霾，让阵列的明暗分得开
     G.uAir.value.x = 1e-4 * MathUtils.lerp(1, 0.32, MathUtils.smoothstep(this.stage.camera.position.y, 200, 1400))
@@ -150,7 +153,6 @@ export class World {
     this.crowd.update(cam)
     this.ground.uniforms.gFade.value = this.crowd.reach
     s.render(this.time, dt)
-    this.crowd.endShadow()
   }
 
   /** 按帧时长调节分辨率：连续偏慢时降，长时间有余量时升 */
@@ -160,7 +162,9 @@ export class World {
     const p = this.stage.pipeline
     if (this.slow > 900) {
       this.slow = 0
-      if (this.scale > 0.62) this.scale = Math.max(0.6, this.scale * 0.85)
+      // 省电档起点高、余地大，一步降得多些，最低仍有半倍
+      const [step, least] = this.tier === 'low' ? [0.75, 0.5 / this.stage.pixelRatio] : [0.85, 0.6]
+      if (this.scale > least + 0.02) this.scale = Math.max(least, this.scale * step)
       else if (this.crowd.range.lod[3] > 150) this.crowd.range.lod = this.crowd.range.lod.map(d => d * 0.8) as typeof this.crowd.range.lod
       else return
       p.scale = this.scale; this.stage.resize()

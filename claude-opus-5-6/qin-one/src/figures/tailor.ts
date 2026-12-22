@@ -1,18 +1,18 @@
 /** 裁缝铺：宽袖、长袍、衣身等各人物共用的服饰 */
-import { limbBone, mix3, sub3, unit } from './human.ts'
+import { limbBone } from './human.ts'
 import { emptyRaw, faced, type BoneFn, type Part, type Raw } from './part.ts'
-import { cap, Clay, ell, fn, loft, smax, smooth, tube, type V3 } from './sdf.ts'
+import { cap, Clay, ell, fn, loft, mix3, smax, smooth, sub3, tube, unit, type V3 } from './sdf.ts'
 import { Bone, Mat } from './types.ts'
 import type { ArmPose } from './poses.ts'
 
 /** 不穿甲的衣身 */
 export const TORSO: [number, number, number, number][] = [[0.9, 0.17, 0.135, 0.004], [1.03, 0.16, 0.122, 0.004], [1.14, 0.168, 0.124, 0.004], [1.25, 0.181, 0.13, 0.004], [1.34, 0.179, 0.124, 0], [1.4, 0.157, 0.108, -0.006], [1.445, 0.108, 0.09, -0.012], [1.475, 0.078, 0.076, -0.015], [1.5, 0.069, 0.069, -0.018]]
 
-export const wider = (k: readonly (readonly [number, number, number, number])[], d: number, front = 0) => k.map(([y, a, b, c]) => [y, a + d, b + d + front * 0.5, c + front * 0.5] as [number, number, number, number])
+export const wider = (k: readonly (readonly [number, number, number, number])[], d: number) => k.map(([y, a, b, c]) => [y, a + d, b + d, c] as [number, number, number, number])
 
 /** 宽袖：前臂下垂出袋形袖身。drop 为垂量 */
-export function wideSleeve(p: ArmPose, side: 1 | -1, o: { r?: [number, number, number]; drop: number; tris: readonly number[]; name: string; h?: number; mat?: number; open?: number; gold?: number }): Part {
-  const [r0, r1, r2] = o.r ?? [0.066, 0.074, 0.062], u = unit(sub3(p.H, p.E)), l = Math.hypot(...sub3(p.H, p.E)), end = l - (o.open ?? 0.05), W: V3 = [p.E[0] + u[0] * end, p.E[1] + u[1] * end, p.E[2] + u[2] * end]
+export function wideSleeve(p: ArmPose, side: 1 | -1, o: { r?: [number, number, number]; drop: number; tris: readonly number[]; name: string; h?: number }): Part {
+  const [r0, r1, r2] = o.r ?? [0.066, 0.074, 0.062], u = unit(sub3(p.H, p.E)), l = Math.hypot(...sub3(p.H, p.E)), end = l - 0.05, W: V3 = [p.E[0] + u[0] * end, p.E[1] + u[1] * end, p.E[2] + u[2] * end]
   const c = new Clay()
   c.add(cap(p.S, p.E, r0, r1)).add(cap([p.S[0] - side * 0.085, p.S[1] + 0.03, p.S[2] - 0.006], [p.S[0] - side * 0.02, p.S[1] + 0.004, p.S[2]], r0 * 0.66, r0 * 0.88), 0.05)
   c.add(cap(p.E, W, r1, r2), 0.03)
@@ -25,7 +25,7 @@ export function wideSleeve(p: ArmPose, side: 1 | -1, o: { r?: [number, number, n
   })
   c.shape((x, y, z, d) => Math.max(d, (x - W[0]) * u[0] + (y - W[1]) * u[1] * 0.35 + (z - W[2]) * u[2]))
   const lim = limbBone(p.S, p.E, p.H, Bone.TORSO, side > 0 ? Bone.ARM_L : Bone.ARM_R, side > 0 ? Bone.FORE_L : Bone.FORE_R)
-  return { name: o.name, mat: o.mat ?? Mat.ROBE, f: c.build(), box: c.box, h: o.h ?? 0.009, tris: o.tris, bone: lim, paint: (x, y, z, q) => { q[2] = 0.5 + ((x - W[0]) * u[0] + (y - W[1]) * u[1] * 0.35 + (z - W[2]) * u[2] + 0.034) * 5; q[1] = o.gold ?? 0 } }
+  return { name: o.name, mat: Mat.ROBE, f: c.build(), box: c.box, h: o.h ?? 0.009, tris: o.tris, bone: lim, paint: (x, y, z, q) => { q[2] = 0.5 + ((x - W[0]) * u[0] + (y - W[1]) * u[1] * 0.35 + (z - W[2]) * u[2] + 0.034) * 5 } }
 }
 
 /** 交领衣身：前襟开成 V 形 */

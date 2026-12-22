@@ -96,9 +96,3 @@ float macroShadow(vec3 R, vec3 N, vec3 L){
 `
 
 export const BLK_GLSL = `#define BLK_RANGE ${BLK_RANGE.toFixed(1)}\n`
-
-/** 由高度的两个屏幕方向差分得到扰动法线；比直接 dFdx 高度更平滑 */
-export const BUMP2 = /* glsl */ `
-vec3 bump2(vec3 N, vec3 P, float hx, float hy, float k){ vec3 dx=dFdx(P),dy=dFdy(P); vec3 r1=cross(dy,N),r2=cross(N,dx); float d=dot(dx,r1);
-  vec3 g=sign(d)*(hx*r1+hy*r2); return normalize(max(abs(d),1e-10)*N-k*g); }
-`
