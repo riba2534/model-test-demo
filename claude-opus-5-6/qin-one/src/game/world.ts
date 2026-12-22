@@ -86,6 +86,7 @@ export class World {
     this.setTier(tier)
   }
   private readonly riders: Troupe
+  private clock = 0
 
   setTier(t: Tier): void {
     this.tier = t
@@ -141,7 +142,8 @@ export class World {
   render(clock: number, dt: number): void {
     const s = this.stage, cam = s.camera
     cam.updateMatrixWorld()
-    this.cavalry.update(this.time, clock, dt)
+    // 演示时钟停住即为暂停，马队随之止步
+    this.cavalry.update(this.time, clock, clock === this.clock ? 0 : dt); this.clock = clock
     this.riders.update(cam)
     this.court.update(dt, cam)
     this.ground.update(s.renderer)

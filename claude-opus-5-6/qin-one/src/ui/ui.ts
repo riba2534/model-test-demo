@@ -33,7 +33,8 @@ interface Tag { el: HTMLElement; at: Vector3 }
 export interface GateView { name: string; rule: string; /** 出的取值，null 为待定 */ out: (0 | 1 | null)[]; active: number; wrong: number; locked: boolean }
 export interface Report { title: string; edict: string; answer: string; about: string; stats: Stats; seconds: number }
 export interface Handlers {
-  start(kind: 'story' | 'free'): void
+  show(i: number, tour: boolean): void
+  home(): void
   chapter(n: number): void
   issue(text: string): void
   view(id: number): void
@@ -46,6 +47,9 @@ export interface Handlers {
   close(): void
   tap(kind: 'hover' | 'click' | 'confirm' | 'error' | 'type'): void
 }
+/** 场面的名目与一句说明 */
+type Scene = { name: string; line: string }
+const NUM = '一二三四五六'
 const CHAPTERS = ['三人成门', '计算机队列', '自检', '下诏', '三体'] as const
 const VIEWS = ['塔顶', '木鸢', '中军', '驰道', '阵中', '显示', '随军'] as const
 const PACES: [Pace, string][] = [['auto', '由缓入急'], ['beat', '逐拍'], ['steady', '徐行'], ['quick', '疾行'], ['rush', '全速']]
@@ -53,6 +57,7 @@ const PHASES = ['取令', '译令', '取数', '演算', '访存', '归档']
 
 export class UI {
   readonly root: HTMLElement
+  private readonly shows: readonly Scene[]
   on!: Handlers
   private readonly say_ = { box: h('div', 'say'), who: h('span', 'who'), text: h('p') }
   private readonly task_ = h('div', 'task')
@@ -70,9 +75,12 @@ export class UI {
   private readonly drums = PHASES.map(p => h('li', '', h('i'), h('span', '', p)))
   private readonly instr = { code: h('code'), gloss: h('p') }
   private readonly nums = { a: h('b'), b: h('b'), c: h('b') }
+  /** 场面里的计数，只留两行 */
+  private readonly tally = h('dl', 'tally', h('div', '', h('dt', '', '军令'), h('dd')), h('div', '', h('dt', '', '旗语'), h('dd')))
   private readonly viewsBox = h('nav', 'views')
   private readonly scroll = h('section', 'scroll')
   private readonly menu = h('section', 'menu')
+  private readonly menuShows = h('div')
   private readonly head = h('header', 'head')
   private readonly headName = h('span', 'head-name')
   private readonly skipBtn = button('skip txt', '跳过', '跳过')
@@ -89,15 +97,15 @@ export class UI {
   private volumes = { master: 0.85, music: 0.7 }
   private muted = false
 
-  constructor(root: HTMLElement) {
-    this.root = root
+  constructor(root: HTMLElement, shows: readonly Scene[]) {
+    this.root = root; this.shows = shows
     root.insertAdjacentHTML('beforeend', '<svg width="0" height="0" aria-hidden="true" style="position:absolute"><filter id="stamp" x="-5%" y="-5%" width="110%" height="110%"><feTurbulence type="fractalNoise" baseFrequency=".09" numOctaves="3" seed="7" result="n"/><feDisplacementMap in="SourceGraphic" in2="n" scale="3.2" result="d"/><feTurbulence type="fractalNoise" baseFrequency=".55" numOctaves="2" seed="3"/><feColorMatrix values="0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 -7 4.6"/><feComposite in="d" operator="in"/></filter></svg>')
     this.say_.box.append(this.say_.who, this.say_.text)
     this.say_.box.setAttribute('role', 'status')
     this.skipBtn.onclick = () => { this.on.tap('click'); this.on.skip() }
     this.buildHead(); this.buildViews(); this.buildComposer(); this.buildRun()
-    for (const e of [this.tagsBox, this.cap, this.head, this.viewsBox, this.run, this.listing, this.task_, this.table, this.hold_, this.say_.box, this.composer, this.runbar, this.skipBtn, this.scroll, this.note, this.menu]) { root.append(e) }
-    for (const e of [this.cap, this.task_, this.table, this.hold_, this.say_.box, this.composer, this.runbar, this.run, this.viewsBox, this.skipBtn, this.scroll, this.menu, this.head, this.note, this.listing]) e.hidden = true
+    for (const e of [this.tagsBox, this.cap, this.head, this.viewsBox, this.tally, this.run, this.listing, this.task_, this.table, this.hold_, this.say_.box, this.composer, this.runbar, this.skipBtn, this.scroll, this.note, this.menu]) { root.append(e) }
+    for (const e of [this.cap, this.task_, this.table, this.hold_, this.say_.box, this.composer, this.runbar, this.run, this.tally, this.viewsBox, this.skipBtn, this.scroll, this.menu, this.head, this.note, this.listing]) e.hidden = true
     root.addEventListener('pointerover', e => { if ((e.target as HTMLElement).closest?.('button') && e.pointerType === 'mouse' && !(e.target as HTMLElement).closest('button')!.contains(e.relatedTarget as Node)) this.on.tap('hover') })
   }
 
@@ -114,15 +122,42 @@ export class UI {
     }
   }
 
+  /** 六支竹简对应六个场面，点一支就开演 */
+  private scenes(cls: string, now: number, before: () => void): HTMLElement {
+    return h('div', cls, ...this.shows.map((w, i) => {
+      const b = button(cls === 'title-go' ? 'slip big' : 'slip', `开演：${w.name}，${w.line}`, h('b', '', w.name), cls === 'title-go' ? h('span', '', w.line) : null)
+      b.title = w.line; if (i === now) b.setAttribute('aria-pressed', 'true')
+      b.onclick = () => { this.on.tap('confirm'); before(); this.on.show(i, false) }
+      return b
+    }))
+  }
+  /** 其余去处：连演、剧情、下诏 */
+  private others(before: () => void, home = false): HTMLElement {
+    const go = (name: string, tip: string, run: () => void) => { const b = button('txt', tip, name); b.title = tip; b.onclick = () => { this.on.tap('confirm'); before(); run() }; return b }
+    return h('div', 'others', go('连演六场', '六个场面一场接一场，循环播放', () => this.on.show(0, true)), go('从头讲起', '从三名士兵讲到整台机器', () => this.on.chapter(0)), go('自己下诏', '写一道诏令让它算', () => this.on.chapter(3)), home ? go('回到片头', '回到片头', () => this.on.home()) : null)
+  }
+
   title(): void {
-    const story = button('slip big', '登塔', h('b', '', '登塔'), h('span', '', '从三名士兵讲起')), free = button('slip big', '直接下诏', h('b', '', '下诏'), h('span', '', '机器已就绪'))
-    const box = h('section', 'title',
-      h('h1', '', '秦一号'),
+    this.head.hidden = true
+    const out = () => { box.classList.add('out'); setTimeout(() => box.remove(), 900) }, box: HTMLElement = h('section', 'title')
+    box.append(h('h1', '', '秦一号'),
       h('div', 'title-lines', h('p', '', '始皇帝的大军，排成一台计算机。'), h('p', '', '每一面旗，是一个比特。')),
-      h('div', 'title-go', story, free),
+      h('div', 'title-menu', this.scenes('title-go', -1, out), this.others(out)),
       h('footer', '', '取材自刘慈欣《三体》，非官方同人作品。戴上耳机更好。'))
-    const go = (k: 'story' | 'free') => { this.on.tap('confirm'); box.classList.add('out'); setTimeout(() => box.remove(), 900); this.on.start(k) }
-    story.onclick = () => go('story'); free.onclick = () => go('free')
+    this.root.append(box)
+  }
+
+  /** 场面开演：只留名目、字幕与计数 */
+  stage(i: number, it: Scene): void {
+    this.at = -1; this.root.classList.add('is-show'); this.head.hidden = false; this.headName.textContent = it.name
+    this.root.querySelector('.curtain')?.remove()
+    this.card(NUM[i]!, it.name, it.line)
+  }
+  /** 场面落幕：一句结果，底下排开六支竹简 */
+  curtain(i: number, result: string): void {
+    this.hush(); this.root.querySelector('.curtain')?.remove()
+    const out = () => box.remove(), box: HTMLElement = h('section', 'curtain')
+    box.append(h('p', '', result), this.scenes('samples', i, out), this.others(out, true))
     this.root.append(box)
   }
 
@@ -130,8 +165,11 @@ export class UI {
   chapter(n: number): void {
     this.at = n; this.head.hidden = false
     this.headName.textContent = CHAPTERS[n]!
+    this.card(NUM[n]!, CHAPTERS[n]!)
+  }
+  private card(mark: string, name: string, line = ''): void {
     this.root.querySelector('.chapter')?.remove()
-    const box = h('div', 'chapter', h('span', '', '一二三四五'[n]!), h('h2', '', CHAPTERS[n]!))
+    const box = h('div', 'chapter', h('span', '', mark), h('h2', '', name), line ? h('p', '', line) : null)
     this.root.append(box)
     setTimeout(() => box.classList.add('out'), 3200); setTimeout(() => box.remove(), 4400)
   }
@@ -257,7 +295,7 @@ export class UI {
     const list = h('ol', 'drums', ...this.drums)
     this.run.append(list, h('div', 'instr', this.instr.code, this.instr.gloss), h('dl', '', h('div', '', h('dt', '', '军令'), h('dd', '', this.nums.a, '条')), h('div', '', h('dt', '', '旗语'), h('dd', '', this.nums.b, '人次')), h('div', '', h('dt', '', '驰道'), h('dd', '', this.nums.c, '公里'))))
   }
-  running(on: boolean): void { this.runbar.hidden = !on; this.run.hidden = !on; if (!on) this.listing.hidden = true; this.phase(-1); this.paused(false) }
+  running(on: boolean): void { this.runbar.hidden = this.run.hidden = this.tally.hidden = !on; if (!on) this.listing.hidden = true; this.phase(-1); this.paused(false) }
   paused(on: boolean): void { this.pauseBtn.textContent = on ? '继续' : '暂停'; this.root.classList.toggle('is-paused', on) }
   phase(p: number): void { this.drums.forEach((d, i) => d.classList.toggle('on', i === p)) }
   instruction(i: InstrInfo | 'ready' | 'rush'): void {
@@ -265,7 +303,10 @@ export class UI {
     this.instr.code.textContent = code; this.instr.gloss.textContent = gloss
     this.lines[this.pc]?.classList.remove('on'); this.pc = pc; this.lines[pc]?.classList.add('on'); this.reveal()
   }
-  stats(s: Stats): void { this.nums.a.textContent = count(s.instructions); this.nums.b.textContent = count(s.flags); this.nums.c.textContent = count(s.meters / 1000) }
+  stats(s: Stats): void {
+    const [a, b] = this.tally.querySelectorAll('dd'); a!.textContent = `${count(s.instructions)}条`; b!.textContent = `${count(s.flags)}人次`
+    this.nums.a.textContent = count(s.instructions); this.nums.b.textContent = count(s.flags); this.nums.c.textContent = count(s.meters / 1000)
+  }
   setListing(job: Pick<Job, 'title' | 'listing' | 'code'>): void {
     const line = (l: string, tip = '') => { const e = h('code', '', l || ' '); e.title = tip; return e }
     this.pc = -1; this.lines = job.code.map(i => line(`${hex(i.pc)}  ${i.text}`, i.gloss))
@@ -310,18 +351,23 @@ export class UI {
     const seg = h('div', 'paces', ...tiers.map(([t, n]) => { const b = button('', n, n); b.setAttribute('aria-pressed', String(t === 'auto')); b.onclick = () => { this.on.tap('click'); for (const c of seg.children) c.setAttribute('aria-pressed', String(c === b)); this.on.tier(t) }; return b }))
     const x = button('seal', '关闭菜单', '回'); x.onclick = () => this.toggleMenu(false)
     this.menu.append(h('div', 'paper',
-      h('h3', '', '章节'), h('div', 'chaps', ...CHAPTERS.map((c, i) => { const b = button('slip', c, h('small', '', '一二三四五'[i]!), h('b', '', c)); b.onclick = () => { this.on.tap('confirm'); this.toggleMenu(false); this.on.chapter(i) }; return b })),
+      h('h3', '', '场面'), this.menuShows, h('h3', '', '章节'), h('div', 'chaps', ...CHAPTERS.map((c, i) => { const b = button('slip', c, h('small', '', NUM[i]!), h('b', '', c)); b.onclick = () => { this.on.tap('confirm'); this.toggleMenu(false); this.on.chapter(i) }; return b })),
       h('h3', '', '画质'), seg, h('h3', '', '声音'), slide('总音量', 'master'), slide('配乐', 'music'),
-      h('h3', '', '操作'), h('ul', '', ...['拖动转动视角，滚轮或双指缩放', 'W A S D 或右键拖动平移', '1–7 换视角，回车写诏令', '空格跳过对白，P 暂停，H 隐藏界面'].map(t => h('li', '', t))), x))
+      h('h3', '', '操作'), h('ul', '', ...['拖动转动视角，滚轮或双指缩放', 'W A S D 或右键拖动平移', '场面里 1–6 点场，左右键换场，空格暂停', '下诏后 1–7 换视角，回车写诏令', '空格跳过对白，P 暂停，H 隐藏界面'].map(t => h('li', '', t))), x))
     this.menu.onclick = e => { if (e.target === this.menu) this.toggleMenu(false) }
   }
-  toggleMenu(on = this.menu.hidden): void { this.menu.hidden = !on }
+  toggleMenu(on = this.menu.hidden): void {
+    this.menu.hidden = !on
+    const shut = () => this.toggleMenu(false)
+    if (on) this.menuShows.replaceChildren(this.scenes('chaps', -1, shut), this.others(shut, true))
+  }
   pushVolume(): void { this.on.volume(this.muted ? 0 : this.volumes.master, this.volumes.music) }
 
   /** 回到干净的画面 */
   clear(): void {
     this.hush(); this.task(null); this.caption(null); this.gate(null); this.hold(null); this.clearTags(); this.compose(false); this.running(false); this.report(null); this.skippable(false); this.views(false)
-    for (const e of this.root.querySelectorAll('.choices,.ending,.title:not(.out)')) e.remove()
+    this.root.classList.remove('is-show')
+    for (const e of this.root.querySelectorAll('.choices,.ending,.curtain,.title:not(.out)')) e.remove()
   }
 
   ending(lines: string[], again: () => void, free: () => void): void {

@@ -8,10 +8,11 @@ import { fontReady } from '../ui/font.ts'
 import type { UI, Handlers, Report } from '../ui/ui.ts'
 import { CPU, DISPLAY, FB_H, FB_W, cellX, cellZ } from '../world/board.ts'
 import type { Person } from '../world/people.ts'
-import { Conductor, type Pace } from './conductor.ts'
-import { Director, dolly, drift, shot, type Shot, type ShotFn, type View } from './director.ts'
+import { Conductor, OVERTURE, type Pace } from './conductor.ts'
+import { Director, dolly, drift, fly, shot, type Shot, type ShotFn, type View } from './director.ts'
 import { Flow, type Scope } from './flow.ts'
 import { SAMPLES } from './samples.ts'
+import { SHOWS, crown, orbit } from './show.ts'
 import { chapterFormation, chapterGates, chapterSelftest, finale, ready } from './story.ts'
 import { SKY, type Tier, type World } from './world.ts'
 
@@ -27,6 +28,16 @@ export const S = {
 }
 const wide = (v: Vector3, x: number, y: number, z: number, lx: number, ly: number, lz: number, fov: number): Shot => shot(v.x + x, v.y + y, v.z + z, v.x + lx, v.y + ly, v.z + lz, fov)
 
+/** 全速执行时轮换的镜头 */
+const ROLL: readonly ShotFn[] = [
+  fly([[330, 7, -3560], [350, 16, -3520], [390, 42, -3420]], [[270, 1, -3620], [240, 0, -3640], [150, 0, -3660]], 48),
+  fly([[-520, 60, -470], [-300, 150, -420], [-80, 270, -300]], [[-160, 0, -820], [-80, 0, -850], [0, 0, -860]], 50),
+  fly([[-60, 13, -4060], [-40, 17, -3760], [-10, 15, -3420]], [[-30, 5, -3900], [0, 6, -3560], [0, 12, -3150]], 54),
+  fly([[330, 40, -700], [180, 30, -860], [20, 40, -1010]], [[180, 0, -840], [20, 0, -1000], [-160, 0, -1120]], 48),
+  fly([[-560, 7, -2900], [-470, 9, -2990], [-380, 24, -3100]], [[-420, 1, -3020], [-330, 1, -3110], [-200, 0, -3260]], 48),
+  fly([[0, 5.2, -700], [0, 6, -760], [0, 9, -840]], [[0, 60, 0], [0, 74, 0], [0, 86, 0]], 58, 54),
+]
+
 export class Game {
   readonly world: World
   readonly machine: Machine
@@ -37,8 +48,17 @@ export class Game {
   readonly flow = new Flow()
   /** 每帧附加逻辑，换章时清空 */
   ticker: ((dt: number) => void) | null = null
-  /** 已完成过的诏令数 */
-  issued = 0
+  /** 跟着剧情走到下诏这一步时，第一道诏令细细讲一遍 */
+  lesson = false
+  /** 正在演第几个场面，未在演为 -1 */
+  private showing = -1
+  /** 正在连演 */
+  private touring = false
+  /** 场面里当前该放的镜头。玩家自己转动镜头时先记着，松手一会儿后接回去 */
+  private reel: { fn: ShotFn; dur: number; at: number } | null = null
+  private touched = 0
+  /** 正按着画面，哪怕没有移动 */
+  private held = false
   /** 当前可否自由下诏 */
   open = false
   private readonly rasterize: Rasterize
@@ -46,7 +66,6 @@ export class Game {
   private keys = new Set<string>()
   private autoCam = true
   private rollAt = 0
-  private roll = 0
   private beatShot = 0
   private startedAt = 0
   private running = false
@@ -82,8 +101,36 @@ export class Game {
     const s = this.flow.begin()
     this.ticker = null; this.tweens.clear(); this.open = false; this.onGateClick = null; this.timelapse = 0
     this.ui.clear(); this.conductor.stop(); this.running = false
-    this.world.stage.pipeline.flash = 0; this.world.stage.pipeline.saturation = 1; this.world.stage.pipeline.scope = 0; this.director.shake = 0; this.sound.rumble(0)
+    this.showing = -1; this.reel = null; this.conductor.overture = OVERTURE.lesson; this.calm()
     body(s).catch(e => { if (!s.dead) { console.error(e); this.ui.toast(`出了差错：${(e as Error).message}`, 8) } })
+  }
+
+  private calm(): void {
+    const p = this.world.stage.pipeline
+    p.flash = 0; p.saturation = 1; p.scope = 0; this.ticker = null; this.director.shake = 0; this.sound.rumble(0)
+  }
+
+  /** 演第 i 个场面，点了就开始。tour 为真时一场接一场循环 */
+  show(i: number, tour = false): void {
+    const lit = this.world.stage.pipeline.fade < 0.5
+    this.run(async s => {
+      if (lit) await this.fadeOut(s, 0.2)
+      for (let n = i; ; n = (n + 1) % SHOWS.length) {
+        const it = SHOWS[n]!
+        this.showing = n; this.touring = tour; this.calm(); this.ui.stage(n, it)
+        void this.fadeIn(s, 0.5).catch(() => {})
+        const result = await it.play(this, s)
+        this.finishRun()
+        if (!tour) { this.ui.curtain(n, result); orbit(this); await s.until(() => false) }
+        this.ui.say('', result); await s.wait(5, false)
+        await this.fadeOut(s, 0.7); this.ui.hush()
+      }
+    })
+  }
+  /** 放一个镜头。场面进行中若玩家正自己看，就不抢 */
+  film(fn: ShotFn, dur: number, blend = 0): void {
+    this.reel = { fn, dur, at: this.flow.time }
+    if (this.showing < 0 || !this.director.manual) void this.director.play(fn, dur, blend)
   }
 
   title(): void {
@@ -105,6 +152,7 @@ export class Game {
 
   chapter(n: number): void {
     this.run(async s => {
+      this.lesson = n < 3
       await this.fadeOut(s, 0.5)
       if (n === 0) await chapterGates(this, s)
       if (n <= 1) await chapterFormation(this, s, n === 1)
@@ -147,10 +195,10 @@ export class Game {
     await s.wait(secs)
   }
   shoot(cam: ShotFn | Shot, dur = 8, blend = 0): void {
-    if (typeof cam === 'function') { void this.director.play(cam, dur, blend); return }
+    if (typeof cam === 'function') { this.film(cam, dur, blend); return }
     // 定机位也带一点推进，画面不至于僵住
     const b: Shot = { pos: cam.pos.clone().lerp(cam.look, 0.035), look: cam.look.clone(), fov: cam.fov }
-    void this.director.play(drift(cam, b), dur, blend)
+    this.film(drift(cam, b), dur, blend)
   }
   music(m: MusicState): void { this.sound.music(m) }
 
@@ -181,9 +229,10 @@ export class Game {
     await this.execute(s, job); await this.aftermath(s, job)
   }
 
-  /** 传令 → 执行 → 收工 */
+  /** 传令 → 执行 → 收工。细讲时逐级传令，平时一声号角就开算 */
   async execute(s: Scope, job: Job): Promise<void> {
-    const w = this.world, c = w.court, a = w.monument.anchors, first = this.issued === 0
+    const w = this.world, c = w.court, first = this.lesson
+    this.lesson = false; this.conductor.overture = first ? OVERTURE.lesson : OVERTURE.brisk
     const pipe = w.stage.pipeline, dark = pipe.fade
     if (dark > 0) void this.tween(s, 0.4, k => { pipe.fade = dark * (1 - k) }, false).catch(() => {}) // 淡入途中就下了诏
     this.machine.setStuck(null); this.director.manual = false; this.autoCam = true
@@ -193,27 +242,32 @@ export class Game {
     this.sound.scroll(); this.ui.say('诏', `「${job.edict}」`)
     c.signal(9); this.sound.horn('call')
     this.shoot(dolly(wide(new Vector3(c.officer.x, c.officer.y, c.officer.z), -2.6, 1.9, -4.6, 0, 1.75, 0, 38), wide(new Vector3(c.officer.x, c.officer.y, c.officer.z), -1.4, 2.1, -4.4, 0, 1.8, 0, 38)), 6)
-    await s.wait(first ? 3 : 2)
-    // 塔腰一排旗手
-    const sg = a.signals[15]!
-    this.shoot(dolly(wide(sg, 16, 5, -15, -14, 1, 3, 44), wide(sg, 2, 4, -15, -26, 1, 3, 44)), 5)
-    if (first) this.ui.say('', '塔腰上二十四名旗手，把诏令译成旗语。')
-    await s.wait(first ? 3.4 : 2)
-    // 合唱
-    const ch = a.choir[a.choir.length >> 1]!, words = ['feng', 'zhao']
-    c.sing(6); const len = this.sound.chorus(words, { size: 1 })
-    this.shoot(dolly(shot(Math.sign(ch.x || 1) * 12, ch.y + 6, ch.z - 24, Math.sign(ch.x || 1) * 34, ch.y - 1, ch.z, 46), shot(Math.sign(ch.x || 1) * 2, ch.y + 10, ch.z - 40, Math.sign(ch.x || 1) * 30, ch.y - 4, ch.z, 46)), 6)
-    if (first) this.ui.say('', '合唱队齐声重复，声音一层层递下塔去。')
-    await s.wait(first ? Math.max(3, len) : 2)
-    // 三通鼓
-    this.sound.horn('answer')
-    this.shoot(dolly(shot(0, 318, 20, 0, 180, -500, 48), shot(0, 340, -60, 0, 0, -1500, 48)), 6)
-    for (let i = 0; i < 3; i++) { this.sound.drum(0.6 + i * 0.2); c.strike(); await s.wait(0.55) }
+    await s.wait(first ? 3 : 1.7)
+    if (first) await this.relay(s)
+    this.sound.horn('answer'); this.sound.drum(0.8); c.strike()
     this.ui.hush(); this.ui.skippable(false); this.flow.fast = false
     this.music(job.kind === 'threebody' ? 'night' : 'run')
     this.begin(job)
     await s.until(() => !this.running)
     this.finishRun()
+  }
+
+  /** 诏令逐级下达：旗手、合唱队、三通鼓 */
+  private async relay(s: Scope): Promise<void> {
+    const c = this.world.court, a = this.world.monument.anchors, sg = a.signals[15]!
+    this.shoot(dolly(wide(sg, 16, 5, -15, -14, 1, 3, 44), wide(sg, 2, 4, -15, -26, 1, 3, 44)), 5)
+    this.ui.say('', '塔腰上二十四名旗手，把诏令译成旗语。')
+    await s.wait(3.4)
+    // 合唱
+    const ch = a.choir[a.choir.length >> 1]!, words = ['feng', 'zhao']
+    c.sing(6); const len = this.sound.chorus(words, { size: 1 })
+    this.shoot(dolly(shot(Math.sign(ch.x || 1) * 12, ch.y + 6, ch.z - 24, Math.sign(ch.x || 1) * 34, ch.y - 1, ch.z, 46), shot(Math.sign(ch.x || 1) * 2, ch.y + 10, ch.z - 40, Math.sign(ch.x || 1) * 30, ch.y - 4, ch.z, 46)), 6)
+    this.ui.say('', '合唱队齐声重复，声音一层层递下塔去。')
+    await s.wait(Math.max(3, len))
+    // 三通鼓
+    this.sound.horn('answer')
+    this.shoot(dolly(shot(0, 318, 20, 0, 180, -500, 48), shot(0, 340, -60, 0, 0, -1500, 48)), 6)
+    for (let i = 0; i < 3; i++) { this.sound.drum(0.6 + i * 0.2); c.strike(); await s.wait(0.55) }
   }
 
   begin(job: Job): void {
@@ -230,12 +284,13 @@ export class Game {
 
   private async aftermath(s: Scope, job: Job): Promise<void> {
     if (this.conductor.state === 'fault') { this.sound.horn('alarm'); this.ui.toast(this.machine.fault ? job.readout(this.machine.output) : '系统锁死', 9); await ready(this, s, false); return }
-    this.issued++
     const seconds = this.flow.time - this.startedAt, three = job.kind === 'threebody'
     if (three) this.world.weather(SKY.night, 2)
     else if (this.world.sky.torch > 0.3) this.world.weather(SKY.dusk, 3)
     this.sound.bell(0, 0.9); this.sound.bell(4, 0.7, 0.25); this.sound.bell(7, 0.8, 0.5)
-    if (!this.director.manual) this.shoot(dolly(shot(0, 640, 60, 0, 0, -800, 48), shot(0, 780, -40, 0, 0, -830, 48)), 9, 2.4)
+    // 捷报占着画面右侧，旗阵往左让一让
+    const dx = innerWidth > innerHeight ? 285 : 0
+    if (!this.director.manual) this.shoot(dolly(shot(dx, 1040, 110, dx, 0, -830, 48), shot(dx, 1140, 90, dx, 0, -850, 48)), 12, 2.4)
     this.music('result'); this.sound.cheer(three ? 0.4 : 0.7)
     await s.wait(1.6)
     const r: Report = { title: job.title, edict: job.edict, answer: job.readout(this.machine.output), about: job.about, stats: this.machine.stats, seconds }
@@ -259,7 +314,7 @@ export class Game {
 
   // ———— 随军镜头 ————
 
-  private camFree(): boolean { return this.autoCam && !this.director.manual && this.running }
+  private camFree(): boolean { return this.autoCam && !this.director.manual && this.running && this.showing < 0 }
 
   private instruction(i: InstrInfo, seconds: number): void {
     this.ui.instruction(i)
@@ -269,7 +324,7 @@ export class Game {
   private phase(p: number, b: Beat, seconds: number): void {
     this.ui.phase(p); this.world.court.strike()
     const total = this.conductor.shown
-    if (total > 1 && this.conductor.pace !== 'beat') return
+    if (this.showing >= 0 || (this.conductor.pace !== 'beat' && (total > 1 || this.conductor.overture !== OVERTURE.lesson))) return
     const i = this.conductor.instr!
     const text = [
       `程序计数器指着 ${hex(i.pc)}。轻骑沿驰道奔向内存，取回这一条军令。`,
@@ -326,24 +381,16 @@ export class Game {
     return new Vector3(cellX(CPU.u + x), 0, cellZ(CPU.v + v))
   }
 
-  /** 成批执行时的空镜轮换 */
+  /** 成批执行时的空镜轮换：旗阵与各处低空掠影交替，快算完时守在旗阵上空 */
   private bRoll(dt: number): void {
-    if (!this.conductor.rushing || !this.camFree()) { this.rollAt = 0; return }
+    if (!this.conductor.rushing || !this.camFree()) { this.rollAt = this.roll = 0; return }
     this.rollAt -= dt
-    if (this.rollAt > 0) return
-    this.rollAt = 6.4
-    const zc = cellZ(CPU.v + CPU.h / 2), zd = cellZ(DISPLAY.v + DISPLAY.h / 2), i = this.roll++
-    const list: [Shot, Shot][] = [
-      [shot(-420, 520, cellZ(CPU.v) + 420, 0, 0, zc, 44), shot(180, 620, cellZ(CPU.v) + 260, 0, 0, zc, 44)],
-      [shot(0, 560, 60, 0, 0, zd, 48), shot(0, 700, -20, 0, 0, zd, 48)],
-      [shot(30, 5, cellZ(CPU.v) + 90, -4, 8, cellZ(CPU.v) + 500, 46), shot(20, 26, cellZ(CPU.v) + 240, -4, 8, cellZ(CPU.v) + 700, 46)],
-      [shot(1500, 420, zc + 700, 400, 0, zc - 200, 40), shot(1250, 300, zc + 400, 300, 0, zc - 300, 40)],
-      [shot(240, 3.4, zc + 60, 60, 1, zc - 60, 42), shot(200, 14, zc + 20, 40, 0, zc - 90, 42)],
-      [shot(6, E + 1, -30, 0, 60, -900, 50), shot(-6, E + 1.4, -31, 0, 60, -900, 46)],
-    ]
-    const [a, b] = list[i % list.length]!
-    this.shoot(drift(a, b), 9, 0)
+    const last = this.conductor.progress > 0.8
+    if (this.rollAt > 0 && !(last && this.roll < 100)) return
+    if (last) { this.roll = 100; this.rollAt = 60; this.shoot(crown, 14); return }
+    this.shoot(ROLL[this.roll++ % ROLL.length]!, 7); this.rollAt = 5.6
   }
+  private roll = 0
 
   // ———— 视角与输入 ————
 
@@ -371,7 +418,8 @@ export class Game {
 
   private handlers(): Handlers {
     return {
-      start: k => this.chapter(k === 'story' ? 0 : 3),
+      show: (i, tour) => this.show(i, tour),
+      home: () => this.title(),
       chapter: n => this.chapter(n),
       issue: t => this.issue(t),
       view: i => this.view(i),
@@ -392,7 +440,7 @@ export class Game {
   private bindInput(): void {
     const el = this.world.stage.renderer.domElement, pts = new Map<number, { x: number; y: number }>()
     let moved = 0, pinch = 0, mid = { x: 0, y: 0 }
-    el.addEventListener('pointerdown', e => { el.setPointerCapture(e.pointerId); pts.set(e.pointerId, { x: e.clientX, y: e.clientY }); moved = 0; if (pts.size === 2) pinch = 0; (document.activeElement as HTMLElement | null)?.blur?.() })
+    el.addEventListener('pointerdown', e => { el.setPointerCapture(e.pointerId); pts.set(e.pointerId, { x: e.clientX, y: e.clientY }); this.held = true; moved = 0; if (pts.size === 2) pinch = 0; (document.activeElement as HTMLElement | null)?.blur?.() })
     el.addEventListener('pointermove', e => {
       const p = pts.get(e.pointerId)
       if (!p) return
@@ -406,26 +454,28 @@ export class Game {
       } else if (e.buttons & 6 || e.shiftKey) this.director.pan(-dx / innerHeight, dy / innerHeight)
       else this.director.rotate(dx, dy)
     })
-    const up = (e: PointerEvent) => { if (pts.delete(e.pointerId) && e.type === 'pointerup' && moved < 6) this.click(e); pinch = 0 }
+    const up = (e: PointerEvent) => { if (pts.delete(e.pointerId) && e.type === 'pointerup' && moved < 6) this.click(e); pinch = 0; this.held = pts.size > 0 }
     el.addEventListener('pointerup', up); el.addEventListener('pointercancel', up)
     el.addEventListener('contextmenu', e => e.preventDefault())
-    el.addEventListener('wheel', e => { e.preventDefault(); if (this.controllable()) this.director.zoom(Math.exp(MathUtils.clamp(e.deltaY, -120, 120) * 0.0014)) }, { passive: false })
+    el.addEventListener('wheel', e => { e.preventDefault(); if (!this.controllable()) return; this.touched = this.flow.time; this.director.zoom(Math.exp(MathUtils.clamp(e.deltaY, -120, 120) * 0.0014)) }, { passive: false })
     addEventListener('keydown', e => {
       const typing = document.activeElement instanceof HTMLInputElement
       if (typing) { if (e.key === 'Escape') (document.activeElement as HTMLElement).blur(); return }
       if (e.metaKey || e.ctrlKey || e.altKey) return
       const k = e.key.toLowerCase()
-      if (k === ' ' && !(document.activeElement instanceof HTMLButtonElement)) { e.preventDefault(); if (!this.flow.skip() && this.running) this.ui.on.pause() }
+      if (k === ' ' && !(document.activeElement instanceof HTMLButtonElement)) { e.preventDefault(); if (this.showing >= 0 || (!this.flow.skip() && this.running)) this.ui.on.pause() }
+      else if (this.showing >= 0 && k >= '1' && k <= '9') { if (SHOWS[Number(k) - 1]) this.show(Number(k) - 1) }
+      else if (this.showing >= 0 && (k === 'arrowright' || k === 'arrowleft')) this.show((this.showing + (k === 'arrowright' ? 1 : SHOWS.length - 1)) % SHOWS.length, this.touring)
       else if (k === 'enter' && !(document.activeElement instanceof HTMLButtonElement) && this.open) { e.preventDefault(); this.ui.focusEdict() }
       else if (k >= '1' && k <= '7' && this.controllable()) this.view(Number(k) - 1)
       else if (k === 'h') this.ui.root.classList.toggle('is-hidden')
-      else if (k === 'p' && this.running) this.ui.on.pause()
+      else if (k === 'p' && (this.running || this.showing >= 0)) this.ui.on.pause()
       else if (k === 'escape') this.ui.toggleMenu()
       else this.keys.add(k)
     })
     addEventListener('keyup', e => this.keys.delete(e.key.toLowerCase())); addEventListener('blur', () => this.keys.clear())
   }
-  private controllable(): boolean { return this.running || this.open }
+  private controllable(): boolean { return this.running || this.open || this.showing >= 0 }
 
   private ray = new Raycaster()
   /** 点选塔上三名士兵 */
@@ -441,21 +491,30 @@ export class Game {
 
   update(dt: number): void {
     const w = this.world, c = this.conductor, k = this.keys
-    this.flow.update(dt)
-    for (const t of this.tweens) { t.t += dt; t.fn(Math.min(1, t.t / t.dur)) }
+    // 场面暂停时，编排与镜头一并停住，风与旗照旧
+    const go = this.showing >= 0 && c.paused ? 0 : dt
+    this.flow.update(go)
+    for (const t of this.tweens) { t.t += go; t.fn(Math.min(1, t.t / t.dur)) }
     if (this.controllable()) {
       const x = (k.has('d') || k.has('arrowright') ? 1 : 0) - (k.has('a') || k.has('arrowleft') ? 1 : 0), y = (k.has('w') || k.has('arrowup') ? 1 : 0) - (k.has('s') || k.has('arrowdown') ? 1 : 0)
       if (x || y) this.director.pan(x * dt * 0.9, y * dt * 0.9)
-      if (k.has('q')) this.director.zoom(Math.exp(dt)); if (k.has('e')) this.director.zoom(Math.exp(-dt))
+      const q = (k.has('q') ? 1 : 0) - (k.has('e') ? 1 : 0)
+      if (q) this.director.zoom(Math.exp(q * dt))
+      if (x || y || q || this.held) this.touched = this.flow.time
     }
     c.update(dt)
-    if (this.running) { this.ui.stats(this.machine.stats); if (c.rushing && c.instr === null && !this.wasRushing) this.ui.instruction('rush'); if (c.rushing) { this.ui.phase(Math.floor(this.flow.time * 9) % 6); if (!this.wasRushing) this.ui.hush() } }
+    if (this.running) { this.ui.stats(this.machine.stats); if (c.rushing && c.instr === null && !this.wasRushing) this.ui.instruction('rush'); if (c.rushing) { this.ui.phase(Math.floor(this.flow.time * 9) % 6); if (!this.wasRushing && this.showing < 0) this.ui.hush() } }
     this.wasRushing = c.rushing
     this.bRoll(dt)
     if (this.timelapse && c.rushing) this.lapse(dt)
-    this.ticker?.(dt)
+    this.ticker?.(go)
     w.update(dt)
-    this.director.update(dt)
+    const r = this.reel
+    if (this.showing >= 0 && this.director.manual && r && this.flow.time - this.touched > 7) {
+      const late = this.flow.time - r.at
+      void this.director.play((t, _k, o) => r.fn(t + late, Math.min(1, (t + late) / r.dur), o), Math.max(1, r.dur - late), 1.6)
+    }
+    this.director.update(this.director.manual ? dt : go)
     this.soundscape(dt)
     this.ui.project(w.stage.camera)
   }

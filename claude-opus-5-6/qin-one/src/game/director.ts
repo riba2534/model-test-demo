@@ -1,4 +1,4 @@
-import { MathUtils, Quaternion, Vector3, type PerspectiveCamera } from 'three'
+import { CatmullRomCurve3, MathUtils, Quaternion, Vector3, type PerspectiveCamera } from 'three'
 
 export interface Shot { pos: Vector3; look: Vector3; fov: number }
 /** 镜头脚本：t 为已播放秒数，k 为 0–1 进度 */
@@ -147,5 +147,11 @@ export function dolly(a: Shot, b: Shot, ease: (k: number) => number = k => k * k
   return (_t, k, o) => { const e = ease(k); o.pos.lerpVectors(a.pos, b.pos, e); o.look.lerpVectors(a.look, b.look, e); o.fov = a.fov + (b.fov - a.fov) * e }
 }
 export const shot = (px: number, py: number, pz: number, lx: number, ly: number, lz: number, fov = 45): Shot => ({ pos: new Vector3(px, py, pz), look: new Vector3(lx, ly, lz), fov })
+type P3 = readonly [number, number, number]
+/** 沿曲线飞行：p 为经过的机位，l 为对应的注视点，首尾略有缓动 */
+export function fly(p: readonly P3[], l: readonly P3[], fov: number, fov2 = fov): ShotFn {
+  const curve = (v: readonly P3[]) => new CatmullRomCurve3(v.map(q => new Vector3(...q)), false, 'centripetal'), a = curve(p), b = curve(l)
+  return (_t, k, o) => { const e = k + (k * k * (3 - 2 * k) - k) * 0.45; a.getPoint(e, o.pos); b.getPoint(e, o.look); o.fov = fov + (fov2 - fov) * e }
+}
 /** 匀速缓飘 */
 export const drift = (a: Shot, b: Shot): ShotFn => dolly(a, b, k => k)

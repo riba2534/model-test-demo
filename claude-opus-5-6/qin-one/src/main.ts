@@ -3,9 +3,11 @@ import '@fontsource/noto-serif-sc/400.css'
 import '@fontsource/noto-serif-sc/700.css'
 import '@fontsource/noto-serif-sc/900.css'
 import './ui/style.css'
+import { MathUtils } from 'three'
 import { createSound } from './audio/index.ts'
 import { sculptAll } from './figures/index.ts'
 import { Game } from './game/game.ts'
+import { SHOWS } from './game/show.ts'
 import { World, type Tier } from './game/world.ts'
 import { buildMonument } from './monument/index.ts'
 import { createMachine, type Chip, type Rasterize } from './sim/index.ts'
@@ -52,13 +54,13 @@ const buildChipInWorker = () => new Promise<Chip>((ok, no) => {
 })
 
 async function boot(): Promise<void> {
-  const ui = new UI(document.querySelector<HTMLElement>('#ui')!), load = ui.loading(), canvas = document.querySelector<HTMLCanvasElement>('#view')!
+  const ui = new UI(document.querySelector<HTMLElement>('#ui')!, SHOWS), load = ui.loading(), canvas = document.querySelector<HTMLCanvasElement>('#view')!
   try {
     if (!document.createElement('canvas').getContext('webgl2')) throw new Error('这台设备的浏览器不支持 WebGL2，无法列阵。请换用较新的 Chrome、Edge、Safari 或 Firefox。')
     let men = 0, chipDone = 0
     const show = () => load.set(0.06 + men * 0.5 + chipDone * 0.16, men < 1 ? '雕刻兵俑' : '排布门电路')
     show()
-    const [chip, lib] = await Promise.all([buildChipInWorker().then(c => { chipDone = 1; show(); return c }), sculptAll((a, b) => { men = a / b; show() }), fontReady('400 40px "Ma Shan Zheng"', '秦一号')])
+    const [chip, lib] = await Promise.all([buildChipInWorker().then(c => { chipDone = 1; show(); return c }), sculptAll((a, b) => { men = a / b; show() }), fontReady('400 40px "Ma Shan Zheng"', '秦一号'), fontReady('900 64px "Noto Serif SC"', '秦一号推演三日')])
     const pause = () => new Promise(r => requestAnimationFrame(() => setTimeout(r)))
     load.set(0.76, '垒夯土高台'); await pause()
     const monument = buildMonument()
@@ -80,8 +82,10 @@ async function boot(): Promise<void> {
       if (frames++ > 90 && ms < 400) world.adapt(ms)
       if (frames === 3) document.title = '秦一号 · QIN ONE'
     })
-    const jump = new URLSearchParams(location.search).get('chapter')
-    if (jump) game.chapter(Number(jump) - 1); else game.title()
+    const q = new URLSearchParams(location.search), jump = q.get('chapter'), scene = q.get('show')
+    if (jump) game.chapter(Number(jump) - 1)
+    else if (scene) game.show(MathUtils.clamp(Math.floor(Number(scene)) || 1, 1, SHOWS.length) - 1, scene === 'all')
+    else game.title()
     ;(window as unknown as { qin: Game }).qin = game
     await pause(); await pause()
     await load.done()

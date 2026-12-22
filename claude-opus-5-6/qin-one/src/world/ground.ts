@@ -2,7 +2,7 @@ import { BufferAttribute, BufferGeometry, GLSL3, LinearFilter, LinearMipmapLinea
 import { BUMP, surfaceMaterial, type LitMaterial } from '../render/lit.ts'
 import { NOISE } from '../render/shared.ts'
 import { FORMATION, type Formation } from './formation.ts'
-import { CELLS, CPU } from './board.ts'
+import { CELLS, CPU, DISPLAY } from './board.ts'
 
 /**
  * 地面与远处的方阵。
@@ -47,7 +47,7 @@ ${NOISE}
 ${FORMATION}
 void main(){ ivec2 c=ivec2(uOrigin+floor(gl_FragCoord.xy)*uScale+floor(uScale*.5)); Man m=manAt(c,true); float up=max(m.white,m.black);
   vec3 f; float a; if(m.kind==K_CHIP||m.kind==K_TRACE){ f=vec3(.82,.79,.72)*m.white+vec3(.012)*m.black; a=up; } else { f=m.color*up; a=up*(m.kind==K_SHOW?1.:.85); }
-  bool on=m.kind!=K_NONE; vec3 r=on?robeOf(c,m):vec3(0); if(on){ float keep=m.kind==K_LEAVING?smoothstep(.96,.86,m.form):1.; r=mix(r,vec3(.05,.037,.03),m.kind==K_SCRIBE?.15:.5)*keep; oBody=vec4(sqrt(r),keep); } else oBody=vec4(0);
+  bool on=m.kind!=K_NONE; vec3 r=on?robeOf(c,m):vec3(0); if(on){ float keep=m.kind==K_LEAVING?smoothstep(.96,.86,m.form):1.; r=mix(r,vec3(.05,.037,.03),m.kind==K_SCRIBE?.15:m.kind==K_CHIP?.25:.5)*keep; oBody=vec4(sqrt(r),keep); } else oBody=vec4(0);
   oFlag=vec4(sqrt(f),a); }`,
     })
     const quad = new Mesh(new PlaneGeometry(2, 2), this.bake)
@@ -128,6 +128,10 @@ const GROUND = /* glsl */ `
     if(inChip){ vec2 k=vec2(float(CELLS)/${CPU.w}.); fl=textureGrad(gChip,cuv,gx*k,gy*k); bd=textureGrad(gChipBody,cuv,gx*k,gy*k); }
     else { fl=textureGrad(gBoard,uvB,gx,gy); bd=textureGrad(gBoardBody,uvB,gx,gy); }
     fl.rgb*=fl.rgb; bd.rgb*=bd.rgb;
+    // 中军脚下铺五色土，与各军团服色相应。近看只是土里掺了色
+    if(inChip){ vec2 l=cuv*${CPU.w}.; float near2=step(l.y,624.); vec3 soil=l.x<400.?mix(vec3(.60,.55,.45),vec3(.60,.36,.075),near2):l.x<880.?vec3(.062,.055,.055):mix(vec3(.055,.17,.25),vec3(.46,.085,.045),near2);
+      s.albedo=mix(s.albedo,soil*(.7+.5*fbm(P.xz*.09)),mix(.3,.8,smoothstep(30.,420.,dist))*smoothstep(0.,6.,min(min(l.x,l.y),${CPU.w}.-max(l.x,l.y)))); }
+    vec2 sq=(bc-vec2(${DISPLAY.u}.,${DISPLAY.v}.))/vec2(${DISPLAY.w}.,${DISPLAY.h}.); float show=step(0.,min(sq.x,sq.y))*step(max(sq.x,sq.y),1.);
     float occ=bd.a; float gone=fLift.y>0.?smoothstep(2.,14.,fLift.x-length(bc-float(CELLS/2))*.0009):0.;
     // 踩实的地面：人站过的地方更暗更紧，留下回路的印痕
     float tread=occ*(.55+.45*smoothstep(.5,0.,px)); float imprint=mix(.2,.62,gImprint); s.albedo*=mix(vec3(1.),vec3(.55,.52,.5),tread*imprint*1.3); if(gImprint>0.) s.albedo=mix(s.albedo,vec3(.045,.036,.03),occ*gImprint*.72);
@@ -152,12 +156,12 @@ const GROUND = /* glsl */ `
       float glint=pow(cellHash(ci+ivec2(floor(uTime*3.))),40.)*smoothstep(3.,.5,px); cb+=uSunCol[0]*vis*glint*.05;
       float fa=fl.a; float fcov=1.-exp(-fa*(.32+.30*cot)*(.7+.6*flutter)); vec3 fc=fl.rgb/max(fa,.01);
       float dl=.32+.38*abs(dot(vh,sh)); vec3 fsun=uSunCol[0]*dl/3.14159*(.55+.9*flutter); for(int i=1;i<3;i++) fsun+=uSunCol[i]*.3/3.14159;
-      vec3 cf=fc*(fsun+up*.55+sd*.45+tf*4.5);
+      vec3 cf=fc*(fsun+up*.55+sd*.45+tf*4.5+show*uTorch*LANTERN);
       crowd=mix(cb,cf,clamp(fcov/max(cover,.02),0.,1.)); cover=max(cover,fcov)*w; 
     }
     // 火炬的光点
     if(uTorch>0.){ vec2 tg=bc/32.-.515; vec2 ti=floor(tg+.5); vec2 td=(tg-ti)*32.; vec2 k=abs(vec2(dFdx(bc.x)+dFdy(bc.x),dFdx(bc.y)+dFdy(bc.y)))+.35; float sp=exp(-dot(td/k,td/k)*1.6)*min(1.,.5/(k.x*k.y)+.05); float on2=smoothstep(gFade*.5,gFade*.8,dist)*(1.-gone);
-      extra+=vec3(1.,.42,.1)*sp*uTorch*on2*(2.6+1.2*sin(uTime*11.+hash12(ti)*50.))*min(1.+k.x*.4,2.2); }
+      extra+=vec3(1.,.42,.1)*sp*uTorch*on2*(1.-.8*show)*(2.6+1.2*sin(uTime*11.+hash12(ti)*50.))*min(1.+k.x*.4,2.2); }
   } else {
     float d=length(P.xz-vec2(0.,-3460.)); float slope=1.-s.N.y; vec3 rock=vec3(.26,.2,.145)*(.7+.6*fbm(P.xz*.004)); s.albedo=mix(s.albedo,rock,smoothstep(6000.,9000.,d)*.6);
     float terr=smoothstep(.35,.65,fract(P.y/14.+fbm(P.xz*.002)*.6)); s.albedo*=mix(1.,.82+.3*terr,smoothstep(.02,.12,slope));
