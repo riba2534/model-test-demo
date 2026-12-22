@@ -3,7 +3,7 @@ import type { BeatClock } from './beat.ts'
 import { CARS, type CarSpec } from './cars.ts'
 import { clamp, rng, wrapAngle } from './math.ts'
 import type { Track } from './track.ts'
-import { collideCars, gateCharged, newControls, Vehicle, type Controls } from './vehicle.ts'
+import { collideCars, gateCharged, Vehicle, type Controls } from './vehicle.ts'
 
 export type Mode = 'race' | 'trial'
 export type Difficulty = 'easy' | 'normal' | 'hard'
@@ -58,7 +58,6 @@ export class Race {
   private lastCount = -1
   private throttleAt = -1
   private boostLatch = false
-  private readonly idle = newControls()
 
   constructor(track: Track, beat: BeatClock, opts: RaceOptions) {
     this.track = track
@@ -135,9 +134,11 @@ export class Race {
         if (e.finish !== null) { c.boost = false; c.throttle = Math.min(c.throttle, 0.62) }
       }
       e.car.puddle = puddleAt(this.track, e.car.x, e.car.z, e.car.s)
-      e.car.step(dt, this.phase === 'running' ? c : this.idle, onBeat)
+      // 事件每帧才清一次，而一帧可能跑几个物理步；只看这一步新增的
+      const seen = e.car.events.length
+      e.car.step(dt, c, onBeat)
       this.drafting(e.car, cars, dt)
-      for (const ev of e.car.events) {
+      for (const ev of e.car.events.slice(seen)) {
         if (ev.type === 'gate' && gateCharged(bp)) { ev.charged = true; e.car.addEnergy(1) }
       }
       this.checkLap(e)

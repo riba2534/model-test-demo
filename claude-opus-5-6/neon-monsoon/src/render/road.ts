@@ -127,10 +127,10 @@ vec2 ripples(vec2 p) {
   }
   return n * uRain;
 }
+// 与 game/race.ts 的 puddleAt 同一公式，看得见的水洼就是物理里的水洼
 float puddleMask(vec2 p, float amount) {
   float w = sin(p.x * .071 + sin(p.y * .043) * 1.7) * sin(p.y * .083 + sin(p.x * .057) * 1.9);
-  w += (texture2D(uNoise, p * .021).r - .5) * .5;
-  return smoothstep(0.0, .13, w - (.62 - amount * .2));
+  return smoothstep(0.0, .16, w - (.62 - amount * .2));
 }
 `
 

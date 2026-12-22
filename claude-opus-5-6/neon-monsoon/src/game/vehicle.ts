@@ -234,17 +234,19 @@ export class Vehicle {
       this.y += this.vy * dt
       this.airTime += dt
       if (this.y <= p.ground) {
-        const force = -this.vy
+        // 冲击按相对路面的速度算；落地后接上路面坡度，否则下坡会反复弹起
+        const climb = slope * this.speed * h
+        const force = Math.max(0, climb - this.vy)
         this.y = p.ground
         this.airborne = false
-        this.vy = 0
+        this.vy = climb
         this.events.push({ type: 'land', force })
         if (this.airTime > 0.35) this.addEnergy(0.3)
       }
     } else {
       const climb = (p.ground - this.y) / dt
       // 路面下坠比自由落体快出一截时才离地，避免小起伏处反复弹跳
-      if (climb < this.vy - GRAVITY * dt - 1.6 && fast > 20) {
+      if (climb < this.vy - GRAVITY * dt - 0.9 && fast > 20) {
         this.airborne = true
         this.airTime = 0
         this.vy -= GRAVITY * dt

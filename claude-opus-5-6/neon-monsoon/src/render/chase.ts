@@ -1,10 +1,19 @@
 import * as THREE from 'three'
 import { clamp, damp, lerp, wrapAngle } from '../game/math.ts'
 import { newFrame } from '../game/track.ts'
+import { CARS } from '../game/cars.ts'
 import type { Vehicle } from '../game/vehicle.ts'
+import { SHAPES } from './carshape.ts'
 
 export type View = 'far' | 'near' | 'hood'
 export const VIEWS: View[] = ['far', 'near', 'hood']
+
+/** 车头视角的机位高度：各车座舱高矮不同，取机位处车身表面再抬高一点 */
+const HOOD_Z = 0.35
+const HOOD_Y = SHAPES.map(({ cabinSide: c }) => {
+  const k = c.findIndex((p, i) => i > 0 && p[0] <= HOOD_Z), [z0, y0] = c[k - 1], [z1, y1] = c[k]
+  return lerp(y0, y1, (HOOD_Z - z0) / (z1 - z0)) + 0.16
+})
 
 /** 追尾镜头：朝向介于车头与行进方向之间，漂移时能看到车侧 */
 export class Chase {
@@ -44,7 +53,7 @@ export class Chase {
     const f = v.track.frame(v.s, this.f)
     const slope = (f.ty / Math.hypot(f.tx, f.tz)) * (rear ? -1 : 1)
     if (hood) {
-      cam.position.set(v.x + sx * 0.35, this.y + 1.18, v.z + cz * 0.35)
+      cam.position.set(v.x + sx * HOOD_Z, this.y + HOOD_Y[CARS.indexOf(v.spec)], v.z + cz * HOOD_Z)
       this.look.set(v.x + sx * 14, this.y + 0.75 + slope * 13, v.z + cz * 14)
     } else {
       cam.position.set(v.x - sx * dist, this.y + height - slope * dist * 0.75, v.z - cz * dist)

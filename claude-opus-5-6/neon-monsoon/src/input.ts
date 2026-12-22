@@ -17,6 +17,8 @@ export class Input {
   private steer = 0
   private padBoost = false
   private padPause = false
+  /** 触屏自动给油；倒计时期间关掉，改由漂移键给油，才能打出完美起步 */
+  autoGas = false
   /** 比赛中才拦截按键默认行为 */
   capture = false
   readonly isTouch = matchMedia('(pointer: coarse)').matches
@@ -66,15 +68,21 @@ export class Input {
     o.steer = this.steer
     o.brake = this.is('down') || (pad?.buttons[6]?.value ?? 0) > 0.2 ? 1 : 0
     // 触屏默认自动给油
-    const auto = this.isTouch && o.brake === 0
+    const auto = this.isTouch && o.brake === 0 && (this.autoGas || this.is('drift'))
     o.throttle = this.is('up') || auto || (pad?.buttons[7]?.value ?? 0) > 0.2 ? 1 : 0
     o.drift = this.is('drift') || !!pad?.buttons[0]?.pressed || !!pad?.buttons[5]?.pressed
     const pb = !!(pad?.buttons[2]?.pressed || pad?.buttons[1]?.pressed)
     o.boost = this.take('boost') || (pb && !this.padBoost)
     this.padBoost = pb
-    const pp = !!pad?.buttons[9]?.pressed
-    if (pp && !this.padPause) this.pressed.add('pause')
-    this.padPause = pp
+    if (this.padStart()) this.pressed.add('pause')
     return o
+  }
+
+  /** 手柄 Start 键的按下沿。菜单和暂停时没有逐帧 read，由主循环单独查询 */
+  padStart() {
+    const now = !!navigator.getGamepads?.().some((p) => p?.connected && p.mapping === 'standard' && p.buttons[9]?.pressed)
+    const hit = now && !this.padPause
+    this.padPause = now
+    return hit
   }
 }

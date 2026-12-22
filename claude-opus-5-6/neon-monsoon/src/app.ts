@@ -64,6 +64,12 @@ export class App {
   private frames: number[] = []
   private ceiling = 1
   private calm = 0
+  /** 正在验证降分辨率有没有用：开始前的系数、帧时间与已降次数 */
+  private trial: { scale: number; mid: number; steps: number } | null = null
+  /** 帧率被系统锁住时的帧时间；没有明显变慢就不再降 */
+  private locked = 0
+  /** 比赛中改了画质，场景要在下次进菜单或开赛时重建 */
+  private stale = false
   private tipStage = 0
   private readonly f = newFrame()
   private readonly probeAt = new THREE.Vector3()
@@ -92,7 +98,7 @@ export class App {
 
     this.tracks = TRACKS.map((d) => new Track(d))
     this.ui = new Ui(this.uiRoot, this.profile, this.tracks, {
-      start: () => void this.startRace(), resume: () => this.resume(), restart: () => void this.startRace(), quit: () => this.toMenu(),
+      start: () => void this.startRace(), resume: () => void this.resume(), restart: () => void this.startRace(), quit: () => this.toMenu(),
       pause: () => this.pause(), change: (k) => this.changed(k),
       sound: (k) => { if (this.audio.running) k === 'click' ? this.audio.click() : this.audio.hover() },
     })
@@ -125,7 +131,7 @@ export class App {
     this.warm()
 
     addEventListener('visibilitychange', () => {
-      if (document.hidden) { if (this.state === 'race') this.pause(); this.audio.suspend() } else if (this.state !== 'paused') this.audio.resume()
+      if (document.hidden) { if (this.state === 'race') this.pause(); this.audio.suspend() } else if (this.state !== 'paused') void this.audio.resume().catch(() => {})
     })
     // 浏览器只允许在手势里启动声音；第一次点按或按键时接上菜单音乐
     const wake = () => { void this.audio.unlock().then(() => { if (this.state === 'menu') this.menuMusic() }).catch(() => {}) }
@@ -139,6 +145,7 @@ export class App {
   }
 
   private buildWorld() {
+    this.stale = false
     this.world?.dispose()
     this.world = new World(this.tracks[this.profile.track], this.tex, this.pipe.quality, this.sky)
   }
@@ -176,9 +183,10 @@ export class App {
     if (k === 'track') { this.buildWorld(); this.placeShowcase(); this.refreshProbe(); this.menuMusic() }
     if (k === 'quality') {
       this.pipe.scale = this.ceiling = 1
+      this.trial = null; this.locked = 0
       this.pipe.setQuality(QUALITY[p.quality!])
       // 画质决定景物密度与贴图尺寸；比赛中只切管线，不重建场景
-      if (this.state === 'menu') { this.buildWorld(); this.placeShowcase() } else this.world.road.setSsr(this.pipe.quality.ssr)
+      if (this.state === 'menu') { this.buildWorld(); this.placeShowcase() } else { this.world.road.setSsr(this.pipe.quality.ssr); this.stale = true }
       this.refreshProbe()
     }
     this.save()
@@ -197,11 +205,12 @@ export class App {
     this.clearRace()
     this.state = 'menu'
     this.input.capture = false
-    this.audio.resume()
+    if (this.stale) this.buildWorld()
     this.placeShowcase()
     this.refreshProbe()
     this.ui.show('menu')
-    this.menuMusic()
+    // 从暂停返回时音频上下文还挂起着，等它恢复再放菜单音乐
+    void this.audio.resume().then(() => { if (this.state === 'menu') this.menuMusic() }).catch(() => {})
   }
 
   private menuMusic() {
@@ -241,6 +250,7 @@ export class App {
       await Promise.race([this.audio.unlock().catch(() => {}), new Promise((r) => setTimeout(r, 400))])
       this.clearRace()
       if (this.showcase) { this.world.scene.remove(this.showcase.group); this.showcase.dispose(); this.showcase = null }
+      if (this.stale) this.buildWorld()
       const p = this.profile
       this.race = new Race(this.world.track, this.beat, { mode: p.mode, difficulty: p.difficulty, spec: p.spec, paint: p.paint })
       for (const e of this.race.entrants) {
@@ -279,7 +289,7 @@ export class App {
       this.state = 'race'
       this.doneAt = 0
       this.tipStage = 0
-      if (!this.input.isTouch) this.ui.tip('数到 1 再踩油门，起步更快　<kbd>W</kbd>')
+      this.ui.tip(this.input.isTouch ? '数到 1 再按住漂移键，起步更快' : '数到 1 再踩油门，起步更快　<kbd>W</kbd>')
       this.last = performance.now()
     } finally { this.busy = false }
   }
@@ -308,9 +318,13 @@ export class App {
     this.ui.show('hud', 'pause')
   }
 
-  private resume() {
+  private async resume() {
+    if (this.state !== 'paused' || this.busy) return
+    this.busy = true
+    // 等音频时钟真正走起来再继续，鼓点和判定才不会错开；最多等 0.4 秒
+    await Promise.race([this.audio.resume().catch(() => {}), new Promise((r) => setTimeout(r, 400))])
+    this.busy = false
     if (this.state !== 'paused') return
-    this.audio.resume()
     if (!this.onAudioClock) this.beat.origin += performance.now() / 1000 - this.pausedAt
     this.state = 'race'
     if (document.activeElement instanceof HTMLElement) document.activeElement.blur()
@@ -341,7 +355,7 @@ export class App {
       if (e.code === 'Enter' && !onButton) void this.startRace()
       if (e.code === 'ArrowLeft' || e.code === 'KeyA') this.uiRoot.querySelector<HTMLElement>('#prev')!.click()
       if (e.code === 'ArrowRight' || e.code === 'KeyD') this.uiRoot.querySelector<HTMLElement>('#next')!.click()
-    } else if (this.state === 'paused' && (e.code === 'Escape' || e.code === 'KeyP')) { this.input.take('pause'); this.resume() }
+    } else if (this.state === 'paused' && (e.code === 'Escape' || e.code === 'KeyP')) { this.input.take('pause'); void this.resume() }
   }
 
   // —— 主循环 ——
@@ -351,6 +365,10 @@ export class App {
     if (this.state === 'loading') return
     const dt = clamp(raw, 0, 0.1)
     this.adapt(raw)
+    if (this.state !== 'race' && !this.ui.sheetOpen && this.input.padStart()) {
+      if (this.state === 'paused') void this.resume()
+      else void this.startRace()
+    }
     if (this.state !== 'paused') this.step(dt)
     this.draw(dt)
   }
@@ -360,6 +378,11 @@ export class App {
     const { race, chase, input, audio } = this
     // 音频时钟失效（系统打断、切设备）时无缝换到系统时钟
     if (this.onAudioClock && !audio.running) this.useClock(false)
+    // 音频迟到或恢复了：按当前拍位接上配乐，再切回音频时钟
+    else if (!this.onAudioClock && audio.running && race && this.state === 'race' && !this.doneAt) {
+      this.useClock(true)
+      audio.playSong(this.world.track.def.music, this.beat.origin, race.lapOf(race.player) === race.laps ? 2 : 1)
+    }
 
     if (!race) {
       this.menuSpin += dt * 0.09
@@ -377,6 +400,7 @@ export class App {
     if (input.take('pause')) { this.pause(); return }
     if (input.take('camera')) { chase.view = VIEWS[(VIEWS.indexOf(chase.view) + 1) % VIEWS.length]; chase.snap(car) }
     if (input.take('reset') && race.phase === 'running') { car.rescue(); chase.snap(car) }
+    input.autoGas = race.phase !== 'grid'
     const c = this.state === 'race' ? input.read(dt) : newControls()
     if (this.state === 'race' || this.state === 'result') race.update(dt, c)
 
@@ -437,7 +461,19 @@ export class App {
     if (this.frames.length < 50) return
     const mid = [...this.frames].sort((a, b) => a - b)[25]
     this.frames.length = 0
-    if (mid > 1 / 48 && this.pipe.scale > 0.5) {
+    const t = this.trial
+    if (t && mid < t.mid * 0.92) this.trial = null
+    else if (t && t.steps >= 2) {
+      // 降了两档帧时间也没变，说明是系统锁帧（省电模式、低刷新率屏），把清晰度还回去
+      this.trial = null
+      this.locked = mid
+      this.pipe.scale = this.ceiling = t.scale
+      this.resize()
+      return
+    }
+    if (mid > Math.max(1 / 48, this.locked * 1.2) && this.pipe.scale > 0.5) {
+      this.trial ??= { scale: this.pipe.scale, mid, steps: 0 }
+      this.trial.steps++
       this.ceiling = this.pipe.scale * 0.95
       this.pipe.scale = Math.max(0.5, this.pipe.scale * 0.86)
       this.calm = 0

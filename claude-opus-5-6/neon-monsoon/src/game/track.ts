@@ -21,6 +21,9 @@ export const newFrame = (): Frame => ({
 export interface Projection { s: number; t: number; ground: number }
 
 const MAX_BANK = 0.3
+/** 跃台的助跑坡长与台沿后的落差段长（米） */
+export const RAMP_UP = 34
+const RAMP_DOWN = 12
 
 /** 由 B 样条生成的闭合赛道。所有数组按弧长等距采样，间距 ds 约 1 米。 */
 export class Track {
@@ -77,6 +80,11 @@ export class Track {
       const f = (s - cum[j]) / (cum[j + 1] - cum[j])
       const at = (c: number) => lerp(raw[j * 4 + c], raw[j * 4 + 4 + c], f)
       this.px[i] = at(0); this.py[i] = at(1); this.pz[i] = at(2); this.half[i] = at(3) / 2
+    }
+    for (const j of def.jumps ?? []) for (let i = 0; i < n; i++) {
+      const d = this.delta(j.u * this.length, i * this.ds)
+      if (d > -RAMP_UP && d <= 0) this.py[i] += j.rise * (1 + d / RAMP_UP) ** 2
+      else if (d > 0 && d < RAMP_DOWN) { const q = 1 - d / RAMP_DOWN; this.py[i] += j.rise * q * q * (3 - 2 * q) }
     }
     for (let i = 0; i < n; i++) {
       const a = mod(i - 1, n), b = (i + 1) % n

@@ -4,7 +4,7 @@ import { BeatClock, SYNC_WINDOW } from '../src/game/beat.ts'
 import { CARS } from '../src/game/cars.ts'
 import { formatTime, mod, wrapAngle } from '../src/game/math.ts'
 import { COUNT_BEATS, puddleAt, Race } from '../src/game/race.ts'
-import { newFrame, Track, type Projection } from '../src/game/track.ts'
+import { newFrame, RAMP_UP, Track, type Projection } from '../src/game/track.ts'
 import { TRACKS } from '../src/game/tracks.ts'
 import { collideCars, gateCharged, newControls, Vehicle } from '../src/game/vehicle.ts'
 
@@ -23,7 +23,8 @@ for (const tr of tracks) {
       assert.ok(Math.abs(f.tx * f.rx + f.ty * f.ry + f.tz * f.rz) < 0.02)
       assert.ok(Math.abs(f.ux * f.rx + f.uy * f.ry + f.uz * f.rz) < 0.02)
       assert.ok(f.uy > 0.9)
-      assert.ok(Math.abs(f.ty) < 0.12)
+      const nearJump = tr.def.jumps?.some((j) => { const d = tr.delta(j.u * tr.length, i * tr.ds); return d > -RAMP_UP - 3 && d < 16 })
+      assert.ok(Math.abs(f.ty) < (nearJump ? 0.36 : 0.12))
       assert.ok(1 / Math.max(1e-6, Math.abs(f.curv)) > f.half + 25, `弯道过急 s=${i}`)
     }
     for (let i = 0; i < tr.n; i += 5) for (let j = i + 80; j < tr.n; j += 5) {
@@ -213,4 +214,48 @@ test('工具函数与风暴门、积水边界', () => {
   let wet = 0, total = 0
   for (let i = 0; i < tr.n; i += 3) { total++; if (puddleAt(tr, tr.px[i], tr.pz[i], i * tr.ds) > 0.5) wet++ }
   assert.ok(wet / total > 0.04 && wet / total < 0.4, `积水占比 ${(wet / total).toFixed(2)}`)
+})
+
+/** 开一场比赛并跳过倒计时；perFrame 为每个显示帧的时长，事件按帧清空，和真实主循环一致 */
+function running(tr: Track) {
+  const { c, beat } = clock()
+  beat.start(120)
+  const race = new Race(tr, beat, { mode: 'race', difficulty: 'normal', spec: 0, paint: 0 })
+  const idle = newControls()
+  const frame = (dt: number, input = idle) => { c.t += dt; race.update(dt, input) }
+  while (race.phase === 'grid') frame(1 / 60)
+  return { race, beat, c, frame }
+}
+
+for (const fps of [30, 60, 144]) test(`带电的风暴门在 ${fps} 帧下都只给一格`, () => {
+  const tr = tracks[0], { race, beat, c, frame } = running(tr), car = race.player.car
+  while (((beat.position() % 4) + 4) % 4 > 0.5) c.t += 0.05
+  car.place(tr.def.gates[0] * tr.length - 1.5, 0)
+  car.speed = 50; car.energy = 0
+  frame(1 / fps)
+  for (let i = 0; i < 12; i++) frame(1 / fps)
+  assert.ok(car.energy >= 1 && car.energy < 1.1, `得到 ${car.energy}`)
+})
+
+test('玩家先冲线后，对手继续跑完', () => {
+  const { race, frame } = running(tracks[0])
+  race.autopilot = true
+  race.player.car.progress += tracks[0].length * 2.5
+  for (let i = 0; i < 60 * 90 && race.phase !== 'done'; i++) { frame(1 / 60); for (const e of race.entrants) e.car.events.length = 0 }
+  assert.equal(race.phase, 'done')
+  for (let i = 0; i < 60 * 5; i++) { frame(1 / 60); for (const e of race.entrants) e.car.events.length = 0 }
+  for (const e of race.entrants) if (!e.isPlayer) assert.ok(e.car.speed > 20, `${e.name} 停了：${e.car.speed}`)
+})
+
+test('天穹螺旋的跃台能腾空并平稳落地', () => {
+  const tr = tracks[1], jump = tr.def.jumps![0], c = { ...newControls(), throttle: 1 }
+  for (const spec of CARS) for (const v of [45, 62, 80]) {
+    const car = new Vehicle(tr, spec)
+    car.place(jump.u * tr.length - RAMP_UP - 4, 0)
+    car.speed = v
+    let air = 0
+    for (let i = 0; i < 120 * 3; i++) { car.step(1 / 120, c, false); if (car.airborne) air++ }
+    assert.ok(air / 120 > 0.3 && air / 120 < 1.6, `${spec.name} ${v}：${air / 120} 秒`)
+    assert.ok(!car.airborne && car.speed > 25)
+  }
 })

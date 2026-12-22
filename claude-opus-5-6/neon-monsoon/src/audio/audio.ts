@@ -276,5 +276,5 @@ export class AudioEngine {
   }
 
   suspend() { void this.ctx?.suspend() }
-  resume() { void this.ctx?.resume() }
+  async resume() { await this.ctx?.resume() }
 }

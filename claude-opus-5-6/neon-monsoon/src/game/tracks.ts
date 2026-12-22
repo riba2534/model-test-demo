@@ -38,6 +38,8 @@ export interface TrackDef {
   tunnels: [number, number][]
   boosts: { u: number; t: number }[]
   gates: number[]
+  /** 跃台：u 处为台沿，之前缓升 rise 米，之后路面迅速落回 */
+  jumps?: { u: number; rise: number }[]
   theme: Theme
   music: MusicSpec
 }
@@ -75,7 +77,7 @@ export const TRACKS: TrackDef[] = [
     id: 'helix',
     name: '天穹螺旋',
     en: 'SKYLINE HELIX',
-    desc: '沿螺旋匝道爬上三十米高架，在楼宇之间飞跃断桥，再俯冲回到地面。',
+    desc: '沿螺旋匝道爬上三十米高架，从楼宇之间的跃台腾空，再俯冲回到地面。',
     stars: 2,
     laps: 3,
     seed: 48211,
@@ -89,6 +91,7 @@ export const TRACKS: TrackDef[] = [
     tunnels: [[0.86, 0.93]],
     boosts: [{ u: 0.05, t: 3.5 }, { u: 0.42, t: -3 }, { u: 0.655, t: 0 }, { u: 0.8, t: 3 }],
     gates: [0.15, 0.52, 0.76],
+    jumps: [{ u: 0.67, rise: 2.4 }],
     theme: {
       neon: ['#22f0d2', '#4a74ff', '#ff5fd0'], accent: '#22f0d2',
       fogLow: '#0c2f3e', fogHigh: '#0b1034', skyGlow: '#1d4a6a',
