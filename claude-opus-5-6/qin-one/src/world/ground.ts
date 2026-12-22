@@ -128,9 +128,9 @@ const GROUND = /* glsl */ `
     if(inChip){ vec2 k=vec2(float(CELLS)/${CPU.w}.); fl=textureGrad(gChip,cuv,gx*k,gy*k); bd=textureGrad(gChipBody,cuv,gx*k,gy*k); }
     else { fl=textureGrad(gBoard,uvB,gx,gy); bd=textureGrad(gBoardBody,uvB,gx,gy); }
     fl.rgb*=fl.rgb; bd.rgb*=bd.rgb;
-    // 中军脚下铺五色土，与各军团服色相应
+    // 中军脚下铺五色土，与各军团服色相应。近看只是土里掺了色
     if(inChip){ vec2 l=cuv*${CPU.w}.; float near2=step(l.y,624.); vec3 soil=l.x<400.?mix(vec3(.60,.55,.45),vec3(.60,.36,.075),near2):l.x<880.?vec3(.062,.055,.055):mix(vec3(.055,.17,.25),vec3(.46,.085,.045),near2);
-      s.albedo=mix(s.albedo,soil*(.7+.5*fbm(P.xz*.09)),.78*smoothstep(0.,6.,min(min(l.x,l.y),${CPU.w}.-max(l.x,l.y)))); }
+      s.albedo=mix(s.albedo,soil*(.7+.5*fbm(P.xz*.09)),mix(.3,.8,smoothstep(30.,420.,dist))*smoothstep(0.,6.,min(min(l.x,l.y),${CPU.w}.-max(l.x,l.y)))); }
     vec2 sq=(bc-vec2(${DISPLAY.u}.,${DISPLAY.v}.))/vec2(${DISPLAY.w}.,${DISPLAY.h}.); float show=step(0.,min(sq.x,sq.y))*step(max(sq.x,sq.y),1.);
     float occ=bd.a; float gone=fLift.y>0.?smoothstep(2.,14.,fLift.x-length(bc-float(CELLS/2))*.0009):0.;
     // 踩实的地面：人站过的地方更暗更紧，留下回路的印痕

@@ -57,6 +57,8 @@ export class Game {
   /** 场面里当前该放的镜头。玩家自己转动镜头时先记着，松手一会儿后接回去 */
   private reel: { fn: ShotFn; dur: number; at: number } | null = null
   private touched = 0
+  /** 正按着画面，哪怕没有移动 */
+  private held = false
   /** 当前可否自由下诏 */
   open = false
   private readonly rasterize: Rasterize
@@ -287,8 +289,8 @@ export class Game {
     else if (this.world.sky.torch > 0.3) this.world.weather(SKY.dusk, 3)
     this.sound.bell(0, 0.9); this.sound.bell(4, 0.7, 0.25); this.sound.bell(7, 0.8, 0.5)
     // 捷报占着画面右侧，旗阵往左让一让
-    const dx = innerWidth > innerHeight ? 335 : 0
-    if (!this.director.manual) this.shoot(dolly(shot(dx, 900, 110, dx, 0, -820, 48), shot(dx, 1050, 90, dx, 0, -850, 48)), 12, 2.4)
+    const dx = innerWidth > innerHeight ? 285 : 0
+    if (!this.director.manual) this.shoot(dolly(shot(dx, 1040, 110, dx, 0, -830, 48), shot(dx, 1140, 90, dx, 0, -850, 48)), 12, 2.4)
     this.music('result'); this.sound.cheer(three ? 0.4 : 0.7)
     await s.wait(1.6)
     const r: Report = { title: job.title, edict: job.edict, answer: job.readout(this.machine.output), about: job.about, stats: this.machine.stats, seconds }
@@ -438,14 +440,13 @@ export class Game {
   private bindInput(): void {
     const el = this.world.stage.renderer.domElement, pts = new Map<number, { x: number; y: number }>()
     let moved = 0, pinch = 0, mid = { x: 0, y: 0 }
-    el.addEventListener('pointerdown', e => { el.setPointerCapture(e.pointerId); pts.set(e.pointerId, { x: e.clientX, y: e.clientY }); moved = 0; if (pts.size === 2) pinch = 0; (document.activeElement as HTMLElement | null)?.blur?.() })
+    el.addEventListener('pointerdown', e => { el.setPointerCapture(e.pointerId); pts.set(e.pointerId, { x: e.clientX, y: e.clientY }); this.held = true; moved = 0; if (pts.size === 2) pinch = 0; (document.activeElement as HTMLElement | null)?.blur?.() })
     el.addEventListener('pointermove', e => {
       const p = pts.get(e.pointerId)
       if (!p) return
       const dx = e.clientX - p.x, dy = e.clientY - p.y
       p.x = e.clientX; p.y = e.clientY; moved += Math.abs(dx) + Math.abs(dy)
       if (moved < 5 || !this.controllable()) return
-      this.touched = this.flow.time
       if (pts.size === 2) {
         const [a, b] = [...pts.values()] as [{ x: number; y: number }, { x: number; y: number }], d = Math.hypot(a.x - b.x, a.y - b.y), m = { x: (a.x + b.x) / 2, y: (a.y + b.y) / 2 }
         if (pinch) { this.director.zoom(pinch / d); this.director.pan(-(m.x - mid.x) / innerHeight, (m.y - mid.y) / innerHeight) }
@@ -453,7 +454,7 @@ export class Game {
       } else if (e.buttons & 6 || e.shiftKey) this.director.pan(-dx / innerHeight, dy / innerHeight)
       else this.director.rotate(dx, dy)
     })
-    const up = (e: PointerEvent) => { if (pts.delete(e.pointerId) && e.type === 'pointerup' && moved < 6) this.click(e); pinch = 0 }
+    const up = (e: PointerEvent) => { if (pts.delete(e.pointerId) && e.type === 'pointerup' && moved < 6) this.click(e); pinch = 0; this.held = pts.size > 0 }
     el.addEventListener('pointerup', up); el.addEventListener('pointercancel', up)
     el.addEventListener('contextmenu', e => e.preventDefault())
     el.addEventListener('wheel', e => { e.preventDefault(); if (!this.controllable()) return; this.touched = this.flow.time; this.director.zoom(Math.exp(MathUtils.clamp(e.deltaY, -120, 120) * 0.0014)) }, { passive: false })
@@ -496,11 +497,13 @@ export class Game {
     for (const t of this.tweens) { t.t += go; t.fn(Math.min(1, t.t / t.dur)) }
     if (this.controllable()) {
       const x = (k.has('d') || k.has('arrowright') ? 1 : 0) - (k.has('a') || k.has('arrowleft') ? 1 : 0), y = (k.has('w') || k.has('arrowup') ? 1 : 0) - (k.has('s') || k.has('arrowdown') ? 1 : 0)
-      if (x || y) { this.touched = this.flow.time; this.director.pan(x * dt * 0.9, y * dt * 0.9) }
-      if (k.has('q')) this.director.zoom(Math.exp(dt)); if (k.has('e')) this.director.zoom(Math.exp(-dt))
+      if (x || y) this.director.pan(x * dt * 0.9, y * dt * 0.9)
+      const q = (k.has('q') ? 1 : 0) - (k.has('e') ? 1 : 0)
+      if (q) this.director.zoom(Math.exp(q * dt))
+      if (x || y || q || this.held) this.touched = this.flow.time
     }
     c.update(dt)
-    if (this.running) { this.ui.stats(this.machine.stats); if (c.rushing && c.instr === null && !this.wasRushing) this.ui.instruction('rush'); if (c.rushing) { this.ui.phase(Math.floor(this.flow.time * 9) % 6); if (!this.wasRushing) this.ui.hush() } }
+    if (this.running) { this.ui.stats(this.machine.stats); if (c.rushing && c.instr === null && !this.wasRushing) this.ui.instruction('rush'); if (c.rushing) { this.ui.phase(Math.floor(this.flow.time * 9) % 6); if (!this.wasRushing && this.showing < 0) this.ui.hush() } }
     this.wasRushing = c.rushing
     this.bRoll(dt)
     if (this.timelapse && c.rushing) this.lapse(dt)

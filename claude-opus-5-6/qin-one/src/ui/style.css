@@ -99,6 +99,7 @@ em { font-style: normal }
 .curtain::before { content: ''; position: absolute; z-index: -1; inset: -90px -60vw -40px; background: linear-gradient(0deg, rgb(12 8 4 / .72), transparent); pointer-events: none }
 .curtain p { font-size: clamp(17px, 2.35vh, 22px); text-align: center; text-wrap: balance; text-shadow: var(--shade); white-space: pre-line }
 
+.is-show > .say { bottom: clamp(26px, 6vh, 64px) !important }
 .is-show > .say::before { inset: -70px -50vw -90px; background: linear-gradient(0deg, rgb(12 8 4 / .5), rgb(12 8 4 / .3) 45%, transparent) }
 
 /* —— 顶栏 —— */
@@ -189,7 +190,7 @@ em { font-style: normal }
 .runops { display: flex; white-space: nowrap }
 
 .run::before { content: ''; position: absolute; z-index: -1; inset: -100vh calc(var(--edge) * -1) -100vh -150px; background: linear-gradient(270deg, rgb(12 8 4 / .5), rgb(12 8 4 / .3) 50%, transparent) }
-.run { position: absolute; right: var(--edge); top: 50%; translate: 0 -50%; width: 216px; text-shadow: var(--shade) }
+.run { position: absolute; right: var(--edge); top: 50%; translate: 0 -50%; width: 216px; pointer-events: none !important; text-shadow: var(--shade) }
 .drums { list-style: none; padding: 0; display: grid; gap: 9px }
 .drums li { display: flex; align-items: center; justify-content: flex-end; gap: 12px; font-size: 15px; opacity: .7; transition: opacity .2s }
 .drums i { order: 2; width: 30px; height: 30px; border-radius: 50%; background: radial-gradient(circle at 45% 40%, #d8c194 0 52%, #7a2318 56% 74%, #2c130c 78%); box-shadow: 0 2px 8px rgb(0 0 0 / .6) }

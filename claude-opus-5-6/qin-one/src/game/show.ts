@@ -148,6 +148,7 @@ export const SHOWS: readonly Show[] = [
     async play(g, s) {
       const w = g.world, xl = cellX(RAM_U_LEFT + 3 * BANK_PITCH + 200), z0 = cellZ(RAM_V), zk = cellZ(DISK.v)
       g.reset(true); w.weather(SKY.dusk); w.setFire(1, true); g.music('night')
+      await s.of(g.loadGlyphs('推演三日'))
       const done = start(g, '推演三日', 40, OVERTURE.none)
       const col = w.cavalry.charge(-1880, -1, 10)
       await cut(g, s, charge(col, -1), 5.2, '诏令：推演三颗太阳今后的轨道。')

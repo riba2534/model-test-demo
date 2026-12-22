@@ -60,7 +60,7 @@ async function boot(): Promise<void> {
     let men = 0, chipDone = 0
     const show = () => load.set(0.06 + men * 0.5 + chipDone * 0.16, men < 1 ? '雕刻兵俑' : '排布门电路')
     show()
-    const [chip, lib] = await Promise.all([buildChipInWorker().then(c => { chipDone = 1; show(); return c }), sculptAll((a, b) => { men = a / b; show() }), fontReady('400 40px "Ma Shan Zheng"', '秦一号')])
+    const [chip, lib] = await Promise.all([buildChipInWorker().then(c => { chipDone = 1; show(); return c }), sculptAll((a, b) => { men = a / b; show() }), fontReady('400 40px "Ma Shan Zheng"', '秦一号'), fontReady('900 64px "Noto Serif SC"', '秦一号推演三日')])
     const pause = () => new Promise(r => requestAnimationFrame(() => setTimeout(r)))
     load.set(0.76, '垒夯土高台'); await pause()
     const monument = buildMonument()
