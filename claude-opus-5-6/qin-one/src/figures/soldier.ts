@@ -90,9 +90,9 @@ export function sleeve(r0 = 0.066, r1 = 0.057, r2 = 0.05): Clay {
 /** 领下的躯干外形：颈根向肩胸展开 */
 const YOKE: [number, number, number, number][] = [[1.24, 0.17, 0.118, 0.004], [1.33, 0.163, 0.114, 0.002], [1.4, 0.136, 0.1, -0.004], [1.44, 0.098, 0.086, -0.01], [1.475, 0.0745, 0.074, -0.014], [1.51, 0.0665, 0.068, -0.018], [1.55, 0.065, 0.066, -0.02]]
 /**
- * 交领：贴着颈胸的窄带，由一个斜面截出。side 为 1 是左襟（在外，压向右侧）
+ * 交领：贴着颈胸的窄带，由一个斜面截出。side 为 1 是左襟（在外，压向右侧）；reach 为越过中线的距离，low 为下端高度
  */
-export function lapel(side: 1 | -1, out: number, width = 0.036, yoke: readonly (readonly [number, number, number, number])[] = YOKE, lift = 0): Clay {
+export function lapel(side: 1 | -1, out: number, width = 0.036, yoke: readonly (readonly [number, number, number, number])[] = YOKE, lift = 0, reach = 0.09, low = 1.27): Clay {
   const s = side, a: V3 = [0, 1.512 + lift, -0.085], b: V3 = [s * 0.075, 1.487 + lift, -0.005], e: V3 = [s * -0.052, 1.345 + lift, 0.118]
   const u = [b[0] - a[0], b[1] - a[1], b[2] - a[2]], v = [e[0] - a[0], e[1] - a[1], e[2] - a[2]]
   let n = [u[1]! * v[2]! - u[2]! * v[1]!, u[2]! * v[0]! - u[0]! * v[2]!, u[0]! * v[1]! - u[1]! * v[0]!]
@@ -101,10 +101,10 @@ export function lapel(side: 1 | -1, out: number, width = 0.036, yoke: readonly (
   const f = (x: number, y: number, z: number) => {
     const h = Math.abs((x - a[0]) * n[0]! + (y - a[1]) * n[1]! + (z - a[2]) * n[2]!) - width / 2
     // 只取自后颈绕本侧到对侧胸前的一段
-    const cutBack = z < 0 ? -x * s - 0.004 : (-x * s - 0.09), m = smax(smax(A(x, y, z), -B(x, y, z), 0.004), h, 0.004)
+    const cutBack = z < 0 ? -x * s - 0.004 : (-x * s - reach), m = smax(smax(A(x, y, z), -B(x, y, z), 0.004), h, 0.004)
     return smax(m, cutBack, 0.004)
   }
-  return new Clay().add(fn(f, [-0.14, 1.27 + lift, -0.12, 0.14, 1.54 + lift, 0.15]))
+  return new Clay().add(fn(f, [-Math.max(0.14, reach), low + lift, -0.12, Math.max(0.14, reach), 1.54 + lift, low < 1.2 ? 0.2 : 0.15]))
 }
 /** 领内的衬衣与胸口 */
 export function chest(yoke: readonly (readonly [number, number, number, number])[] = YOKE): Clay {

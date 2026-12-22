@@ -129,8 +129,8 @@ function parts(): Part[] {
   // 领与袖
   const yoke = BODY.slice(6)
   for (const [n, s, o, w, lift, linen] of [['lapelL', 1, 0.01, 0.062, -0.01, 0], ['lapelR', -1, 0.003, 0.062, -0.01, 0], ['innerL', 1, 0, 0.03, 0.024, 1], ['innerR', -1, -0.002, 0.03, 0.024, 1]] as const) {
-    const c = lapel(s, o, w, yoke, lift)
-    add({ name: n, mat: Mat.ROBE, f: c.build(), box: c.box, h: 0.0048, tris: linen ? [200, 0] : [460, 34], bone: onTorso, margin: 0.02, paint: (_x, _y, _z, p) => { p[0] = linen; p[2] = 1 } })
+    const c = lapel(s, o, w, BODY, lift, s > 0 && !linen ? 0.2 : 0.02, s > 0 && !linen ? 1.08 : 1.27)
+    add({ name: n, mat: Mat.ROBE, f: c.build(), box: c.box, h: 0.0048, tris: linen ? [160, 0] : s > 0 ? [560, 44] : [340, 24], bone: onTorso, margin: 0.02, paint: (_x, _y, _z, p) => { p[0] = linen; p[2] = 1 } })
   }
   const ch = chest(yoke)
   add({ name: 'chest', mat: Mat.ROBE, f: ch.build(), box: ch.box, h: 0.008, tris: [90, 12], bone: onTorso, margin: 0.003, paint: (_x, _y, _z, p) => { p[0] = 1; p[2] = 1 } })

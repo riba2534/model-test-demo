@@ -1,7 +1,7 @@
 /** 裁缝铺：宽袖、长袍、衣身等各人物共用的服饰 */
 import { limbBone, mix3, sub3, unit } from './human.ts'
 import type { BoneFn, Part } from './part.ts'
-import { cap, Clay, ell, loft, ring, smooth, tube, type V3 } from './sdf.ts'
+import { cap, Clay, ell, fn, loft, ring, smooth, tube, type V3 } from './sdf.ts'
 import { Bone, Mat } from './types.ts'
 import type { ArmPose } from './poses.ts'
 
@@ -30,7 +30,7 @@ export function wideSleeve(p: ArmPose, side: 1 | -1, o: { r?: [number, number, n
 
 /** 交领衣身：前襟开成 V 形 */
 export const gownBody = (keys: readonly (readonly [number, number, number, number])[], fold = 0.0035): Clay => new Clay().add(loft(keys, 0.01, (y, a) => fold * Math.sin(a * 11 + y * 26) * smooth(1.34, 1.1, y)))
-  .sub(ell([0, 1.53, 0.0], [0.078, 0.075, 0.09]), 0.006).sub(cap([0, 1.5, 0.12], [-0.012, 1.4, 0.15], 0.062, 0.02), 0.008)
+  .sub(ell([0, 1.53, 0.0], [0.078, 0.075, 0.09]), 0.006).sub(fn((x, y, z) => z < 0 ? 0.05 : (Math.abs(x + 0.006) - (y - 1.345) * 0.42) * 0.92, [-0.12, 1.33, 0, 0.12, 1.52, 0.2]), 0.006)
 
 /** 腰带一圈 */
 export function sash(y0: number, y1: number, keys: readonly (readonly [number, number, number, number])[], out = 0.008): Clay {

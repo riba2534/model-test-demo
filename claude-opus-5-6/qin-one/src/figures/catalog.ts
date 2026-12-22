@@ -1,11 +1,13 @@
 import { buildPart, finish, join, type FigureDef, type Packed, type Raw } from './part.ts'
+import { drummer } from './drummer.ts'
 import { emperor } from './emperor.ts'
+import { officer } from './officer.ts'
 import { rider } from './rider.ts'
 import { scribe } from './scribe.ts'
 import { soldier } from './soldier.ts'
 import type { FigureKind, FigureMesh } from './types.ts'
 
-const MAKERS: Partial<Record<FigureKind, () => FigureDef>> = { soldier, rider, scribe, emperor }
+const MAKERS: Partial<Record<FigureKind, () => FigureDef>> = { soldier, rider, scribe, emperor, officer, drummer }
 const cache = new Map<FigureKind, FigureDef>()
 export function figure(kind: FigureKind): FigureDef {
   let d = cache.get(kind)

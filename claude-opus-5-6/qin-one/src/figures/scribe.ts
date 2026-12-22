@@ -46,10 +46,10 @@ function parts(): Part[] {
   add({ name: 'gown', mat: Mat.ROBE, f: up.build(), box: up.box, h: 0.0095, tris: [420, 90, 28], bone: onTorso })
   const lo = lower()
   add({ name: 'skirt', mat: Mat.ROBE, f: lo.build(), box: lo.box, h: 0.0125, tris: [1150, 200, 52], bone: rigid(Bone.ROOT), margin: 0.012, paint: (_x, y, _z, p) => { p[2] = 0.5 + (G + 0.03 - y) * 5 } })
-  const yoke = wider(TORSO.slice(3), 0.002)
+  const body = wider(TORSO, 0.002), yoke = body.slice(3)
   for (const [n, s, o, w, lift, linen] of [['lapelL', 1, 0.0085, 0.05, -0.006, 0], ['lapelR', -1, 0.002, 0.05, -0.006, 0], ['innerL', 1, -0.0035, 0.03, 0.02, 1], ['innerR', -1, -0.0045, 0.03, 0.02, 1]] as const) {
-    const c = lapel(s, o, w, yoke, lift)
-    add({ name: n, mat: Mat.ROBE, f: c.build(), box: c.box, h: 0.0048, tris: linen ? [100, 0, 0] : [250, 34, 0], bone: onTorso, margin: 0.02, paint: (_x, _y, _z, p) => { p[0] = linen; p[2] = 1 } })
+    const c = lapel(s, o, w, body, lift, s > 0 && !linen ? 0.19 : 0.02, s > 0 && !linen ? 1.06 : 1.27)
+    add({ name: n, mat: Mat.ROBE, f: c.build(), box: c.box, h: 0.0048, tris: linen ? [100, 0, 0] : s > 0 ? [320, 44, 0] : [180, 24, 0], bone: onTorso, margin: 0.02, paint: (_x, _y, _z, p) => { p[0] = linen; p[2] = 1 } })
   }
   const ch = chest(yoke)
   add({ name: 'chest', mat: Mat.ROBE, f: ch.build(), box: ch.box, h: 0.009, tris: [60, 12, 0], bone: onTorso, margin: 0.003, paint: (_x, _y, _z, p) => { p[0] = 1; p[2] = 1 } })
