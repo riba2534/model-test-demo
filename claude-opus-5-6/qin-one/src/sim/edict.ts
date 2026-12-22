@@ -1,6 +1,7 @@
 import { EXPRESSION_MAX, approx, calcJob, objection, sumJob, write } from './calc.ts'
 import type { Ast, Dec } from './calc.ts'
 import { PI_DEFAULT, PI_MAX, PRIMES_MAX, SORT_MAX, TEXT_MAX, fibonacciJob, lifeJob, mandelbrotJob, piJob, primesJob, selftestJob, sortJob, tableJob, textJob } from './programs.ts'
+import { threeBodyJob } from './threebody.ts'
 import type { EdictError, Job, Rasterize } from './types.ts'
 
 /** 示例诏令。label 供按钮用，note 是一句说明 */
@@ -15,6 +16,7 @@ export const EDICT_SAMPLES: { edict: string; label: string; note: string }[] = [
   { edict: '曼德博', label: '分形', note: '曼德博集与朱利亚集' },
   { edict: '九九表', label: '九九表', note: '四十五句乘法口诀' },
   { edict: '书 大秦万年', label: '书写', note: `任写 ${TEXT_MAX} 个字` },
+  { edict: '推演三日', label: '三体', note: '三颗太阳两年的运行，没有公式，只能一步步推' },
 ]
 
 const HINT = '可以写：算 365×24、求圆周率、列质数、斐波那契、排序 5 3 8、生命、曼德博、九九表、书 大秦万年、推演三日、自检'
@@ -265,6 +267,7 @@ export function compileEdict(text: string, rasterize: Rasterize): Job | EdictErr
   if (words && !/^(?:法|包)/.test(words[1])) return write8(edict, /^(?:书写|书|题字|题词|题|写字|写上|写下|写个|写)(.*)$/.exec(edict.replace(LEAD, '').trim())?.[1] ?? words[1], rasterize)
 
   if (/自检|自测|体检|检查|检验|self-?\s?test/i.test(s)) return selftestJob(edict, rasterize)
+  if (/三日|三体|三颗?太阳|three-?\s?body/i.test(s) || s === '推演') return threeBodyJob(edict, rasterize)
   if (/斐波|费波|兔子|黄金螺[线旋]|fib/i.test(s)) return fibonacciJob(edict)
   if (/九九|乘法(?:口诀)?表|乘法口诀|口诀/.test(s)) return tableJob(edict, rasterize)
   if (/曼德|分形|朱利亚|茱莉亚|mandel|julia|fractal/i.test(s)) return mandelbrotJob(edict)
