@@ -1,11 +1,12 @@
 import { clamp } from './game/math.ts'
 import { newControls, type Controls } from './game/vehicle.ts'
 
-// 不用 Ctrl：和油门 W 同按就是浏览器的关闭标签页。漂移不用 Shift：连按五次会触发 Windows 粘滞键
+// 键位与 QQ飞车端游默认一致：方向键驾驶、Shift 漂移、Ctrl 释放加速、R 复位、F9 后视、F7 全屏。
+// WASD 与空格是备用键：Ctrl+W 会被浏览器当成关闭标签页，用 WASD 时改按空格超频
 const MAP: Record<string, string> = {
   ArrowUp: 'up', KeyW: 'up', ArrowDown: 'down', KeyS: 'down', ArrowLeft: 'left', KeyA: 'left', ArrowRight: 'right', KeyD: 'right',
-  Space: 'drift', KeyK: 'drift', ShiftLeft: 'boost', ShiftRight: 'boost', KeyJ: 'boost',
-  KeyR: 'reset', KeyC: 'camera', KeyV: 'rear', Escape: 'pause', KeyP: 'pause',
+  ShiftLeft: 'drift', ShiftRight: 'drift', ControlLeft: 'boost', ControlRight: 'boost', Space: 'boost',
+  KeyR: 'reset', KeyC: 'camera', F9: 'rear', KeyV: 'rear', Escape: 'pause', KeyP: 'pause',
 }
 
 /** 键盘、手柄、触屏统一成一份 Controls */
@@ -26,11 +27,15 @@ export class Input {
   constructor() {
     addEventListener('keydown', (e) => {
       const a = MAP[e.code]
-      if (!a || e.ctrlKey || e.metaKey || e.altKey) return
+      if (!a || e.metaKey || e.altKey) return
+      // 比赛中 Ctrl 是超频键，按着它转向、复位都要照常生效；菜单里仍把组合键留给浏览器
       if (this.capture) e.preventDefault()
+      else if (e.ctrlKey) return
       if (!e.repeat) { this.pressed.add(a); this.held.add(a) }
     })
     addEventListener('keyup', (e) => { const a = MAP[e.code]; if (a) this.held.delete(a) })
+    // 按住 Ctrl 时误触 W 会关掉标签页，网页拦不住，只能让浏览器先问一句
+    addEventListener('beforeunload', (e) => { if (this.capture) e.preventDefault() })
     addEventListener('blur', () => { this.held.clear(); this.touch.clear() })
   }
 
@@ -47,6 +52,14 @@ export class Input {
       el.addEventListener('pointercancel', end)
       el.addEventListener('contextmenu', (e) => e.preventDefault())
     }
+  }
+
+  /** 全屏时锁定键盘，Ctrl+W 才会真正交给游戏（仅 Chromium 支持，其他浏览器忽略） */
+  async toggleFullscreen() {
+    const kb = (navigator as { keyboard?: { lock?: (k: string[]) => Promise<void>; unlock?: () => void } }).keyboard
+    if (document.fullscreenElement) { kb?.unlock?.(); await document.exitFullscreen(); return }
+    await document.documentElement.requestFullscreen()
+    await kb?.lock?.(['ControlLeft', 'ControlRight', 'KeyW', 'KeyA', 'KeyS', 'KeyD', 'KeyR', 'Space'])
   }
 
   take(a: string) { const h = this.pressed.has(a); this.pressed.delete(a); return h }

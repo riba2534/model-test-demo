@@ -1,5 +1,6 @@
 import * as THREE from 'three'
-import { LAYER, shared } from './shared.ts'
+import { carUniforms, MAX_CARS } from './road.ts'
+import { COMMON, LAYER, shared } from './shared.ts'
 import { blit, FULLSCREEN } from './textures.ts'
 
 export interface Quality {
@@ -14,13 +15,20 @@ export interface Quality {
   rain: number
   atlas: number
   density: number
+  /** 环境光遮蔽采样数，0 关闭 */
+  ao: number
+  /** 体积光步数，0 关闭 */
+  vol: number
+  /** 动态模糊采样数，0 时退回径向模糊 */
+  blur: number
+  dof: boolean
 }
 
 export const QUALITY: Record<Quality['id'], Quality> = {
-  low: { id: 'low', label: '流畅', dpr: 0.8, msaa: 0, ssr: 0, probe: 64, probeFaces: 1, rain: 2500, atlas: 2048, density: 0.55 },
-  medium: { id: 'medium', label: '均衡', dpr: 1, msaa: 2, ssr: 18, probe: 128, probeFaces: 1, rain: 5000, atlas: 2048, density: 0.8 },
-  high: { id: 'high', label: '精致', dpr: 1.25, msaa: 4, ssr: 28, probe: 256, probeFaces: 1, rain: 9000, atlas: 4096, density: 1 },
-  ultra: { id: 'ultra', label: '全开', dpr: 2, msaa: 4, ssr: 44, probe: 256, probeFaces: 2, rain: 14000, atlas: 4096, density: 1 },
+  low: { id: 'low', label: '流畅', dpr: 0.8, msaa: 0, ssr: 0, probe: 64, probeFaces: 1, rain: 2500, atlas: 2048, density: 0.55, ao: 0, vol: 0, blur: 0, dof: false },
+  medium: { id: 'medium', label: '均衡', dpr: 1, msaa: 2, ssr: 18, probe: 128, probeFaces: 1, rain: 5000, atlas: 2048, density: 0.8, ao: 6, vol: 8, blur: 7, dof: false },
+  high: { id: 'high', label: '精致', dpr: 1.25, msaa: 4, ssr: 28, probe: 256, probeFaces: 1, rain: 9000, atlas: 4096, density: 1, ao: 12, vol: 14, blur: 11, dof: true },
+  ultra: { id: 'ultra', label: '全开', dpr: 2, msaa: 4, ssr: 44, probe: 256, probeFaces: 2, rain: 14000, atlas: 4096, density: 1, ao: 18, vol: 22, blur: 15, dof: true },
 }
 
 const HALF = { type: THREE.HalfFloatType, depthBuffer: false } as const
@@ -36,6 +44,21 @@ export class Pipeline {
   /** 完赛/菜单时压暗边缘 */
   dim = 0
   wetLens = 0
+  /** 景深：对焦距离（米）与强度，强度 0 时不跑这一步 */
+  focus = 7
+  aperture = 0
+  /** 玩家车头灯：体积光里照出的两道光束。w 为亮度 */
+  readonly head = { pos: new THREE.Vector4(), dir: new THREE.Vector3(0, 0, 1) }
+  /** 距上一帧的秒数，动态模糊按 1/60 秒快门归一 */
+  dt = 1 / 60
+  private readonly viewProj = new THREE.Matrix4()
+  private readonly prevProj = new THREE.Matrix4()
+  private readonly invProj = new THREE.Matrix4()
+  private readonly lastEye = new THREE.Vector3(1e9, 0, 0)
+  private readonly white = new THREE.DataTexture(new Uint8Array([0, 0, 0, 255]), 1, 1)
+  private gi: THREE.WebGLRenderTarget[] = []
+  private streak: THREE.WebGLRenderTarget[] = []
+  private bokeh: THREE.WebGLRenderTarget | null = null
   private main!: THREE.WebGLRenderTarget
   private copy!: THREE.WebGLRenderTarget
   private ldr!: THREE.WebGLRenderTarget
@@ -47,11 +70,12 @@ export class Pipeline {
   private face = 0
   private w = 1
   private h = 1
-  private readonly mats: Record<'copy' | 'down' | 'up' | 'final' | 'fxaa', THREE.ShaderMaterial>
+  private readonly mats: Record<'copy' | 'down' | 'up' | 'final' | 'fxaa' | 'gi' | 'giBlur' | 'streak' | 'dof', THREE.ShaderMaterial>
 
   constructor(renderer: THREE.WebGLRenderer, quality: Quality) {
     this.renderer = renderer
     this.quality = quality
+    this.white.needsUpdate = true
     const m = (fragmentShader: string, uniforms: Record<string, THREE.IUniform>) =>
       new THREE.ShaderMaterial({ vertexShader: FULLSCREEN, fragmentShader, uniforms, depthTest: false, depthWrite: false })
     this.mats = {
@@ -61,7 +85,16 @@ export class Pipeline {
       final: m(FINAL, {
         tMap: { value: null }, tBloom: { value: null }, tCopy: { value: null }, tNoise: shared.uNoise, uTime: shared.uTime, uRush: { value: 0 },
         uDim: { value: 0 }, uAspect: { value: 1 }, uLens: { value: 0 }, uTint: shared.uFogLow,
+        tGi: { value: null }, tStreak: { value: null }, tDepth: { value: null }, uInv: { value: this.invProj }, uPrev: { value: this.prevProj }, uZ: { value: new THREE.Vector2() },
+        uShutter: { value: 0 }, uCarPos: carUniforms.uCarPos, uCarVel: carUniforms.uCarVel, uCarCount: carUniforms.uCarCount,
       }),
+      gi: m(COMMON + GI, {
+        ...shared, tDepth: { value: null }, uInv: { value: this.invProj }, uEye: { value: new THREE.Vector3() }, uPx: { value: new THREE.Vector2() }, uZ: { value: new THREE.Vector2() },
+        uHead: { value: this.head.pos }, uHeadDir: { value: this.head.dir }, uFocal: { value: 1 },
+      }),
+      giBlur: m(GI_BLUR, { tMap: { value: null }, tDepth: { value: null }, uPx: { value: new THREE.Vector2() }, uZ: { value: new THREE.Vector2() } }),
+      streak: m(STREAK, { tMap: { value: null }, uStep: { value: 0 }, uFirst: { value: 0 } }),
+      dof: m(DOF, { tMap: { value: null }, tDepth: { value: null }, uPx: { value: new THREE.Vector2() }, uZ: { value: new THREE.Vector2() }, uFocus: { value: 7 }, uAperture: { value: 0 } }),
       fxaa: m(FXAA, { tMap: { value: null }, uTexel: { value: new THREE.Vector2() } }),
     }
     this.buildProbe()
@@ -117,6 +150,12 @@ export class Pipeline {
       this.down.push(new THREE.WebGLRenderTarget(a, b, HALF))
       this.up.push(new THREE.WebGLRenderTarget(a, b, HALF))
     }
+    this.gi = this.quality.ao || this.quality.vol ? [0, 1].map(() => new THREE.WebGLRenderTarget(hw, hh, HALF)) : []
+    this.streak = [0, 1].map(() => new THREE.WebGLRenderTarget(Math.max(2, w >> 3), Math.max(2, h >> 3), HALF))
+    this.bokeh = null
+    const d = this.mats.gi.defines, samples = this.quality.ao, steps = this.quality.vol
+    if (d.AO !== samples || d.VOL !== steps) { d.AO = samples; d.VOL = steps; this.mats.gi.needsUpdate = true }
+    if (this.mats.final.defines.BLUR !== this.quality.blur) { this.mats.final.defines.BLUR = this.quality.blur; this.mats.final.needsUpdate = true }
     shared.uScene.value = this.copy.texture
     shared.uSceneMip.value = Math.floor(Math.log2(Math.min(hw, hh)))
     shared.uRes.value.set(w, h)
@@ -124,7 +163,7 @@ export class Pipeline {
 
   private releaseTargets() {
     this.main?.depthTexture?.dispose()
-    for (const t of [this.main, this.copy, this.ldr, ...this.down, ...this.up]) t?.dispose()
+    for (const t of [this.main, this.copy, this.ldr, this.bokeh, ...this.gi, ...this.streak, ...this.down, ...this.up]) t?.dispose()
   }
 
   /** 逐帧轮换更新环境探针的面；full 用于切场景时一次拍完 */
@@ -169,8 +208,36 @@ export class Pipeline {
     camera.layers.enable(LAYER.fx)
     r.render(scene, camera)
 
+    const near = camera.near, far = camera.far, depth = this.main.depthTexture
+    this.viewProj.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse)
+    this.invProj.copy(this.viewProj).invert()
+    // 切机位的那一帧没有可比的上一帧，不做动态模糊
+    const cut = this.lastEye.distanceToSquared(camera.position) > 36
+    this.lastEye.copy(camera.position)
+
+    if (this.gi.length) {
+      const g = mats.gi.uniforms, b = mats.giBlur.uniforms, t = this.gi[0]
+      g.tDepth.value = b.tDepth.value = depth
+      g.uEye.value.copy(camera.position)
+      g.uFocal.value = camera.projectionMatrix.elements[5] * 0.5
+      for (const u of [g, b]) { u.uPx.value.set(1 / t.width, 1 / t.height); u.uZ.value.set(near, far) }
+      blit(r, mats.gi, t)
+      b.tMap.value = t.texture
+      blit(r, mats.giBlur, this.gi[1])
+    }
+
+    let lit = this.main.texture
+    if (this.aperture > 0.01 && this.quality.dof) {
+      this.bokeh ??= new THREE.WebGLRenderTarget(this.main.width, this.main.height, HALF)
+      const u = mats.dof.uniforms
+      u.tMap.value = lit; u.tDepth.value = depth; u.uZ.value.set(near, far)
+      u.uPx.value.set(1 / this.main.width, 1 / this.main.height); u.uFocus.value = this.focus; u.uAperture.value = this.aperture * this.main.height
+      blit(r, mats.dof, this.bokeh)
+      lit = this.bokeh.texture
+    }
+
     // 泛光：逐级降采样再逐级升采样叠加
-    let src: THREE.Texture = this.main.texture
+    let src: THREE.Texture = lit
     let sw = this.main.width, sh = this.main.height
     this.down.forEach((t, i) => {
       mats.down.uniforms.tMap.value = src
@@ -187,8 +254,22 @@ export class Pipeline {
       blit(r, mats.up, this.up[i])
     }
 
+    // 横向光晕：把最亮的灯沿水平方向拉开，两遍即可得到长而细的一条
+    for (let i = 0; i < 2; i++) {
+      const u = mats.streak.uniforms
+      u.tMap.value = i ? this.streak[0].texture : this.down[1].texture
+      u.uFirst.value = i ? 0 : 1
+      u.uStep.value = (i ? 7 : 1) / this.streak[0].width
+      blit(r, mats.streak, this.streak[i])
+    }
+
     const f = mats.final.uniforms
-    f.tMap.value = this.main.texture
+    f.tMap.value = lit
+    f.tGi.value = this.gi[1]?.texture ?? this.white
+    f.tStreak.value = this.streak[1].texture
+    f.tDepth.value = depth
+    f.uZ.value.set(near, far)
+    f.uShutter.value = cut ? 0 : 0.45 * Math.min(2, 1 / 60 / Math.max(this.dt, 1 / 240))
     f.tBloom.value = this.up[0].texture
     f.tCopy.value = this.copy.texture
     f.uRush.value = this.rush
@@ -199,6 +280,7 @@ export class Pipeline {
     mats.fxaa.uniforms.tMap.value = this.ldr.texture
     mats.fxaa.uniforms.uTexel.value.set(1 / this.ldr.width, 1 / this.ldr.height)
     blit(r, mats.fxaa, null)
+    this.prevProj.copy(this.viewProj)
   }
 }
 
@@ -209,6 +291,94 @@ void main() {
   float d = 2.0 * uNear * uFar / (uFar + uNear - z * (uFar - uNear));
   vec3 c = texture2D(tColor, vUv).rgb;
   gl_FragColor = vec4(min(c, vec3(24.0)), d);
+}`
+
+const LINEAR = /* glsl */ `
+uniform sampler2D tDepth; uniform vec2 uZ;
+float lin(float d) { return uZ.x * uZ.y / (uZ.y - d * (uZ.y - uZ.x)); }
+float depthAt(vec2 uv) { return lin(textureLod(tDepth, uv, 0.0).x); }
+`
+
+/** 半分辨率一次算两样：rgb 体积雾光（沿视线累加灯光图与车灯），a 环境光遮蔽 */
+const GI = LINEAR + /* glsl */ `
+varying vec2 vUv; uniform mat4 uInv; uniform vec3 uEye, uHeadDir; uniform vec2 uPx; uniform vec4 uHead; uniform float uFocal;
+vec3 worldAt(vec2 uv, float d) { vec4 p = uInv * vec4(uv * 2.0 - 1.0, d * 2.0 - 1.0, 1.0); return p.xyz / p.w; }
+vec3 at(vec2 uv) { return worldAt(uv, textureLod(tDepth, uv, 0.0).x); }
+void main() {
+  float raw = textureLod(tDepth, vUv, 0.0).x, z = lin(raw), j = ign(gl_FragCoord.xy);
+  vec3 P = worldAt(vUv, raw);
+  float ao = 1.0; vec3 vol = vec3(0.0);
+#if AO > 0
+  if (z < 90.0) {
+    // 用左右上下里离得近的一侧求法线，物体边缘不会糊
+    vec3 l = P - at(vUv - vec2(uPx.x, 0.0)), r = at(vUv + vec2(uPx.x, 0.0)) - P, b = P - at(vUv - vec2(0.0, uPx.y)), t = at(vUv + vec2(0.0, uPx.y)) - P;
+    vec3 N = normalize(cross(dot(l, l) < dot(r, r) ? l : r, dot(b, b) < dot(t, t) ? b : t));
+    float occ = 0.0;
+    for (int i = 0; i < AO; i++) {
+      float k = (float(i) + j) / float(AO), a = (float(i) + j) * 2.39996, R = mix(.12, 2.6, k * k);
+      vec2 o = vec2(cos(a), sin(a) * uPx.y / uPx.x) * min(R * uFocal / z, .22) * vec2(uPx.x / uPx.y, 1.0) * vec2(1.0, uPx.x / uPx.y);
+      vec3 d = at(vUv + o) - P; float q = dot(d, d);
+      occ += max(0.0, dot(d, N) - .012 * z * .2 - .015) / (q + .02) * sqrt(R) * smoothstep(9.0, 2.0, q);
+    }
+    ao = mix(pow(sat(1.0 - occ * 1.5 / float(AO)), 1.3), 1.0, smoothstep(55.0, 90.0, z));
+  }
+#endif
+#if VOL > 0
+  vec3 D = P - uEye; float L = min(length(D), 120.0); D = normalize(D);
+  float prev = 0.0;
+  for (int i = 0; i < VOL; i++) {
+    float k = (float(i) + j) / float(VOL), s = L * k * k, ds = s - prev; prev = s;
+    vec3 p = uEye + D * s;
+    float n = texture2D(uNoise, p.xz * .018 + vec2(p.y * .02, uTime * .012)).r * .65 + texture2D(uNoise, p.xz * .055 - uTime * .02 + p.y * .05).r * .35;
+    float dens = smoothstep(.3, .75, n) * exp(-max(0.0, p.y - uEye.y + 2.0) * .055);
+    vol += localLight(p, vec3(0.0)) * dens * ds * .0085;
+    // 车头灯的两道光束
+    vec3 h = p - uHead.xyz; float along = dot(h, uHeadDir);
+    if (uHead.w > 0.0 && along > 0.0) {
+      vec3 side = normalize(cross(uHeadDir, vec3(0, 1, 0)));
+      float x = abs(dot(h, side)) - .62, y = dot(h, cross(side, uHeadDir)) + along * .035, w = .1 + along * .085;
+      vol += vec3(.7, .85, 1.0) * uHead.w * exp(-(x * x + y * y) / (w * w)) * exp(-along * .07) / (1.0 + along * .16) * (.5 + n) * ds * .045;
+    }
+  }
+#endif
+  gl_FragColor = vec4(min(vol, vec3(4.0)), ao);
+}`
+
+/** 按深度加权的 4×4 模糊，正好盖住抖动图案的一个周期 */
+const GI_BLUR = LINEAR + /* glsl */ `
+varying vec2 vUv; uniform sampler2D tMap; uniform vec2 uPx;
+void main() {
+  float z = depthAt(vUv); vec4 c = vec4(0.0); float w = 0.0;
+  for (int y = -2; y <= 1; y++) for (int x = -2; x <= 1; x++) {
+    vec2 q = vUv + (vec2(x, y) + .5) * uPx; float k = 1.0 / (.02 + abs(depthAt(q) - z) / z);
+    c += textureLod(tMap, q, 0.0) * k; w += k;
+  }
+  c /= w; gl_FragColor = any(isnan(c)) ? vec4(0, 0, 0, 1) : c;
+}`
+
+const STREAK = /* glsl */ `
+varying vec2 vUv; uniform sampler2D tMap; uniform float uStep, uFirst;
+void main() {
+  vec3 c = vec3(0.0); float w = 0.0;
+  for (int i = -7; i <= 7; i++) { float k = exp(-float(i * i) * .035); vec3 s = texture2D(tMap, vUv + vec2(float(i) * uStep, 0.0)).rgb; if (uFirst > .5) s *= smoothstep(1.2, 4.5, max(s.r, max(s.g, s.b))); c += s * k; w += k; }
+  gl_FragColor = vec4(c / w, 1.0);
+}`
+
+const DOF = LINEAR + /* glsl */ `
+varying vec2 vUv; uniform sampler2D tMap; uniform vec2 uPx; uniform float uFocus, uAperture;
+float coc(float z) { return clamp(uAperture * max(0.0, abs(z - uFocus) - 2.4) / z, 0.0, 22.0); }
+void main() {
+  float z = depthAt(vUv), c0 = coc(z), R = max(c0, 6.0), a = fract(52.98 * fract(dot(gl_FragCoord.xy, vec2(.0671, .00584)))) * 6.283;
+  vec3 c = texture2D(tMap, vUv).rgb; float w = 1.0;
+  if (c0 > .5) for (int i = 1; i < 44; i++) {
+    float r = sqrt(float(i) / 44.0) * R; a += 2.39996;
+    vec2 q = vUv + vec2(cos(a), sin(a)) * r * uPx; float zs = depthAt(q), cs = coc(zs);
+    // 清晰的前景不会渗到虚化的背景里
+    float k = smoothstep(r - 1.0, r + 1.0, zs > z ? min(cs, c0) : cs);
+    vec3 s = min(textureLod(tMap, q, 0.0).rgb, vec3(24.0)); k *= 1.0 + max(s.r, max(s.g, s.b)) * .25;
+    c += s * k; w += k;
+  }
+  gl_FragColor = vec4(c / w, 1.0);
 }`
 
 const DOWN = /* glsl */ `
@@ -238,8 +408,9 @@ void main() {
   gl_FragColor = vec4(mix(texture2D(tBase, vUv).rgb, c, uMix), 1.0);
 }`
 
-const FINAL = /* glsl */ `
+const FINAL = LINEAR + /* glsl */ `
 varying vec2 vUv; uniform sampler2D tMap, tBloom, tCopy, tNoise; uniform float uTime, uRush, uDim, uAspect, uLens; uniform vec3 uTint;
+uniform sampler2D tGi, tStreak; uniform mat4 uInv, uPrev; uniform float uShutter; uniform vec4 uCarPos[${MAX_CARS}]; uniform vec3 uCarVel[${MAX_CARS}]; uniform int uCarCount;
 // ACES 拟合（Narkowicz / Hill 形式的常用近似），先转入 AP1 近似空间保住霓虹色相
 const mat3 IN = mat3(.59719, .07600, .02840, .35458, .90834, .13383, .04823, .01566, .83777);
 const mat3 OUT = mat3(1.60475, -.10208, -.00327, -.53108, 1.10813, -.07276, -.07367, -.00605, 1.07602);
@@ -264,21 +435,43 @@ void main() {
   vec2 uv = vUv, q = vUv - vec2(.5, .53);
   uv += drops(vUv);
   float r2 = dot(q * vec2(uAspect * .7, 1.0), q * vec2(uAspect * .7, 1.0));
-  float near = smoothstep(5.0, 16.0, texture2D(tCopy, uv).a);
-  float amt = uRush * smoothstep(.02, .42, r2) * mix(.12, 1.0, near) * .085;
+  float raw = textureLod(tDepth, uv, 0.0).x, zc = lin(raw);
+  float near = smoothstep(5.0, 16.0, zc);
   vec3 c = vec3(0.0); float n = 0.0;
   float j = h1(gl_FragCoord.xy + fract(uTime) * 61.0);
   float ca = .0012 + uRush * .0045 * r2 * 3.0;
+  vec2 d = q * ca * (r2 * 4.0);
+#if BLUR > 0
+  // 由深度还原世界坐标，重投影到上一帧得到像素速度；车身上的像素再减去车自己的位移
+  vec4 wp = uInv * vec4(uv * 2.0 - 1.0, raw * 2.0 - 1.0, 1.0); wp /= wp.w;
+  vec3 was = wp.xyz;
+  for (int i = 0; i < ${MAX_CARS}; i++) { if (i >= uCarCount) break; vec3 e = wp.xyz - uCarPos[i].xyz - vec3(0.0, .62, 0.0); if (dot(e.xz, e.xz) < 6.6 && abs(e.y) < .62) { was -= uCarVel[i]; break; } }
+  vec4 pp = uPrev * vec4(was, 1.0);
+  vec2 vel = (uv - (pp.xy / pp.w * .5 + .5)) * uShutter;
+  vel -= q * uRush * smoothstep(.02, .42, r2) * near * -.028;
+  vel *= min(1.0, .055 / max(length(vel), 1e-5));
+  if (pp.w <= 0.0) vel = vec2(0.0);
+  for (int i = 0; i < BLUR; i++) {
+    vec2 o = uv + vel * ((float(i) + j) / float(BLUR) - .5);
+    // 近处清晰的车不能被拖进后面的背景
+    float k = lin(textureLod(tDepth, o, 0.0).x) < zc * .8 - .5 ? .02 : 1.0;
+    c += vec3(texture2D(tMap, o + d).r, texture2D(tMap, o).g, texture2D(tMap, o - d).b) * k; n += k;
+  }
+#else
+  float amt = uRush * smoothstep(.02, .42, r2) * mix(.12, 1.0, near) * .085;
   for (int i = 0; i < 9; i++) {
-    float t = (float(i) + j) / 9.0;
-    vec2 o = uv - q * amt * t;
-    vec2 d = q * ca * (r2 * 4.0);
+    vec2 o = uv - q * amt * (float(i) + j) / 9.0;
     c += vec3(texture2D(tMap, o + d).r, texture2D(tMap, o).g, texture2D(tMap, o - d).b); n += 1.0;
   }
+#endif
   c = max(c / n, 0.0);
   c = any(isnan(c)) ? vec3(0.0) : c;
+  vec4 gi = texture2D(tGi, uv);
+  // 自发光的灯和招牌不吃遮蔽
+  c *= mix(gi.a, 1.0, smoothstep(.35, 1.4, max(c.r, max(c.g, c.b))));
+  c += gi.rgb;
   vec3 b = texture2D(tBloom, uv).rgb;
-  c += b * .34;
+  c += b * .34 + texture2D(tStreak, uv).rgb * vec3(.6, .78, 1.0) * .085;
   float v = 1.0 - smoothstep(.12, .95, r2) * .62;
   c *= v * (1.0 - uDim * .55);
   c = tone(c * 1.12);

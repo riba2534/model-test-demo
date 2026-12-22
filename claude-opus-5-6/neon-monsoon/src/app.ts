@@ -3,7 +3,7 @@ import { AudioEngine } from './audio/audio.ts'
 import { BeatClock } from './game/beat.ts'
 import { CARS, PAINTS } from './game/cars.ts'
 import { clamp, damp, formatTime, lerp } from './game/math.ts'
-import { Race, type Entrant } from './game/race.ts'
+import { COUNT_BEATS, Race, type Entrant } from './game/race.ts'
 import { newFrame, Track } from './game/track.ts'
 import { TRACKS } from './game/tracks.ts'
 import { gateCharged, newControls, type Vehicle } from './game/vehicle.ts'
@@ -28,7 +28,7 @@ const GHOST_STEP = 1 / 15
 const SHOW_S = LAMP_GAP + 1.5
 type State = 'loading' | 'menu' | 'race' | 'paused' | 'result'
 
-interface Actor { e: Entrant; view: CarView; trails: Trail[]; mist: number }
+interface Actor { e: Entrant; view: CarView; trails: Trail[]; marks: Trail[]; mist: number; at: THREE.Vector3; vel: THREE.Vector3 }
 
 const breathe = () => new Promise<void>((r) => setTimeout(r, 0))
 
@@ -91,6 +91,7 @@ export class App {
     this.canvas.addEventListener('webglcontextlost', (e) => {
       e.preventDefault()
       this.state = 'loading'
+      this.input.capture = false
       this.ui?.show('load')
       this.ui?.loading(1, '显卡重置了画面，正在重新载入')
       setTimeout(() => location.reload(), 1200)
@@ -155,16 +156,14 @@ export class App {
     const at = this.showcase!.group.position
     this.showcase!.warm(true)
     this.world.fx.sparks.emit(at.x, at.y + 1, at.z, 0, 0, 0, 0.01, 0, 0, 0, 0.01)
-    const t = new Trail()
-    t.push(at, 0, new THREE.Color(), 0)
-    this.world.scene.add(t.mesh)
+    const lines = [new Trail(), new Trail(true)]
+    for (const t of lines) { t.push(at, 0.01, new THREE.Color(), 0); this.world.scene.add(t.mesh) }
     this.world.road.update(this.chase.camera)
     this.probeAt.set(at.x, at.y + 1.2, at.z)
     this.pipe.updateProbe(this.world.scene, this.probeAt, true)
     this.pipe.updateProbe(this.world.scene, this.probeAt, true)
     this.pipe.render(this.world.scene, this.chase.camera)
-    this.world.scene.remove(t.mesh)
-    t.dispose()
+    for (const t of lines) { this.world.scene.remove(t.mesh); t.dispose() }
     this.showcase!.warm(false)
   }
 
@@ -231,6 +230,7 @@ export class App {
     this.world.scene.add(v.group)
     this.probeAt.set(f.x, f.y + 1.2, f.z)
     carUniforms.uCarCount.value = 1
+    carUniforms.uCarVel.value[0].set(0, 0, 0)
     carUniforms.uCarPos.value[0].set(f.x, f.y, f.z, 0.75)
     carUniforms.uCarDir.value[0].set(f.tx, f.tz, 0, 0)
     carUniforms.uCarGlow.value[0].copy(v.glow)
@@ -256,8 +256,9 @@ export class App {
       for (const e of this.race.entrants) {
         const view = new CarView(this.cars, e.spec, e.paint)
         const trails = [new Trail(), new Trail()]
-        this.world.scene.add(view.group, ...trails.map((t) => t.mesh))
-        this.actors.push({ e, view, trails, mist: 0 })
+        const marks = [new Trail(true), new Trail(true)]
+        this.world.scene.add(view.group, ...trails.map((t) => t.mesh), ...marks.map((t) => t.mesh))
+        this.actors.push({ e, view, trails, marks, mist: 0, at: new THREE.Vector3(e.car.x, e.car.y, e.car.z), vel: new THREE.Vector3() })
       }
       if (p.mode === 'trial') {
         this.ghostData = loadGhost(this.world.track.def.id)
@@ -289,13 +290,13 @@ export class App {
       this.state = 'race'
       this.doneAt = 0
       this.tipStage = 0
-      this.ui.tip(this.input.isTouch ? '数到 1 再按住漂移键，起步更快' : '数到 1 再踩油门，起步更快　<kbd>W</kbd>')
+      this.ui.tip(this.input.isTouch ? '数到 1 再按住漂移键，起步更快' : '数到 1 再踩油门，起步更快　<kbd>↑</kbd>')
       this.last = performance.now()
     } finally { this.busy = false }
   }
 
   private clearRace() {
-    for (const a of this.actors) { this.world.scene.remove(a.view.group, ...a.trails.map((t) => t.mesh)); a.view.dispose(); for (const t of a.trails) t.dispose() }
+    for (const a of this.actors) { const lines = [...a.trails, ...a.marks]; this.world.scene.remove(a.view.group, ...lines.map((t) => t.mesh)); a.view.dispose(); for (const t of lines) t.dispose() }
     this.actors = []
     if (this.ghostView) { this.world.scene.remove(this.ghostView.group); this.ghostView.dispose(); this.ghostView = null }
     this.ghostData = null
@@ -349,6 +350,7 @@ export class App {
 
   private key(e: KeyboardEvent) {
     if (e.repeat) return
+    if (e.code === 'F7') { e.preventDefault(); void this.input.toggleFullscreen().catch(() => {}); return }
     const onButton = document.activeElement instanceof HTMLButtonElement
     if (e.code === 'Escape' && this.ui.sheetOpen) { this.ui.closeSheets(); this.input.take('pause'); return }
     if (this.state === 'menu' && !this.ui.sheetOpen) {
@@ -420,7 +422,12 @@ export class App {
       chase.velocity.set(Math.sin(car.course) * car.speed, 0, Math.cos(car.course) * car.speed)
       this.pipe.dim = lerp(this.pipe.dim, this.state === 'result' ? 0.6 : 0, damp(2, dt))
       if (this.state === 'race' && t > 2.6) { this.state = 'result'; input.capture = false; this.finish(); this.ui.show('result') }
-    } else chase.follow(car, dt, this.time, input.is('rear'))
+    } else {
+      chase.follow(car, dt, this.time, input.is('rear'))
+      // 倒计时里绕车半圈，发车前约一拍回到追尾机位，不影响起步判定
+      const k = race.phase === 'grid' ? (this.beat.position() + 1) / (COUNT_BEATS + 0.1) : 1
+      if (k < 1 && chase.allowShake && chase.view !== 'hood') chase.sweep(car, Math.max(0, k))
+    }
 
     const boost = car.boostTime > 0 ? Math.min(1, car.boostPower) : 0
     this.pipe.rush = this.doneAt ? 0 : lerp(this.pipe.rush, clamp((car.speed - 40) / 50, 0, 0.55) + boost * 0.5, damp(6, dt))
@@ -447,9 +454,22 @@ export class App {
     shared.uTime.value = this.time
     shared.uBeat.value = this.beat.pulse()
     if (this.state !== 'paused') shared.uFlash.value = this.sky.update(dt)
-    const c = this.race?.player.car
-    if (c) this.probeAt.set(c.x, c.y + 1.2, c.z)
+    const c = this.race?.player.car, { pos, dir } = pipe.head
+    if (c) {
+      this.probeAt.set(c.x, c.y + 1.2, c.z)
+      dir.set(Math.sin(c.yaw), 0, Math.cos(c.yaw))
+      pos.set(c.x + dir.x * 2, c.y + 0.55, c.z + dir.z * 2, 1)
+    } else {
+      const g = this.showcase!.group
+      dir.set(Math.sin(g.rotation.y), 0, Math.cos(g.rotation.y))
+      pos.set(g.position.x + dir.x * 2, g.position.y + 0.55, g.position.z + dir.z * 2, 0.9)
+    }
+    const showing = !c || !!this.doneAt
+    pipe.focus = chase.camera.position.distanceTo(c ? this.probeAt : this.showcase!.group.position)
+    pipe.aperture = lerp(pipe.aperture, showing ? 0.016 : 0, damp(5, dt))
+    pipe.dt = dt
     world.road.update(chase.camera)
+    world.landmark.update(this.time, chase.camera.position)
     pipe.updateProbe(world.scene, this.probeAt)
     pipe.render(world.scene, chase.camera)
   }
@@ -489,10 +509,12 @@ export class App {
     const u = carUniforms
     // 近的优先，超出上限的远车不参与路面光照
     const cam = this.chase.camera.position
+    for (const a of this.actors) { const c = a.e.car; a.vel.set(c.x, c.y, c.z).sub(a.at); a.at.set(c.x, c.y, c.z) }
     const near = [...this.actors].sort((a, b) => a.view.group.position.distanceToSquared(cam) - b.view.group.position.distanceToSquared(cam)).slice(0, MAX_CARS)
     u.uCarCount.value = near.length
     near.forEach((a, i) => {
       const c = a.e.car
+      u.uCarVel.value[i].copy(a.vel)
       u.uCarPos.value[i].set(c.x, c.y, c.z, a.e.isPlayer ? 1 : 0.55)
       u.uCarDir.value[i].set(Math.sin(c.yaw), Math.cos(c.yaw), c.braking ? 1 : 0, c.boostTime > 0 ? c.boostPower : 0)
       if (c.level) u.uCarGlow.value[i].copy(LEVEL_COLORS[c.level]).multiplyScalar(1.7)
@@ -566,6 +588,9 @@ export class App {
     const glow = v.level ? LEVEL_COLORS[v.level] : a.view.glow
     const lit = v.boostTime > 0 ? 1 : v.drifting && v.level ? 0.75 : v.braking ? 0.18 : a.e.isPlayer ? 0 : 0.05
     a.trails.forEach((t, i) => t.push(a.view.tails[i], lit * Math.min(1, v.speed / 40), v.boostTime > 0 || v.level ? glow : RED, dt))
+    // 漂移时后轮在地上烙出光痕，颜色跟随蓄电档位
+    const burn = v.drifting && !v.airborne ? 0.35 + v.level * 0.2 : 0
+    a.marks.forEach((t, i) => t.push(a.view.contacts[i], burn, v.level ? glow : ASH, dt))
     if (a.view.group.position.distanceToSquared(this.chase.camera.position) > 70 * 70 || v.airborne || v.speed < 12) return
     const wet = v.track.inTunnel(v.s) ? 0.12 : 1
     a.mist += dt * (v.speed * 0.42 + (v.drifting ? 26 : 0) + v.puddle * 40) * wet
@@ -574,9 +599,9 @@ export class App {
       a.mist--
       const side = Math.random() < 0.5 ? -0.85 : 0.85
       const x = v.x - s * 1.5 + c * side, z = v.z - c * 1.5 - s * side
-      const k = v.drifting && v.level ? 0.1 : 0.018
+      const k = v.drifting ? (v.level ? 0.1 : 0.05) : 0.018
       fx.mist.emit(x, v.y + 0.15, z, vx * 0.42 + (Math.random() - 0.5) * 3, 1 + Math.random() * 2.2, vz * 0.42 + (Math.random() - 0.5) * 3,
-        0.45 + Math.random() * 0.5, glow.r * k, glow.g * k, glow.b * k, 0.8 + v.puddle * 0.8 + Math.random() * 0.6)
+        (v.drifting ? 0.8 : 0.45) + Math.random() * 0.5, glow.r * k, glow.g * k, glow.b * k, 0.8 + v.puddle * 0.8 + (v.drifting ? 0.45 : 0) + Math.random() * 0.6)
       if (v.drifting && v.level && Math.random() < 0.55) {
         fx.sparks.emit(x, v.y + 0.08, z, vx * 0.5 + (Math.random() - 0.5) * 7, 1.5 + Math.random() * 3.5, vz * 0.5 + (Math.random() - 0.5) * 7, 0.2 + Math.random() * 0.3, glow.r, glow.g, glow.b, 0.022)
       }
@@ -587,9 +612,9 @@ export class App {
   private coach(race: Race, car: Vehicle) {
     if (this.input.isTouch || race.phase !== 'running' || Object.keys(this.profile.best).length > 0) return
     const u = car.progress
-    if (this.tipStage === 0 && u > 60) { this.ui.tip('过弯时按住 <kbd>空格</kbd> 并打方向，开始漂移'); this.tipStage = 1 }
-    if (this.tipStage === 1 && car.level > 0) { this.ui.tip('白环缩到圆圈上时松开 <kbd>空格</kbd>'); this.tipStage = 2 }
-    if (this.tipStage === 2 && !car.drifting && car.level === 0 && car.energy >= 1) { this.ui.tip('电量满一格，按 <kbd>Shift</kbd> 超频'); this.tipStage = 3 }
+    if (this.tipStage === 0 && u > 60) { this.ui.tip('过弯时按住 <kbd>Shift</kbd> 并打方向，开始漂移'); this.tipStage = 1 }
+    if (this.tipStage === 1 && car.level > 0) { this.ui.tip('白环缩到圆圈上时松开 <kbd>Shift</kbd>'); this.tipStage = 2 }
+    if (this.tipStage === 2 && !car.drifting && car.level === 0 && car.energy >= 1) { this.ui.tip('电量满一格，按 <kbd>Ctrl</kbd> 超频'); this.tipStage = 3 }
     if (this.tipStage === 3 && car.overclocked) { this.ui.tip(null); this.tipStage = 4 }
   }
 
@@ -619,6 +644,7 @@ export class App {
 }
 
 const RED = new THREE.Color(1, 0.05, 0.04)
+const ASH = new THREE.Color(0.2, 0.22, 0.28)
 
 function loadProfile(): Profile {
   const base: Profile = { spec: 0, paint: 1, track: 0, mode: 'race', difficulty: 'normal', quality: null, music: 0.7, sfx: 0.8, shake: true, best: {}, seenHelp: false }

@@ -74,6 +74,20 @@ export class Chase {
     cam.updateMatrixWorld()
   }
 
+  /** 发车运镜：k 从 0 到 1，由车头斜前方贴地绕到车尾，末端与追尾机位重合。在 follow 之后调用 */
+  sweep(v: Vehicle, k: number) {
+    const e = k * k * (3 - 2 * k), cam = this.camera, end = cam.position.clone(), look = this.look.clone(), fov = cam.fov
+    const az = v.yaw + lerp(0.75, Math.PI, e), d = lerp(5.2, Math.hypot(end.x - v.x, end.z - v.z), e)
+    const swing = new THREE.Vector3(v.x + Math.sin(az) * d, v.y + lerp(0.55, end.y - v.y, e), v.z + Math.cos(az) * d)
+    const blend = e ** 4
+    cam.position.copy(swing.lerp(end, blend))
+    cam.up.set(0, 1, 0)
+    cam.lookAt(new THREE.Vector3(v.x, v.y + 0.6, v.z).lerp(look, blend))
+    cam.fov = lerp(44, fov, e)
+    cam.updateProjectionMatrix()
+    cam.updateMatrixWorld()
+  }
+
   /** 环绕展示：菜单与完赛 */
   orbit(x: number, y: number, z: number, az: number, el: number, dist: number, shiftX: number, fov: number, dt: number) {
     const cam = this.camera
