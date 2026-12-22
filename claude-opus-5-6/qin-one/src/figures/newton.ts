@@ -48,7 +48,7 @@ function buttons(lod: number): Raw | null {
 
 function parts(): Part[] {
   const list: Part[] = [], add = (p: Part) => list.push(p), linen = (_x: number, _y: number, _z: number, p: [number, number, number]) => { p[0] = 1; p[2] = 1 }
-  list.push(...headParts({ ...FACE, jaw: 0.94, cheek: 0.9, bone: 1.1, brow: 1.2, noseL: 1.14, noseW: 0.98, noseH: 2.1, hook: 0.7, lip: 0.85, eye: 1.1, slant: -1, deep: 1.35, chin: 1.25, age: 0.75, stubble: 0 }, { tris: [4300, 240] }))
+  list.push(...headParts({ ...FACE, jaw: 0.88, cheek: 0.86, bone: 1.12, brow: 1.2, noseL: 1.1, noseW: 0.92, noseH: 2.3, hook: 0.8, lip: 0.8, eye: 1.16, slant: -3, deep: 1.35, chin: 1.3, age: 0.95, stubble: 0, long: 1.1, mouth: 0.88 }, { tris: [4300, 240] }))
   const wg = wig()
   add({ name: 'wig', mat: Mat.WIG, f: wg.build(), box: [-0.17, -0.31, -0.16, 0.17, 0.175, 0.2], h: 0.0056, tris: [5000, 400], at: headAt, bone: wigBone, margin: 0.012, eps: 0.0022 })
   // 领巾：绕颈的带与垂下的两叠

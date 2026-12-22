@@ -118,6 +118,9 @@ export function loft(keys: readonly (readonly [number, number, number, number])[
   const y0 = keys[0]![0], y1 = keys[keys.length - 1]![0], N = 128, T = new Float64Array((N + 2) * 3)
   const A = curve(keys, 1), B = curve(keys, 2), C = curve(keys, 3)
   for (let i = 0; i <= N + 1; i++) { const y = y0 + (y1 - y0) * i / N; T[i * 3] = A(y); T[i * 3 + 1] = B(y); T[i * 3 + 2] = C(y) }
+  // 肩颈处轮廓斜得厉害，按斜率把水平距离折成真实距离
+  const S = new Float64Array(N + 2).fill(1), dy = (y1 - y0) / N
+  for (let i = 0; i <= N; i++) { const p = Math.max(i - 1, 0) * 3, q = (i + 1) * 3, w = (i + 1 - Math.max(i - 1, 0)) * dy; S[i] = 1 / Math.hypot(1, Math.max(Math.abs(T[q]! - T[p]!), Math.abs(T[q + 1]! - T[p + 1]!) + Math.abs(T[q + 2]! - T[p + 2]!)) / w) }
   let ma = 0, zb = 0
   for (const k of keys) { ma = Math.max(ma, k[1]); zb = Math.max(zb, k[2] + Math.abs(k[3])) }
   ma += 0.03; zb += 0.03
@@ -129,6 +132,7 @@ export function loft(keys: readonly (readonly [number, number, number, number])[
     if (k < 0.3) d = (k - 1) * Math.min(a, b)
     else { const g = Math.sqrt((u / a) ** 2 + (v / b) ** 2); d = k * (k - 1) / g }
     if (off && d > -0.05 && d < 0.05) d -= off(y, Math.atan2(u, v), x, z)
+    d *= S[i]! + (S[i + 1]! - S[i]!) * s
     const e = Math.abs(y - (y0 + y1) / 2) - (y1 - y0) / 2
     if (round <= 0) return Math.max(d, e)
     const p = d + round, q = e + round
