@@ -194,6 +194,7 @@ em { font-style: normal }
 .listing-head h3 { font-size: 26px } .listing-head .txt { text-shadow: none }
 .listing-body { overflow: auto; padding: 10px 0; user-select: text; -webkit-user-select: text }
 .listing-body code { display: block; padding: 0 18px; font: 400 13px/1.7 ui-monospace, 'SF Mono', Consolas, 'Noto Serif SC', monospace; white-space: pre }
+.listing-body small { display: block; padding: 10px 18px 4px; font-size: 13px; color: var(--cinnabar) }
 .listing-body code.on { background: var(--cinnabar); color: var(--bone) }
 
 .views { position: absolute; left: var(--edge); top: calc(50% + 24px); translate: 0 -50%; display: grid; gap: 4px }

@@ -51,13 +51,22 @@ export class Conductor {
     this.f.setAllWords(this.machine.ram, this.clock)
     this.machine.takeDirty()
     this.f.setNets(this.machine.syncGates(), this.clock, 0.6)
-    this.state = 'running'; this.paused = false; this.shown = 0; this.rushTime = 0; this.rushed = 0; this.busyUntil = this.clock + 0.9
+    this.state = 'running'; this.shown = 0; this.rushTime = 0; this.rushed = 0; this.busyUntil = this.clock + 0.9
     this.f.uniforms.fStep.value = 0.0006
   }
 
   stop(): void {
-    this.queue = []; this.state = 'idle'; this.job = null; this.phase = -1; this.rushing = false; this.cavalry.flow = 0; this.instr = null
+    this.queue = []; this.state = 'idle'; this.paused = false; this.job = null; this.phase = -1; this.rushing = false; this.cavalry.flow = 0; this.instr = null
     this.cavalry.clear()
+  }
+
+  /** 换节奏。正在细演的一条军令当即落到结果，不必等它演完 */
+  setPace(p: Pace): void {
+    this.pace = p
+    if (this.state !== 'running' || !this.queue.length) return
+    this.queue = []; this.cavalry.clear(); this.busyUntil = this.clock
+    this.f.setAllWords(this.machine.ram, this.clock); this.f.setNets(this.machine.syncGates(), this.clock, 0.3)
+    this.check()
   }
 
   /** 当前一条指令该用多少秒；返回 0 表示成批执行 */

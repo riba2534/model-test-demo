@@ -52,6 +52,16 @@ test('算式的各种写法', () => {
     '((1+2)×3': '(1 + 2) × 3 = 9',
     '从1加到100': '1 + 2 + … + 100 = 5050',
     '一到一百的和': '1 + 2 + … + 100 = 5050',
+    '从 1 加到 100': '1 + 2 + … + 100 = 5050',
+    '从 1 一直加到 100 的和': '1 + 2 + … + 100 = 5050',
+    '2 的 10 次方': '2^10 = 1024',
+    '2点5乘4': '2.5 × 4 = 10',
+    '3点5加1': '3.5 + 1 = 4.5',
+    '0.1^-20': '0.1^(-20) = 100000000000000000000',
+    '0.5^-60': '0.5^(-60) = 1152921504606846976',
+    '0.5^-50': '0.5^(-50) = 1125899906842624',
+    '(-0.5)^-3': '(-0.5)^(-3) = -8',
+    '4^-1': '4^(-1) = 0.25',
   }
   for (const [q, a] of Object.entries(table)) assert.equal(answer(q), a, q)
 })
@@ -69,7 +79,7 @@ test('大数随机核对', () => {
 })
 
 test('除以零由机器查出，举赤旗停机', () => {
-  for (const q of ['5÷0', '7÷(3-3)', '1.5÷(2-2)']) {
+  for (const q of ['5÷0', '7÷(3-3)', '1.5÷(2-2)', '(3-3)^-2']) {
     assert.match(answer(q), /除数为零/)
     assert.equal(m.fault, '除数为零')
   }
@@ -111,6 +121,7 @@ test('示例诏令都能编译，字段齐全，估计的条数与实际相差�
     assert.ok(m.halted && !m.fault, s.edict)
     assert.ok(j.estimate > n / 2 && j.estimate < n * 2, `${s.edict}：估 ${j.estimate}，实 ${n}`)
     assert.ok(j.title && j.about.length > 10 && j.listing.includes('法 主()'))
+    assert.ok(j.code.length > 0 && j.code.every((c, pc) => c.pc === pc && c.word === j.segments[0]!.data[pc] && !c.text.startsWith('??')))
     assert.ok(!/尚在/.test(j.readout(m.output)))
     assert.ok(j.readout([]).length > 0)
   }

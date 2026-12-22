@@ -4,6 +4,7 @@ import { G } from '../render/shared.ts'
 import { compileEdict } from '../sim/index.ts'
 import { hex } from '../sim/isa.ts'
 import { FB_ADDR, FB_WORDS, type Beat, type InstrInfo, type Job, type Machine, type Rasterize } from '../sim/types.ts'
+import { fontReady } from '../ui/font.ts'
 import type { UI, Handlers, Report } from '../ui/ui.ts'
 import { CPU, DISPLAY, FB_H, FB_W, cellX, cellZ } from '../world/board.ts'
 import type { Person } from '../world/people.ts'
@@ -68,7 +69,9 @@ export class Game {
     c.onDone = () => { this.running = false }
     c.onFault = () => { this.running = false }
     ui.on = this.handlers()
-    ui.setSamples(SAMPLES)
+    ui.setSamples(SAMPLES); ui.pushVolume()
+    // 浏览器要等玩家动过手才许出声，不论是从标题进来还是由地址直接入章
+    for (const t of ['click', 'keydown']) addEventListener(t, () => { void sound.start() }, true)
     this.bindInput()
   }
 
@@ -79,7 +82,7 @@ export class Game {
     const s = this.flow.begin()
     this.ticker = null; this.tweens.clear(); this.open = false; this.onGateClick = null; this.timelapse = 0
     this.ui.clear(); this.conductor.stop(); this.running = false
-    this.world.stage.pipeline.flash = 0; this.world.stage.pipeline.saturation = 1; this.world.stage.pipeline.scope = 0; this.director.shake = 0
+    this.world.stage.pipeline.flash = 0; this.world.stage.pipeline.saturation = 1; this.world.stage.pipeline.scope = 0; this.director.shake = 0; this.sound.rumble(0)
     body(s).catch(e => { if (!s.dead) { console.error(e); this.ui.toast(`出了差错：${(e as Error).message}`, 8) } })
   }
 
@@ -119,9 +122,11 @@ export class Game {
     w.crack = 0; w.extra = []; w.sunSize = 0.012; w.ground.uniforms.gImprint.value = 0
     w.formation.setAllWords(new Uint32Array(65536), this.conductor.clock)
     w.court.rest()
-    this.conductor.pace = 'auto'; this.conductor.rushSeconds = 16; this.ui.setPace('auto')
+    this.pace('auto'); this.conductor.rushSeconds = 16
     this.director.manual = false; this.autoCam = true
   }
+
+  pace(p: Pace): void { this.conductor.pace = p; this.ui.setPace(p) }
 
   // ———— 脚本工具 ————
 
@@ -157,9 +162,7 @@ export class Game {
     return r
   }
 
-  async loadGlyphs(text: string): Promise<void> {
-    try { await Promise.race([document.fonts.load('900 64px "Noto Serif SC"', text + '算得一二三四五六七八九十零'), new Promise(ok => setTimeout(ok, 2500))]) } catch { /* 字体取不到时用系统宋体 */ }
-  }
+  loadGlyphs(text: string): Promise<void> { return fontReady('900 64px "Noto Serif SC"', text + '算得一二三四五六七八九十零') }
 
   /** 玩家颁诏：编译失败留在原处，成功则进入传令 */
   issue(text: string): void {
@@ -171,19 +174,20 @@ export class Game {
     })
   }
   private async freeEdict(s: Scope, text: string): Promise<void> {
-    this.reset(true); this.world.weather(SKY.dusk); this.world.setFire(1, true)
+    this.reset(true); this.world.weather(SKY.dusk); this.world.setFire(1, true); this.ui.chapter(4)
     await s.of(this.loadGlyphs(text))
     const job = this.compile(text)
     if (!job) { await ready(this, s, true); return }
-    this.world.stage.pipeline.fade = 0
     await this.execute(s, job); await this.aftermath(s, job)
   }
 
   /** 传令 → 执行 → 收工 */
   async execute(s: Scope, job: Job): Promise<void> {
     const w = this.world, c = w.court, a = w.monument.anchors, first = this.issued === 0
+    const pipe = w.stage.pipeline, dark = pipe.fade
+    if (dark > 0) void this.tween(s, 0.4, k => { pipe.fade = dark * (1 - k) }, false).catch(() => {}) // 淡入途中就下了诏
     this.machine.setStuck(null); this.director.manual = false; this.autoCam = true
-    this.ui.setView(6); this.ui.views(true); this.ui.skippable(true); this.ui.clearEdict()
+    this.ui.setView(6); this.ui.views(true); this.ui.skippable(true); this.ui.accepted()
     this.music('command')
     // 信号官
     this.sound.scroll(); this.ui.say('诏', `「${job.edict}」`)
@@ -215,10 +219,10 @@ export class Game {
   begin(job: Job): void {
     this.running = true; this.startedAt = this.flow.time; this.beatShot = 0; this.rollAt = 0
     this.conductor.rushSeconds = job.kind === 'threebody' ? 34 : MathUtils.clamp(6 + Math.log10(Math.max(10, job.estimate)) * 2, 8, 20)
-    this.ui.setListing(job.title, job.listing)
-    this.ui.running(true); this.ui.instruction(null)
+    this.ui.setListing(job)
+    this.ui.running(true); this.ui.instruction('ready')
     this.conductor.start(job)
-    if (job.kind === 'threebody') { this.timelapse = 0.001; if (this.issued > 0) this.ui.setPace('auto') }
+    if (job.kind === 'threebody') { this.timelapse = 0.001; this.pace('auto') }
   }
   private finishRun(): void {
     this.ui.running(false); this.timelapse = 0
@@ -367,16 +371,19 @@ export class Game {
 
   private handlers(): Handlers {
     return {
-      start: k => { void this.sound.start(); this.ui.pushVolume(); if (k === 'story') this.chapter(0); else this.chapter(3) },
-      chapter: n => { void this.sound.start(); this.chapter(n) },
+      start: k => this.chapter(k === 'story' ? 0 : 3),
+      chapter: n => this.chapter(n),
       issue: t => this.issue(t),
       view: i => this.view(i),
-      pace: (p: Pace) => { this.conductor.pace = p },
+      pace: (p: Pace) => this.conductor.setPace(p),
       pause: () => { const c = this.conductor; c.paused = !c.paused; this.ui.paused(c.paused) },
-      abort: () => { this.conductor.stop(); this.sound.horn('answer'); this.run(async s => { this.ui.toast('鸣金收兵'); await ready(this, s, false) }) },
+      abort: () => {
+        if (this.timelapse) this.world.weather(SKY.dusk, 2)
+        this.sound.horn('answer'); this.run(async s => { this.ui.toast('鸣金收兵'); await ready(this, s, false) })
+      },
       skip: () => { this.flow.fast = true; this.flow.skip() },
       volume: (a, b) => this.sound.setVolume(a, b),
-      tier: (t: Tier | 'auto') => { const w = this.world; w.adaptive = t === 'auto'; w.setTier(t === 'auto' ? w.tier : t) },
+      tier: (t: Tier | 'auto') => { const w = this.world; w.adaptive = t === 'auto'; w.setTier(t === 'auto' ? w.preset : t) },
       close: () => {},
       tap: k => this.sound.ui(k),
     }
@@ -442,7 +449,7 @@ export class Game {
       if (k.has('q')) this.director.zoom(Math.exp(dt)); if (k.has('e')) this.director.zoom(Math.exp(-dt))
     }
     c.update(dt)
-    if (this.running) { this.ui.stats(this.machine.stats); if (c.rushing && c.instr === null && !this.wasRushing) this.ui.instruction(null); if (c.rushing) { this.ui.phase(Math.floor(this.flow.time * 9) % 6); if (!this.wasRushing) this.ui.hush() } }
+    if (this.running) { this.ui.stats(this.machine.stats); if (c.rushing && c.instr === null && !this.wasRushing) this.ui.instruction('rush'); if (c.rushing) { this.ui.phase(Math.floor(this.flow.time * 9) % 6); if (!this.wasRushing) this.ui.hush() } }
     this.wasRushing = c.rushing
     this.bRoll(dt)
     if (this.timelapse && c.rushing) this.lapse(dt)

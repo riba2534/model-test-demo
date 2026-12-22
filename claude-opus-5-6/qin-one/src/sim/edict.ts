@@ -56,7 +56,7 @@ function readNumber(s: string): { d: Dec; length: number } | null {
     const c = text[i++]
     if (c === '点') {
       let frac = ''
-      while (i < text.length && text[i] in DIGIT) frac += DIGIT[text[i++]]
+      for (; i < text.length && (text[i] in DIGIT || /\d/.test(text[i])); i++) frac += DIGIT[text[i]] ?? text[i]
       cur = add(cur ?? ZERO, trim({ v: BigInt(frac || '0'), scale: frac.length }))
       zero = true
     } else if (c in DIGIT) {
@@ -89,6 +89,16 @@ function numbersIn(s: string): number[] {
   return out
 }
 
+/** 依次读出一句话里的每个数，带正负号 */
+function signedNumbersIn(s: string): number[] {
+  const out: number[] = []
+  for (let i = 0; i < s.length;) {
+    const m = readNumber(s.slice(i))
+    if (m) { out.push(Number(show(m.d)) * (/[-负]/.test(s[i - 1] ?? '') ? -1 : 1)); i += m.length } else i++
+  }
+  return out
+}
+
 // ───────────── 算式 ─────────────
 
 type Tok = { t: 'num'; d: Dec; text: string } | { t: '+' | '-' | '*' | '/' | '^' | '(' | ')' | '√' | '!' | '%' | '分之' | '百分之' | '再' } | { t: 'pow'; n: number }
@@ -113,8 +123,8 @@ function lexExpression(src: string): Tok[] | string {
     // 「的 N 次方」
     const pow = /^(?:的)?(负)?(.{1,8}?)次(?:方|幂)/.exec(s)
     if (pow && out.length > 0) {
-      const n = readNumber(pow[2])
-      if (n && n.length === pow[2].length && n.d.scale === 0) { out.push({ t: 'pow', n: Number(n.d.v) * (pow[1] ? -1 : 1) }); s = s.slice(pow[0].length); continue }
+      const times = pow[2].trim(), n = readNumber(times)
+      if (n && n.length === times.length && n.d.scale === 0) { out.push({ t: 'pow', n: Number(n.d.v) * (pow[1] ? -1 : 1) }); s = s.slice(pow[0].length); continue }
     }
     const w = WORDS.find(([re]) => re.test(s))
     if (w) {
@@ -198,7 +208,7 @@ const RELATION = /^(.+?)(?:与|和|跟|同)(.+?)(?:的|之)(和|差|乘积|积|�
 const RELATION_OP: Record<string, string> = { 和: '+', 差: '-', 乘积: '*', 积: '*', 商: '/' }
 
 function calculate(edict: string, body: string, rasterize: Rasterize): Job | EdictError {
-  const range = /^从?(.+?)(?:一直)?(?:加到|累加到|到)(.+?)(?:的(?:和|总和|累加)|求和|之和|相加)?$/.exec(body)
+  const range = /^从?\s*(.+?)\s*(?:一直)?(?:加到|累加到|到)\s*(.+?)\s*(?:的(?:和|总和|累加)|求和|之和|相加)?$/.exec(body)
   if (range && /加到|和|相加|累加/.test(body)) {
     const a = readNumber(range[1]), b = readNumber(range[2])
     if (a && b && a.length === range[1].length && b.length === range[2].length && a.d.scale === 0 && b.d.scale === 0) {
@@ -284,10 +294,8 @@ export function compileEdict(text: string, rasterize: Rasterize): Job | EdictErr
     return primesJob(edict, limit, rasterize)
   }
 
-  if (/排序|排队|排列|从小到大|从大到小|升序|降序|冒泡|\bsort\b/i.test(s)) {
-    const list = (s.match(/-?\d+(?:\.\d+)?/g) ?? []).map(Number)
-    const chinese = list.length === 0 ? s.replace(/从小到大|从大到小|排序|排队|排列|一下|一列/g, ' ').split(/[\s,，、;；]+/).map(readNumber).filter((n) => n !== null).map((n) => Number(show(n.d))) : []
-    const all = list.length > 0 ? list : chinese
+  if (/排序|排一[次下]序|排队|排列|从小到大|从大到小|升序|降序|冒泡|\bsort\b/i.test(s)) {
+    const all = signedNumbersIn(s.replace(/一下|一列|一排|一遍|一次|一些/g, ' '))
     if (all.length === 1) return { error: '只有一个数，不用排', hint: '例如：排序 38 5 91 12 77 3 64 20' }
     if (all.length > SORT_MAX) return { error: `最多排 ${SORT_MAX} 个数`, hint: `这里有 ${all.length} 个` }
     if (all.some((v) => !Number.isInteger(v) || Math.abs(v) > 9_999_999)) return { error: '排序只收七位以内的整数', hint: '例如：排序 38 5 91 12 77 3 64 20' }

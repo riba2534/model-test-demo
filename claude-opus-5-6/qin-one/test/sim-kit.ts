@@ -17,7 +17,7 @@ export function edict(text: string): Job {
   return j
 }
 
-export const rawJob = (segments: JobSegment[], entry = 0): Job => ({ kind: 'test', title: '', edict: '', about: '', entry, segments, readout: () => '', estimate: 0, listing: '' })
+export const rawJob = (segments: JobSegment[], entry = 0): Job => ({ kind: 'test', title: '', edict: '', about: '', entry, segments, readout: () => '', estimate: 0, listing: '', code: [] })
 
 export function finish(m: Machine, job: Job, limit = 2e8): number {
   m.load(job)

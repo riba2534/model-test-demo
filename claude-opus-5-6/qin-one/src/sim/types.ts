@@ -149,6 +149,8 @@ export interface Job {
   estimate: number
   /** 源程序，供界面展示 */
   listing: string
+  /** 编译出的逐条军令，下标即内存地址 */
+  code: readonly InstrInfo[]
 }
 
 export interface EdictError { error: string; hint?: string }

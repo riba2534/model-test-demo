@@ -2,6 +2,7 @@ import { compile } from './compiler.ts'
 import type { AsmFunc } from './compiler.ts'
 import { SIZES, font } from './glyphs.ts'
 import type { Size } from './glyphs.ts'
+import { describe } from './isa.ts'
 import { LIBRARY, PRELUDE } from './runtime.ts'
 import type { Job } from './types.ts'
 
@@ -51,6 +52,6 @@ export function makeJob(r: Recipe): Job {
     data[`${FONT_NAMES[size]}模`] = font(size, set)
   }
   const source = r.source.trim()
-  const { entry, segments } = compile(source + kit, { library: { ...LIBRARY, ...r.asm }, prelude: PRELUDE, consts: r.consts, data })
-  return { kind: r.kind, title: r.title, edict: r.edict, about: r.about, entry, segments, readout: r.readout, estimate: Math.round(r.estimate), listing: source }
+  const { entry, codeWords, segments } = compile(source + kit, { library: { ...LIBRARY, ...r.asm }, prelude: PRELUDE, consts: r.consts, data })
+  return { kind: r.kind, title: r.title, edict: r.edict, about: r.about, entry, segments, readout: r.readout, estimate: Math.round(r.estimate), listing: source, code: Array.from(segments[0]!.data.subarray(0, codeWords), (word, pc) => describe(pc, word)) }
 }

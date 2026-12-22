@@ -65,10 +65,12 @@ export class World {
   /** 动态分辨率倍率 */
   scale = 1
   adaptive = true
+  /** 开机时按显卡选定的画质，菜单里的「自动」回到它 */
+  readonly preset: Tier
   time = 0
 
   constructor(canvas: HTMLCanvasElement, chip: Chip, lib: FigureLibrary, monument: Monument, tier: Tier) {
-    this.chip = chip; this.tier = tier; this.monument = monument
+    this.chip = chip; this.tier = this.preset = tier; this.monument = monument
     const q = TIERS[tier]
     this.stage = new Stage({ canvas, shadowSize: q.shadow, quality: { ...q.pipe }, pixelRatio: Math.min(devicePixelRatio, q.ratio) })
     this.formation = new Formation(chip)

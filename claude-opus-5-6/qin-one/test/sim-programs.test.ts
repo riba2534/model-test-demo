@@ -36,6 +36,10 @@ test('排序：从小到大与从大到小', () => {
   assert.deepEqual(m.output.slice(2).map((v) => v | 0), [...list].sort((a, b) => a - b))
   finish(m, edict(`把 ${list.join('、')} 从大到小排序`))
   assert.deepEqual(m.output.slice(2).map((v) => v | 0), [...list].sort((a, b) => b - a))
+  for (const [q, want] of [['排序 1万 3千', [3000, 10000]], ['把三百和两百排序', [200, 300]], ['排序 负五 3 -8', [-8, -5, 3]], ['给 7,2,9 排一次序', [2, 7, 9]]] as const) {
+    finish(m, edict(q))
+    assert.deepEqual(m.output.slice(2).map((v) => v | 0), want, q)
+  }
   finish(m, edict('排序'))
   assert.deepEqual(m.output.slice(2), Array.from({ length: 64 }, (_, i) => i + 1))
   // 排好之后柱子一根比一根高

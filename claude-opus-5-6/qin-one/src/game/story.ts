@@ -192,14 +192,14 @@ export async function chapterSelftest(g: Game, s: Scope, direct: boolean): Promi
   if (!job) return
   g.sound.horn('call'); c.signal(6); g.sound.chorus(['zi', 'jian']); g.music('run')
   await s.wait(1.6)
-  k.pace = 'auto'; ui.setView(6); ui.views(true); ui.skippable(false)
+  g.pace('auto'); ui.setView(6); ui.views(true); ui.skippable(false)
   g.begin(job)
   // 逐拍看过几条军令之后，阵中一名士兵出了错
   await s.until(() => (k.rushing && g.machine.stats.instructions > job.estimate * 0.45) || k.state !== 'running')
   const spot = faultSpot(g)
-  if (spot && k.state === 'running') { await repair(g, s, spot); g.begin(job); k.pace = 'rush'; k.rushSeconds = 9; ui.setPace('rush') }
+  if (spot && k.state === 'running') { await repair(g, s, spot); g.begin(job); g.pace('rush'); k.rushSeconds = 9 }
   await s.until(() => k.state !== 'running')
-  ui.running(false); g.sound.bell(0, 0.9); g.sound.bell(4, 0.8, 0.3); g.sound.cheer(0.8)
+  ui.running(false); g.pace('auto'); g.sound.bell(0, 0.9); g.sound.bell(4, 0.8, 0.3); g.sound.cheer(0.8)
   g.shoot(dolly(shot(0, 600, 60, 0, 0, -860, 48), shot(0, 740, -30, 0, 0, -860, 48)), 9, 1.6)
   await s.wait(2.4)
   g.banner('秦一号', 3)
@@ -290,7 +290,8 @@ export async function ready(g: Game, s: Scope, enter: boolean): Promise<void> {
   const w = g.world, ui = g.ui, first = g.issued === 0
   if (enter && g.conductor.state !== 'done') { g.reset(true); w.setFire(1, true); w.weather(SKY.morning) }
   w.court.pose(w.court.emperor, { raiseR: 0 }, 2)
-  if (enter) { ui.clear(); ui.chapter(3) }
+  if (enter) ui.clear()
+  if (enter || ui.at !== 3) ui.chapter(3)
   ui.running(false); ui.compose(true); ui.views(true); ui.setView(0); g.music('command')
   if (enter || !g.director.manual) g.view(0)
   g.open = true
@@ -306,7 +307,8 @@ export async function ready(g: Game, s: Scope, enter: boolean): Promise<void> {
 
 export async function finale(g: Game, s: Scope): Promise<void> {
   const w = g.world, c = w.court, ui = g.ui, f = w.formation.uniforms, p = w.stage.pipeline
-  ui.clear(); ui.chapter(4); ui.skippable(true); g.flow.fast = false
+  ui.clear(); if (ui.at !== 4) ui.chapter(4)
+  ui.skippable(true); g.flow.fast = false
   await g.fadeOut(s, 0.5)
   g.conductor.stop(); g.machine.setStuck(null); g.director.manual = false
   w.weather({ ...SKY.night, torch: 1 }); w.setFire(1, true); g.music('night'); w.extra = []

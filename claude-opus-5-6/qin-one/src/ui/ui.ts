@@ -1,7 +1,8 @@
 import { Vector3, type PerspectiveCamera } from 'three'
 import type { Tier } from '../game/world.ts'
 import type { Pace } from '../game/conductor.ts'
-import type { InstrInfo, Stats } from '../sim/types.ts'
+import { hex } from '../sim/isa.ts'
+import type { InstrInfo, Job, Stats } from '../sim/types.ts'
 
 type Kid = Node | string | null | false
 function h<K extends keyof HTMLElementTagNameMap>(tag: K, cls = '', ...kids: Kid[]): HTMLElementTagNameMap[K] {
@@ -80,7 +81,11 @@ export class UI {
   private tags: Tag[] = []
   private readonly v = new Vector3()
   private noteTimer = 0
+  /** 军令全文里的机器码行，下标即地址 */
   private lines: HTMLElement[] = []
+  private pc = -1
+  /** 眼下在第几章，未开始为 -1 */
+  at = -1
   private volumes = { master: 0.85, music: 0.7 }
   private muted = false
 
@@ -123,7 +128,7 @@ export class UI {
 
   /** 章首 */
   chapter(n: number): void {
-    this.head.hidden = false
+    this.at = n; this.head.hidden = false
     this.headName.textContent = CHAPTERS[n]!
     this.root.querySelector('.chapter')?.remove()
     const box = h('div', 'chapter', h('span', '', '一二三四五'[n]!), h('h2', '', CHAPTERS[n]!))
@@ -229,7 +234,7 @@ export class UI {
     const stop = button('txt', '收兵', '收兵'), list = button('txt', '军令全文', '军令')
     this.pauseBtn.onclick = () => { this.on.tap('click'); this.on.pause() }
     stop.onclick = () => { this.on.tap('click'); this.on.abort() }
-    list.onclick = () => { this.on.tap('click'); this.listing.hidden = !this.listing.hidden }
+    list.onclick = () => { this.on.tap('click'); this.listing.hidden = !this.listing.hidden; this.reveal() }
     this.runbar.append(this.paceBox, h('div', 'runops', this.pauseBtn, list, stop))
   }
   setSamples(items: readonly { name: string; text: string }[]): void {
@@ -242,7 +247,8 @@ export class UI {
     this.composer.classList.remove('shake'); void this.composer.offsetWidth; this.composer.classList.add('shake')
   }
   focusEdict(): void { if (!this.composer.hidden) { this.input.focus(); this.input.select() } }
-  clearEdict(): void { this.input.value = '' }
+  /** 诏令已受理：清空输入，收起上一次的报错 */
+  accepted(): void { this.input.value = ''; clearTimeout(this.noteTimer); this.note.hidden = true }
   setPace(p: Pace): void { for (const b of this.paceBox.children as HTMLCollectionOf<HTMLElement>) b.setAttribute('aria-pressed', String(b.dataset.p === p)) }
 
   // ———— 执行 ————
@@ -254,22 +260,21 @@ export class UI {
   running(on: boolean): void { this.runbar.hidden = !on; this.run.hidden = !on; if (!on) this.listing.hidden = true; this.phase(-1); this.paused(false) }
   paused(on: boolean): void { this.pauseBtn.textContent = on ? '继续' : '暂停'; this.root.classList.toggle('is-paused', on) }
   phase(p: number): void { this.drums.forEach((d, i) => d.classList.toggle('on', i === p)) }
-  instruction(i: InstrInfo | null): void {
-    this.instr.code.textContent = i ? i.text : '万旗齐动'
-    this.instr.gloss.textContent = i ? i.gloss : '人眼已跟不上单条军令，旗面显示的是真实的瞬时状态'
-    this.mark(i ? i.pc : -1)
+  instruction(i: InstrInfo | 'ready' | 'rush'): void {
+    const [code, gloss, pc] = i === 'ready' ? ['待令', '诏令已译成军令，填入内存各营', -1] : i === 'rush' ? ['万旗齐动', '人眼已跟不上单条军令，旗面显示的是真实的瞬时状态', -1] : [i.text, i.gloss, i.pc]
+    this.instr.code.textContent = code; this.instr.gloss.textContent = gloss
+    this.lines[this.pc]?.classList.remove('on'); this.pc = pc; this.lines[pc]?.classList.add('on'); this.reveal()
   }
   stats(s: Stats): void { this.nums.a.textContent = count(s.instructions); this.nums.b.textContent = count(s.flags); this.nums.c.textContent = count(s.meters / 1000) }
-  setListing(title: string, text: string): void {
-    this.lines = text.split('\n').map(l => h('code', '', l || ' '))
+  setListing(job: Pick<Job, 'title' | 'listing' | 'code'>): void {
+    const line = (l: string, tip = '') => { const e = h('code', '', l || ' '); e.title = tip; return e }
+    this.pc = -1; this.lines = job.code.map(i => line(`${hex(i.pc)}  ${i.text}`, i.gloss))
     const x = button('txt', '合上', '合上'); x.onclick = () => { this.listing.hidden = true }
-    this.listing.replaceChildren(h('div', 'listing-head', h('h3', '', title), x), h('div', 'listing-body', ...this.lines))
+    this.listing.replaceChildren(h('div', 'listing-head', h('h3', '', job.title), x), h('div', 'listing-body',
+      h('small', '', '诏令写成的程序'), ...job.listing.split('\n').map(l => line(l)), h('small', '', `译成 ${count(job.code.length)} 条军令`), ...this.lines))
   }
-  private mark(pc: number): void {
-    if (this.listing.hidden) return
-    const hex = pc.toString(16).padStart(4, '0')
-    for (const l of this.lines) { const on = pc >= 0 && l.textContent!.trimStart().toLowerCase().startsWith(hex); if (on !== l.classList.contains('on')) { l.classList.toggle('on', on); if (on) l.scrollIntoView({ block: 'nearest' }) } }
-  }
+  /** 军令全文打开时，让正在执行的一条留在视野里 */
+  private reveal(): void { if (!this.listing.hidden) this.lines[this.pc]?.scrollIntoView({ block: 'center' }) }
 
   /** 捷报：一幅立轴自上而下展开 */
   report(r: Report | null, again?: { name: string; run(): void }): void {

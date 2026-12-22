@@ -571,6 +571,8 @@ export interface AsmFunc { params: string[]; uses: number[]; code: string }
 
 interface Program {
   entry: number
+  /** 首段开头的军令条数，其后是常数与变量 */
+  codeWords: number
   segments: JobSegment[]
 }
 
@@ -729,5 +731,5 @@ export function compile(source: string, opt: CompileOptions): Program {
     if (d.length > Math.max(1, size)) throw new Error(`数组「${n}」放不下 ${d.length} 个字`)
     segments.push({ addr, data: Uint32Array.from(d) })
   }
-  return { entry: 0, segments }
+  return { entry: 0, codeWords: pc, segments }
 }

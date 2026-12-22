@@ -9,6 +9,7 @@ import { Game } from './game/game.ts'
 import { World, type Tier } from './game/world.ts'
 import { buildMonument } from './monument/index.ts'
 import { createMachine, type Chip, type Rasterize } from './sim/index.ts'
+import { fontReady } from './ui/font.ts'
 import { UI } from './ui/ui.ts'
 
 /** 按显卡与屏幕给出起始画质，之后由动态分辨率微调 */
@@ -57,7 +58,7 @@ async function boot(): Promise<void> {
     let men = 0, chipDone = 0
     const show = () => load.set(0.06 + men * 0.5 + chipDone * 0.16, men < 1 ? '雕刻兵俑' : '排布门电路')
     show()
-    const [chip, lib] = await Promise.all([buildChipInWorker().then(c => { chipDone = 1; show(); return c }), sculptAll((a, b) => { men = a / b; show() }), document.fonts.load('400 40px "Ma Shan Zheng"', '秦一号')])
+    const [chip, lib] = await Promise.all([buildChipInWorker().then(c => { chipDone = 1; show(); return c }), sculptAll((a, b) => { men = a / b; show() }), fontReady('400 40px "Ma Shan Zheng"', '秦一号')])
     const pause = () => new Promise(r => requestAnimationFrame(() => setTimeout(r)))
     load.set(0.76, '垒夯土高台'); await pause()
     const monument = buildMonument()
