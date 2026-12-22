@@ -9,6 +9,10 @@ const MAP: Record<string, string> = {
   KeyR: 'reset', KeyC: 'camera', F9: 'rear', KeyV: 'rear', Escape: 'pause', KeyP: 'pause',
 }
 
+/** 提示里显示的超频键。macOS 用 Ctrl 加方向键切换桌面，所以在 Mac 上改提示空格 */
+export const IS_MAC = /Mac/.test(navigator.platform) && navigator.maxTouchPoints < 2
+export const BOOST_KEY = IS_MAC ? '空格' : 'Ctrl'
+
 /** 键盘、手柄、触屏统一成一份 Controls */
 export class Input {
   private readonly held = new Set<string>()
@@ -36,6 +40,11 @@ export class Input {
     addEventListener('keyup', (e) => { const a = MAP[e.code]; if (a) this.held.delete(a) })
     // 按住 Ctrl 时误触 W 会关掉标签页，网页拦不住，只能让浏览器先问一句
     addEventListener('beforeunload', (e) => { if (this.capture) e.preventDefault() })
+    // 不支持键盘锁的浏览器里 Esc 会先退出全屏，这时一并暂停；用 F7 主动退出则不暂停
+    document.addEventListener('fullscreenchange', () => {
+      if (!document.fullscreenElement && !this.leaving && this.capture) this.onExitFullscreen?.()
+      this.leaving = false
+    })
     addEventListener('blur', () => { this.held.clear(); this.touch.clear() })
   }
 
@@ -54,12 +63,15 @@ export class Input {
     }
   }
 
+  onExitFullscreen: (() => void) | null = null
+  private leaving = false
+
   /** 全屏时锁定键盘，Ctrl+W 才会真正交给游戏（仅 Chromium 支持，其他浏览器忽略） */
   async toggleFullscreen() {
     const kb = (navigator as { keyboard?: { lock?: (k: string[]) => Promise<void>; unlock?: () => void } }).keyboard
-    if (document.fullscreenElement) { kb?.unlock?.(); await document.exitFullscreen(); return }
+    if (document.fullscreenElement) { this.leaving = true; kb?.unlock?.(); await document.exitFullscreen(); return }
     await document.documentElement.requestFullscreen()
-    await kb?.lock?.(['ControlLeft', 'ControlRight', 'KeyW', 'KeyA', 'KeyS', 'KeyD', 'KeyR', 'Space'])
+    await kb?.lock?.(['ControlLeft', 'ControlRight', 'KeyW', 'KeyA', 'KeyS', 'KeyD', 'KeyR', 'Space', 'Escape'])
   }
 
   take(a: string) { const h = this.pressed.has(a); this.pressed.delete(a); return h }

@@ -7,7 +7,7 @@ import { COUNT_BEATS, Race, type Entrant } from './game/race.ts'
 import { newFrame, Track } from './game/track.ts'
 import { TRACKS } from './game/tracks.ts'
 import { gateCharged, newControls, type Vehicle } from './game/vehicle.ts'
-import { Input } from './input.ts'
+import { BOOST_KEY, Input } from './input.ts'
 import { loadCars, type CarAssets } from './render/carmodel.ts'
 import { CarView, LEVEL_COLORS } from './render/carview.ts'
 import { Chase, VIEWS } from './render/chase.ts'
@@ -105,6 +105,7 @@ export class App {
     })
     document.body.classList.toggle('is-touch', this.input.isTouch)
     this.input.bindTouch(this.uiRoot.querySelector('#touch')!)
+    this.input.onExitFullscreen = () => this.pause()
     this.applyVolume()
     this.chase.allowShake = this.profile.shake && !matchMedia('(prefers-reduced-motion: reduce)').matches
 
@@ -300,6 +301,7 @@ export class App {
     this.actors = []
     if (this.ghostView) { this.world.scene.remove(this.ghostView.group); this.ghostView.dispose(); this.ghostView = null }
     this.ghostData = null
+    this.pipe.ghost.pos.w = 0
     this.race = null
     this.audio.stopSong()
     this.pipe.rush = 0; this.pipe.dim = 0
@@ -468,6 +470,7 @@ export class App {
     pipe.focus = chase.camera.position.distanceTo(c ? this.probeAt : this.showcase!.group.position)
     pipe.aperture = lerp(pipe.aperture, showing ? 0.016 : 0, damp(5, dt))
     pipe.dt = dt
+    pipe.frozen = this.state === 'paused'
     world.road.update(chase.camera)
     world.landmark.update(this.time, chase.camera.position)
     pipe.updateProbe(world.scene, this.probeAt)
@@ -614,7 +617,7 @@ export class App {
     const u = car.progress
     if (this.tipStage === 0 && u > 60) { this.ui.tip('过弯时按住 <kbd>Shift</kbd> 并打方向，开始漂移'); this.tipStage = 1 }
     if (this.tipStage === 1 && car.level > 0) { this.ui.tip('白环缩到圆圈上时松开 <kbd>Shift</kbd>'); this.tipStage = 2 }
-    if (this.tipStage === 2 && !car.drifting && car.level === 0 && car.energy >= 1) { this.ui.tip('电量满一格，按 <kbd>Ctrl</kbd> 超频'); this.tipStage = 3 }
+    if (this.tipStage === 2 && !car.drifting && car.level === 0 && car.energy >= 1) { this.ui.tip(`电量满一格，按 <kbd>${BOOST_KEY}</kbd> 超频`); this.tipStage = 3 }
     if (this.tipStage === 3 && car.overclocked) { this.ui.tip(null); this.tipStage = 4 }
   }
 
@@ -626,12 +629,16 @@ export class App {
     }
     const g = this.ghostData, view = this.ghostView
     if (!g || !view) return
+    const at = view.group.position.clone()
     const n = (g.length - 2) / 4, k = race.time / GHOST_STEP, i = Math.min(n - 2, Math.floor(k)), t = clamp(k - i, 0, 1), o = 2 + i * 4
     let dy = g[o + 7] - g[o + 3]
     if (dy > Math.PI) dy -= Math.PI * 2
     if (dy < -Math.PI) dy += Math.PI * 2
     view.pose(lerp(g[o], g[o + 4], t), lerp(g[o + 1], g[o + 5], t), lerp(g[o + 2], g[o + 6], t), g[o + 3] + dy * t)
     view.group.visible = view.group.position.distanceToSquared(c as unknown as THREE.Vector3) > 16
+    const { pos, vel } = this.pipe.ghost
+    vel.subVectors(view.group.position, at)
+    pos.set(view.group.position.x, view.group.position.y, view.group.position.z, view.group.visible ? 1 : 0)
   }
 
   /** 供自动化测试读取与驱动，不影响正常游玩 */

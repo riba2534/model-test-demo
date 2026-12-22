@@ -259,3 +259,14 @@ test('天穹螺旋的跃台能腾空并平稳落地', () => {
     assert.ok(!car.airborne && car.speed > 25)
   }
 })
+
+test('低空车流与穿环都避开所有路面的行车空间', () => {
+  for (const tr of tracks) {
+    const roof = tr.roof(26)
+    for (let i = 0; i < tr.n; i += 3) for (let j = 0; j < tr.n; j += 3) {
+      if (Math.hypot(tr.px[i] - tr.px[j], tr.pz[i] - tr.pz[j]) < 20) assert.ok(roof[i] + 16.5 - tr.py[j] > 8, `${tr.def.name} ${i} ${j}`)
+    }
+  }
+  assert.ok(tracks[1].ringBlocked(0.335, 25, 7), '匝道上方的环应被判为碰撞')
+  assert.ok([0.395, 0.425, 0.455, 0.485].filter((u) => !tracks[1].ringBlocked(u, 25, 7)).length >= 3)
+})

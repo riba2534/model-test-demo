@@ -51,6 +51,10 @@ export class Pipeline {
   readonly head = { pos: new THREE.Vector4(), dir: new THREE.Vector3(0, 0, 1) }
   /** 距上一帧的秒数，动态模糊按 1/60 秒快门归一 */
   dt = 1 / 60
+  /** 画面定格（暂停）时关掉动态模糊 */
+  frozen = false
+  /** 计时赛残影的位置（w 为 1 时有效）与本帧位移 */
+  readonly ghost = { pos: new THREE.Vector4(), vel: new THREE.Vector3() }
   private readonly viewProj = new THREE.Matrix4()
   private readonly prevProj = new THREE.Matrix4()
   private readonly invProj = new THREE.Matrix4()
@@ -86,7 +90,7 @@ export class Pipeline {
         tMap: { value: null }, tBloom: { value: null }, tCopy: { value: null }, tNoise: shared.uNoise, uTime: shared.uTime, uRush: { value: 0 },
         uDim: { value: 0 }, uAspect: { value: 1 }, uLens: { value: 0 }, uTint: shared.uFogLow,
         tGi: { value: null }, tStreak: { value: null }, tDepth: { value: null }, uInv: { value: this.invProj }, uPrev: { value: this.prevProj }, uZ: { value: new THREE.Vector2() },
-        uShutter: { value: 0 }, uCarPos: carUniforms.uCarPos, uCarVel: carUniforms.uCarVel, uCarCount: carUniforms.uCarCount,
+        uShutter: { value: 0 }, uCarPos: carUniforms.uCarPos, uCarVel: carUniforms.uCarVel, uCarCount: carUniforms.uCarCount, uGhost: { value: this.ghost.pos }, uGhostVel: { value: this.ghost.vel },
       }),
       gi: m(COMMON + GI, {
         ...shared, tDepth: { value: null }, uInv: { value: this.invProj }, uEye: { value: new THREE.Vector3() }, uPx: { value: new THREE.Vector2() }, uZ: { value: new THREE.Vector2() },
@@ -269,7 +273,7 @@ export class Pipeline {
     f.tStreak.value = this.streak[1].texture
     f.tDepth.value = depth
     f.uZ.value.set(near, far)
-    f.uShutter.value = cut ? 0 : 0.45 * Math.min(2, 1 / 60 / Math.max(this.dt, 1 / 240))
+    f.uShutter.value = cut || this.frozen ? 0 : 0.45 * Math.min(2, 1 / 60 / Math.max(this.dt, 1 / 240))
     f.tBloom.value = this.up[0].texture
     f.tCopy.value = this.copy.texture
     f.uRush.value = this.rush
@@ -410,7 +414,7 @@ void main() {
 
 const FINAL = LINEAR + /* glsl */ `
 varying vec2 vUv; uniform sampler2D tMap, tBloom, tCopy, tNoise; uniform float uTime, uRush, uDim, uAspect, uLens; uniform vec3 uTint;
-uniform sampler2D tGi, tStreak; uniform mat4 uInv, uPrev; uniform float uShutter; uniform vec4 uCarPos[${MAX_CARS}]; uniform vec3 uCarVel[${MAX_CARS}]; uniform int uCarCount;
+uniform sampler2D tGi, tStreak; uniform mat4 uInv, uPrev; uniform float uShutter; uniform vec4 uCarPos[${MAX_CARS}]; uniform vec3 uCarVel[${MAX_CARS}]; uniform int uCarCount; uniform vec4 uGhost; uniform vec3 uGhostVel;
 // ACES 拟合（Narkowicz / Hill 形式的常用近似），先转入 AP1 近似空间保住霓虹色相
 const mat3 IN = mat3(.59719, .07600, .02840, .35458, .90834, .13383, .04823, .01566, .83777);
 const mat3 OUT = mat3(1.60475, -.10208, -.00327, -.53108, 1.10813, -.07276, -.07367, -.00605, 1.07602);
@@ -446,6 +450,8 @@ void main() {
   vec4 wp = uInv * vec4(uv * 2.0 - 1.0, raw * 2.0 - 1.0, 1.0); wp /= wp.w;
   vec3 was = wp.xyz;
   for (int i = 0; i < ${MAX_CARS}; i++) { if (i >= uCarCount) break; vec3 e = wp.xyz - uCarPos[i].xyz - vec3(0.0, .62, 0.0); if (dot(e.xz, e.xz) < 6.6 && abs(e.y) < .62) { was -= uCarVel[i]; break; } }
+  vec3 gd = wp.xyz - uGhost.xyz - vec3(0.0, .62, 0.0);
+  if (uGhost.w > .5 && dot(gd.xz, gd.xz) < 6.6 && abs(gd.y) < .62) was = wp.xyz - uGhostVel;
   vec4 pp = uPrev * vec4(was, 1.0);
   vec2 vel = (uv - (pp.xy / pp.w * .5 + .5)) * uShutter;
   vel -= q * uRush * smoothstep(.02, .42, r2) * near * -.028;

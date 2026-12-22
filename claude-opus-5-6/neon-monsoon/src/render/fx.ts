@@ -177,6 +177,7 @@ class Skyway {
   readonly mesh: THREE.InstancedMesh
   private readonly cars: { s: number; t: number; h: number; v: number; y: number }[] = []
   private readonly track: Track
+  private readonly roof: Float32Array
   private readonly f = newFrame()
   private readonly m = new THREE.Matrix4()
   private readonly q = new THREE.Quaternion()
@@ -186,6 +187,7 @@ class Skyway {
 
   constructor(track: Track, n: number) {
     this.track = track
+    this.roof = track.roof(26)
     const r = rng(track.def.seed + 31), k = new Kit()
     const paint = { color: '#ffffff', rough: 0.16, metal: 0.55, tint: true }, dark = { color: '#101218', rough: 0.2 }
     k.add(new THREE.SphereGeometry(1, 20, 12), paint, 0, 0, 0, 0, 0, 0, [1.05, 0.42, 2.5]).add(new THREE.SphereGeometry(1, 16, 10), dark, 0, 0.3, 0.2, 0, 0, 0, [0.78, 0.44, 1.3])
@@ -214,7 +216,7 @@ class Skyway {
     this.cars.forEach((c, i) => {
       c.s = track.wrap(c.s + c.v * dt)
       track.frame(c.s, f)
-      const want = f.y + c.h + Math.sin(time * 0.8 + i) * 0.35
+      const want = track.at(this.roof, c.s) + c.h + Math.sin(time * 0.8 + i) * 0.35
       c.y = c.y < 0 ? want : lerp(c.y, want, damp(1.5, dt))
       const h = Math.hypot(f.rx, f.rz), d = Math.sign(c.v)
       this.e.set(-(want - c.y) * 0.04, Math.atan2(f.tx * d, f.tz * d), f.curv * c.v * 1.4, 'YXZ')

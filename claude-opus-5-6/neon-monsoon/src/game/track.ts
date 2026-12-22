@@ -111,6 +111,30 @@ export class Track {
     this.solveLine()
   }
 
+  /** 每个采样点附近最高的路面高度（含上层匝道），前后抹平，供低空车流避让。reach 为水平范围（米） */
+  roof(reach: number) {
+    const { n } = this, top = new Float32Array(n), out = new Float32Array(n)
+    for (let i = 0; i < n; i++) {
+      top[i] = this.py[i]
+      for (let j = 0; j < n; j += 3) if (this.py[j] > top[i] && Math.hypot(this.px[j] - this.px[i], this.pz[j] - this.pz[i]) < reach) top[i] = this.py[j]
+    }
+    for (let i = 0; i < n; i++) { let m = 0; for (let k = -40; k <= 40; k += 2) m = Math.max(m, top[mod(i + k, n)]); out[i] = m }
+    smoothLoop(out, 18, 2)
+    return out
+  }
+
+  /** 立在 u 处、圆心高出路面 lift 米、半径 r 的竖环，会不会压到别的路段的行车空间 */
+  ringBlocked(u: number, r: number, lift: number) {
+    const c = Math.round(u * this.n) % this.n, h = Math.hypot(this.tx[c], this.tz[c])
+    for (let i = 0; i < this.n; i++) {
+      const dx = this.px[i] - this.px[c], dz = this.pz[i] - this.pz[c]
+      if (Math.abs(this.delta(c * this.ds, i * this.ds)) < 60 || Math.abs(dx * this.tx[c] + dz * this.tz[c]) / h > this.half[i] + 3) continue
+      const x = (dx * this.tz[c] - dz * this.tx[c]) / h, y = this.py[i] - this.py[c] - lift, w = this.half[i] + 1
+      for (let a = -w; a <= w; a += 1.5) for (let b = 0; b <= 6; b += 1.5) if (Math.abs(Math.hypot(x + a, y + b) - r) < 3.2) return true
+    }
+    return false
+  }
+
   private measureCurvature(x: ArrayLike<number>, z: ArrayLike<number>, out: Float32Array, k: number) {
     const n = this.n
     for (let i = 0; i < n; i++) {

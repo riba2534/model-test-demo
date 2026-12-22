@@ -1,3 +1,4 @@
+import { IS_MAC } from '../input.ts'
 import { CARS, PAINTS } from '../game/cars.ts'
 import { formatTime } from '../game/math.ts'
 import type { Difficulty, Mode, Race } from '../game/race.ts'
@@ -108,7 +109,7 @@ export class Ui {
   <div class="acts"><button class="pri" data-close>完成</button></div></div></section>
 <section id="help" class="screen sheet"><div class="hit"><h2>玩法</h2>
   <ul class="how"><li><b>漂移蓄电</b>　过弯时按住漂移并打方向，底盘灯会从青、品红变到金，共三档。</li><li><b>踩拍松手</b>　屏幕下方的白环缩到圆圈上就是鼓点。踩着鼓点松开漂移，推力更大，还能连击。</li><li><b>超频</b>　漂移、尾流、腾空都会充能，满一格就能超频冲刺，最多存三格。</li><li><b>雨夜路面</b>　压过积水会更滑，但蓄电快六成。风暴门带电时穿过，直接得一格。</li></ul>
-  <div class="keys"><span><kbd>↑</kbd><kbd>↓</kbd></span><span>油门、刹车</span><span><kbd>←</kbd><kbd>→</kbd></span><span>转向</span><span><kbd>Shift</kbd> 加方向</span><span>漂移</span><span><kbd>Ctrl</kbd> 或 <kbd>空格</kbd></span><span>超频</span><span><kbd>R</kbd> <kbd>F9</kbd></span><span>复位、后视</span><span><kbd>C</kbd> <kbd>F7</kbd> <kbd>Esc</kbd></span><span>切换视角、全屏、暂停</span><p>也可以用 <kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> 驾驶，这时请按空格超频：<kbd>Ctrl</kbd><kbd>W</kbd> 会被浏览器当成关闭标签页。</p></div>
+  <div class="keys"><span><kbd>↑</kbd><kbd>↓</kbd></span><span>油门、刹车</span><span><kbd>←</kbd><kbd>→</kbd></span><span>转向</span><span><kbd>Shift</kbd> 加方向</span><span>漂移</span><span>${IS_MAC ? '<kbd>空格</kbd>' : '<kbd>Ctrl</kbd> 或 <kbd>空格</kbd>'}</span><span>超频</span><span><kbd>R</kbd> <kbd>F9</kbd></span><span>复位、后视</span><span><kbd>C</kbd> <kbd>F7</kbd> <kbd>Esc</kbd></span><span>切换视角、全屏、暂停</span><p>${IS_MAC ? '也可以用 <kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> 驾驶。Mac 上 <kbd>Ctrl</kbd> 加方向键会切换桌面，所以超频用空格。' : '也可以用 <kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> 驾驶，这时请按空格超频：<kbd>Ctrl</kbd><kbd>W</kbd> 会被浏览器当成关闭标签页。'}</p></div>
   <div class="acts"><button class="pri" data-close>知道了</button></div></div></section>`
   }
 

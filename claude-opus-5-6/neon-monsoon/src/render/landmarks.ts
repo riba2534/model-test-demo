@@ -191,7 +191,7 @@ function spire(track: Track): Site {
         m.position.set(X, y, Z)
         return m
       })
-      const arch = arches(st, track, [0.335, 0.365, 0.395, 0.425, 0.455, 0.485])
+      const arch = arches(st, track, [0.335, 0.365, 0.395, 0.425, 0.455, 0.485, 0.515])
       return st.done((t) => { rings.forEach((m, i) => { m.rotation.y = t * (i % 2 ? -0.14 : 0.1) * (1 + i * 0.2); m.rotation.x = Math.sin(t * 0.2 + i) * 0.06 }); arch(t) })
     },
   }
@@ -210,6 +210,8 @@ function arches(st: Stage, track: Track, at: number[]) {
   const tube = new THREE.TorusGeometry(R - 1.35, 0.2, 6, 96)
   st.trash.push(glow, g, tube)
   for (const u of at) {
+    // 匝道上下叠着，环底可能伸进下层路面，碰到就不立
+    if (track.ringBlocked(u, R, 7)) continue
     track.frame(u * track.length, f)
     const o = new THREE.Group()
     o.position.set(f.x, f.y + 7, f.z); o.rotation.y = Math.atan2(f.tx, f.tz)
