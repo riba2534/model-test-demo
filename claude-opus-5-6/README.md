@@ -2,11 +2,12 @@
 
 - 生成日期：2026-12-22
 - API 模型 ID：`claude-opus-5-6`
-- Demo 数：1
+- Demo 数：2
 
 | Demo | 目录 | 类型 | 技术栈 | 在线地址 |
 | --- | --- | --- | --- | --- |
 | 霓虹季风 · NEON MONSOON | [neon-monsoon/](./neon-monsoon/) | 3D 赛博朋克漂移竞速游戏 | Three.js + TypeScript + Vite + Web Audio | <https://claude-opus-5-6-neon-monsoon.riba2534.cn/> |
+| 秦一号 · QIN ONE | [qin-one/](./qin-one/) | 《三体》人列计算机，3D 互动演示游戏（非官方同人） | Three.js + TypeScript + Vite + Web Audio | <https://claude-opus-5-6-qin-one.riba2534.cn/> |
 
 ## 霓虹季风 · NEON MONSOON
 
@@ -14,3 +15,10 @@
 
 - 在线体验：<https://claude-opus-5-6-neon-monsoon.riba2534.cn/>（备用：<https://claude-opus-5-6-neon-monsoon.pages.dev/>）
 - 说明文档：[neon-monsoon/README.md](./neon-monsoon/README.md)
+
+## 秦一号 · QIN ONE
+
+还原刘慈欣《三体》里秦始皇的人列计算机，非官方同人作品。玩家写下诏令，看它经信号官、旗手、合唱队和战鼓传进阵中，由 6,699 道门组成的真实电路一拍一拍算出来，结果显示在士兵举旗拼成的画面上。五章剧情从三名士兵成一道门讲到三日连珠，也可以直接自由下诏：算式、圆周率、质数、排序、生命游戏、曼德博集、三体推演。
+
+- 在线体验：<https://claude-opus-5-6-qin-one.riba2534.cn/>（备用：<https://claude-opus-5-6-qin-one.pages.dev/>）
+- 说明文档：[qin-one/README.md](./qin-one/README.md)

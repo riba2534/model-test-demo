@@ -14,7 +14,7 @@
 
 <p align="center">
   <img src="https://img.shields.io/badge/Models-7-4F46E5?style=for-the-badge" alt="7 Models" />
-  <img src="https://img.shields.io/badge/Demos-17-0EA5E9?style=for-the-badge" alt="17 Demos" />
+  <img src="https://img.shields.io/badge/Demos-18-0EA5E9?style=for-the-badge" alt="18 Demos" />
   <img src="https://img.shields.io/badge/Three.js-WebGL-000000?style=for-the-badge&logo=three.js&logoColor=white" alt="Three.js WebGL" />
   <img src="https://img.shields.io/badge/TypeScript-strict-3178C6?style=for-the-badge&logo=typescript&logoColor=white" alt="TypeScript" />
   <a href="https://github.com/riba2534/model-test-demo/stargazers"><img src="https://img.shields.io/github/stars/riba2534/model-test-demo?style=for-the-badge&color=f5a623" alt="GitHub Stars" /></a>
@@ -50,7 +50,7 @@
 | **Claude Opus 5.5** | 2026-09-23 | 3 | 鹈鹕骑自行车、穿越火线、QQ 飞车 | [claude-opus-5-5/](./claude-opus-5-5/) |
 | **Claude Fable 5.2** | 2026-11-12 | 2 | 豆包炫舞、豆包单车大作战 | [claude-fable-5-2/](./claude-fable-5-2/) |
 | **DeepSeek-V4.1-Flash-1214** | 2026-12-14 | 1 | 3D 装甲对战游戏 | [deepseek-v4-1-flash-1214/](./deepseek-v4-1-flash-1214/) |
-| **Claude Opus 5.6** | 2026-12-22 | 1 | 3D 赛博朋克漂移竞速 | [claude-opus-5-6/](./claude-opus-5-6/) |
+| **Claude Opus 5.6** | 2026-12-22 | 2 | 3D 赛博朋克漂移竞速、《三体》人列计算机 | [claude-opus-5-6/](./claude-opus-5-6/) |
 
 ## Demo 一览
 
@@ -114,11 +114,12 @@
 
 ### Claude Opus 5.6
 
-> 1 个 demo · 2026-12-22 生成 · 详见 [claude-opus-5-6/README.md](./claude-opus-5-6/README.md)
+> 2 个 demo · 2026-12-22 生成 · 详见 [claude-opus-5-6/README.md](./claude-opus-5-6/README.md)
 
 | Demo | 类型 | 技术栈 | 在线体验 | 源码 |
 | --- | --- | --- | --- | --- |
 | **霓虹季风 · NEON MONSOON** | 原创 3D 漂移竞速游戏 | Three.js + TypeScript + Vite + Web Audio | [claude-opus-5-6-neon-monsoon.riba2534.cn](https://claude-opus-5-6-neon-monsoon.riba2534.cn/) | [neon-monsoon/](./claude-opus-5-6/neon-monsoon/) |
+| **秦一号 · QIN ONE** | 《三体》人列计算机，3D 互动演示游戏（非官方同人） | Three.js + TypeScript + Vite + Web Audio | [claude-opus-5-6-qin-one.riba2534.cn](https://claude-opus-5-6-qin-one.riba2534.cn/) | [qin-one/](./claude-opus-5-6/qin-one/) |
 
 ## 目录结构
 
@@ -152,7 +153,8 @@ model-test-demo/
 │   └── iron-front/           # IRON FRONT · 钢铁前线
 └── claude-opus-5-6/
     ├── README.md
-    └── neon-monsoon/         # 霓虹季风 · NEON MONSOON
+    ├── neon-monsoon/         # 霓虹季风 · NEON MONSOON
+    └── qin-one/              # 秦一号 · QIN ONE
 ```
 
 ## 新增模型
