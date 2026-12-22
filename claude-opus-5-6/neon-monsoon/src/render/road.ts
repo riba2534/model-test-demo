@@ -12,6 +12,8 @@ export const carUniforms = {
   /** xy = 前向 xz；z = 刹车；w = 推进 */
   uCarDir: { value: Array.from({ length: MAX_CARS }, () => new THREE.Vector4(0, 1, 0, 0)) },
   uCarGlow: { value: Array.from({ length: MAX_CARS }, () => new THREE.Color(0, 0, 0)) },
+  /** 上一帧到这一帧的位移，动态模糊用来让车身保持清晰 */
+  uCarVel: { value: Array.from({ length: MAX_CARS }, () => new THREE.Vector3()) },
   uCarCount: { value: 0 },
 }
 
@@ -65,7 +67,7 @@ void main() {
 }`
 
 /** 湿面通用：屏幕空间反射，落空时退回环境探针 */
-const REFLECT = /* glsl */ `
+export const REFLECT = /* glsl */ `
 uniform mat4 uProj;
 vec3 sceneAt(vec2 uv, float lod) {
   // 纵向多取几点，得到湿地面特有的竖向拉丝
@@ -163,7 +165,7 @@ void main() {
   float rut = exp(-pow((abs(abs(t) - 3.6) - .85) * 1.7, 2.0));
   float film = sat(uRain * .74 + rut * .3 + (big.r - .5) * 1.1) * (1.0 - dry * .3);
 
-  float tone = mix(.03, .058, a1.b) * mix(.75, 1.2, a2.b) * mix(.75, 1.25, big.r);
+  float tone = mix(.022, .046, a1.b) * mix(.75, 1.2, a2.b) * mix(.75, 1.25, big.r);
   vec3 alb = vec3(tone) * vec3(.96, 1.0, 1.06);
   // 补丁与接缝
   float seam = aa(abs(abs(t) - 3.62), fwidth(t) + .02) * .5 + aa(abs(fract(s / 24.0) - .5) * 24.0, fwidth(s) + .03) * .35;
@@ -184,12 +186,12 @@ void main() {
   vec2 rip = ripples(vW.xz) * mix(.10, .24, pud) * (1.0 - dry) / (1.0 + dist * .06);
   vec2 wave = (texture2D(uNoise, vW.xz * .06 + uTime * .018).ra - texture2D(uNoise, vW.xz * .06 - uTime * .014).ar) * .035 * pud;
   vec3 n = normalize(N + T * (nx.y + rip.y + wave.y) + B * (nx.x + rip.x + wave.x));
-  float rough = mix(mix(.52, .2, film) * mix(1.12, .9, a1.a), .03, pud);
+  float rough = mix(mix(.5, .13, film) * mix(1.12, .9, a1.a), .03, pud);
 
   vec3 amb = ambient(vW, N) * (1.0 - dry * .3);
   vec3 col = alb * amb * 2.2;
   float NoV = sat(dot(n, V)), F = .03 + .97 * pow(1.0 - NoV, 5.0);
-  F = max(F, .055 * film) * mix(.42, 1.0, max(film, pud));
+  F = max(F, .095 * film) * mix(.42, 1.0, max(film, pud));
 
   // 车：遮蔽、底盘灯、车头灯、尾灯
   float occ = 1.0; vec3 add = vec3(0.0);
@@ -325,7 +327,10 @@ export class RoadView {
   private readonly wetMats: THREE.ShaderMaterial[] = []
   private readonly disposables: { dispose(): void }[] = []
 
+  private ssr: number
+
   constructor(track: Track, tex: Baked, ssrSteps: number) {
+    this.ssr = ssrSteps
     const theme = track.def.theme
     const L = track.length
     const tun = [0, 1].map((i) => {
@@ -446,9 +451,20 @@ export class RoadView {
     this.disposables.push(g)
   }
 
+  /** 给地标用的水面：与路面共用反射代码，随画质一起切换反射步数。返回材质与几何的释放句柄 */
+  addWet(g: THREE.BufferGeometry, fragment: string, group: THREE.Group) {
+    const m = material({ vertex: VERT, fragment, uniforms: { uProj: this.proj }, defines: { SSR_STEPS: this.ssr } })
+    this.wetMats.push(m)
+    const mesh = new THREE.Mesh(g, m)
+    mesh.layers.set(LAYER.wet)
+    group.add(mesh)
+    return { dispose: () => { g.dispose(); m.dispose() } }
+  }
+
   update(camera: THREE.PerspectiveCamera) { this.proj.value.copy(camera.projectionMatrix) }
 
   setSsr(steps: number) {
+    this.ssr = steps
     for (const m of this.wetMats) { m.defines.SSR_STEPS = steps; m.needsUpdate = true }
   }
 

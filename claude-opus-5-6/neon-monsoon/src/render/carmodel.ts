@@ -356,6 +356,8 @@ export async function loadCars(onStep: () => void): Promise<CarAssets[]> {
 export function carMaterial(a: CarAssets, transparent = false) {
   return material({
     vertex: PAINT_VERT, fragment: PAINT_FRAG, side: THREE.DoubleSide, transparent,
+    // 残影也写深度，动态模糊才能认出它的像素
+    depthWrite: true,
     uniforms: {
       tMask: { value: a.mask }, tGlow: { value: a.glow }, uBase: { value: new THREE.Color() }, uFlake: { value: new THREE.Color() }, uGlow: { value: new THREE.Color() },
       uBrake: { value: 0 }, uBoost: { value: 0 }, uCharge: { value: 0 }, uChargeColor: { value: new THREE.Color() }, uWet: { value: 1 }, uAlpha: { value: 1 },

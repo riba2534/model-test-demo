@@ -12,6 +12,10 @@ export const LEVEL_COLORS = ['#ffffff', '#38e1ff', '#ff3fa4', '#ffc93a'].map((c)
 
 const flameGeo = new THREE.CylinderGeometry(0.012, 0.075, 1, 18, 10, true).rotateX(-Math.PI / 2).translate(0, 0, -0.5)
 
+/** 喷口外的光斑：一张始终朝向镜头的圆片 */
+const flareGeo = new THREE.PlaneGeometry(1, 1)
+flareGeo.boundingSphere = new THREE.Sphere(new THREE.Vector3(), 2)
+
 /** 一台车的显示：车身、四轮、尾焰与姿态 */
 export class CarView {
   readonly group = new THREE.Group()
@@ -21,6 +25,9 @@ export class CarView {
   private readonly mat: THREE.ShaderMaterial
   private readonly flames: THREE.Mesh[] = []
   private readonly flameMat: THREE.ShaderMaterial
+  /** 外焰与光斑，和内焰共用 uniform */
+  private readonly plumeMat: THREE.ShaderMaterial
+  private readonly flareMat: THREE.ShaderMaterial
   private readonly lod: THREE.Mesh[]
   readonly glow = new THREE.Color()
   readonly shapeIndex: number
@@ -33,6 +40,8 @@ export class CarView {
   private readonly f = newFrame()
   /** 尾灯在世界中的位置，供光轨取用 */
   readonly tails = [new THREE.Vector3(), new THREE.Vector3()]
+  /** 后轮接地点，供地面光痕取用 */
+  readonly contacts = [new THREE.Vector3(), new THREE.Vector3()]
 
   constructor(assets: CarAssets[], spec: number, paint: number, ghost = false) {
     const a = assets[spec], c = SHAPES[spec]
@@ -60,14 +69,27 @@ export class CarView {
       vertex: `varying vec3 vP; varying vec3 vN2, vV2; uniform float uPower; void main() { vP = position; vec3 p = position; p.xy *= 1.0 + sin(p.z * 26.0 + uTime * 90.0) * .1 * -p.z; p.z *= uPower * (1.0 + .12 * sin(uTime * 77.0)); vec4 m = modelViewMatrix * vec4(p, 1.0); vN2 = normalMatrix * normal; vV2 = -m.xyz; gl_Position = projectionMatrix * m; }`,
       fragment: `varying vec3 vP, vN2, vV2; uniform float uPower; uniform vec3 uTint; void main() { float t = -vP.z; float rim = abs(dot(normalize(vN2), normalize(vV2))); float core = pow(rim, 1.6); float dia = .7 + .3 * sin(t * 30.0 - uTime * 60.0); vec3 c = mix(vec3(1.0), uTint, smoothstep(0.0, .35, t)) * (1.0 - t) * (1.0 - t) * core * dia * 7.0; gl_FragColor = vec4(c * smoothstep(.02, .2, uPower), 1.0); }`,
     })
+    this.plumeMat = material({
+      additive: true, side: THREE.DoubleSide, uniforms: this.flameMat.uniforms,
+      vertex: `varying vec3 vP, vN2, vV2; uniform float uPower; void main() { vP = position; vec3 p = position; float t = -p.z; p.xy *= 1.5 + t * 3.4 + .35 * sin(t * 9.0 - uTime * 50.0 + p.x * 60.0) * t; p.z *= uPower * 1.75; vec4 m = modelViewMatrix * vec4(p, 1.0); vN2 = normalMatrix * vec3(normal.xy, 0.0); vV2 = -m.xyz; gl_Position = projectionMatrix * m; }`,
+      fragment: `varying vec3 vP, vN2, vV2; uniform float uPower; uniform vec3 uTint; void main() { float t = -vP.z, r = abs(dot(normalize(vN2), normalize(vV2))); float n = texture2D(uNoise, vec2(atan(vP.x, vP.y) * .16, t * .7 - uTime * 2.6)).r; gl_FragColor = vec4(uTint * pow(r, 2.2) * pow(sat(1.0 - t), 1.6) * smoothstep(.0, .12, t) * smoothstep(.25, .75, n) * 1.5 * smoothstep(.1, .6, uPower), 1.0); }`,
+    })
+    this.flareMat = material({
+      additive: true, uniforms: this.flameMat.uniforms,
+      vertex: `varying vec2 vQ; uniform float uPower; void main() { vQ = position.xy * 2.0; vec4 m = modelViewMatrix * vec4(0.0, 0.0, -.06, 1.0); m.xy += position.xy * (.45 + uPower * .75); m.z += .12; gl_Position = projectionMatrix * m; }`,
+      fragment: `varying vec2 vQ; uniform float uPower; uniform vec3 uTint; void main() { float r = length(vQ), g = pow(sat(1.0 - r), 3.0), s = sat(1.0 - abs(vQ.y) * 26.0) * pow(sat(1.0 - abs(vQ.x)), 3.0); gl_FragColor = vec4((uTint * g * 1.5 + mix(uTint, vec3(1.0), .6) * (pow(g, 4.0) * 3.0 + s * .8)) * uPower * (.85 + .15 * sin(uTime * 63.0)), 1.0); }`,
+    })
     const tail = c.side.reduce((m, p) => Math.min(m, p[0]), 9)
     for (const [x, y] of c.exhaust) for (const s of x ? [-1, 1] : [1]) {
-      const m = new THREE.Mesh(flameGeo, this.flameMat)
-      m.position.set(x * s, y, tail + 0.05)
-      m.layers.set(LAYER.fx)
-      m.visible = false
-      this.chassis.add(m)
-      this.flames.push(m)
+      for (const [g, mt] of [[flameGeo, this.flameMat], [flameGeo, this.plumeMat], [flareGeo, this.flareMat]] as const) {
+        const m = new THREE.Mesh(g, mt)
+        m.position.set(x * s, y, tail + 0.05)
+        m.layers.set(LAYER.fx)
+        m.visible = false
+        m.renderOrder = 11
+        this.chassis.add(m)
+        this.flames.push(m)
+      }
     }
   }
 
@@ -138,6 +160,7 @@ export class CarView {
     const tz = c.side.reduce((m, q) => Math.min(m, q[0]), 9)
     this.tails[0].set(-0.72, 0.72, tz).applyMatrix4(this.group.matrixWorld)
     this.tails[1].set(0.72, 0.72, tz).applyMatrix4(this.group.matrixWorld)
+    for (const i of [0, 1]) this.contacts[i].set((i ? 1 : -1) * c.trackW, 0.035, c.rear).applyMatrix4(this.group.matrixWorld)
   }
 
   /** 菜单里原地待机：轻微怠速抖动 */
@@ -151,5 +174,5 @@ export class CarView {
 
   land(force: number) { this.heave = -Math.min(0.09, force * 0.008) }
 
-  dispose() { this.mat.dispose(); this.flameMat.dispose() }
+  dispose() { for (const m of [this.mat, this.flameMat, this.plumeMat, this.flareMat]) m.dispose() }
 }

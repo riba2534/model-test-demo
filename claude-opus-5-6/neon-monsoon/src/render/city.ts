@@ -3,9 +3,12 @@ import { rng } from '../game/math.ts'
 import { newFrame, type Track } from '../game/track.ts'
 import { LAYER, LightMap, material, shared } from './shared.ts'
 import { drawAtlas, HORIZONTAL, POSTER, signColor, VERTICAL, type SignRect } from './signs.ts'
+import { kitMaterial } from './kit.ts'
+import type { Site } from './landmarks.ts'
 import type { Baked } from './textures.ts'
+import { FLAT_TOP, towerGeometry, TOWER_SHAPES, type TowerShape } from './towers.ts'
+import { propKinds } from './props.ts'
 
-const CELL = 180
 /** 路灯间距，左右交替；车漆的灯光倒影按同一间距计算 */
 export const LAMP_GAP = 34
 const UP = new THREE.Vector3(0, 1, 0)
@@ -18,9 +21,10 @@ class Batch {
   private readonly geo: THREE.BufferGeometry
   readonly mat: THREE.Material
   private readonly layer: number
-  constructor(geo: THREE.BufferGeometry, mat: THREE.Material, layer: number) { this.geo = geo; this.mat = mat; this.layer = layer }
+  private readonly cell: number
+  constructor(geo: THREE.BufferGeometry, mat: THREE.Material, layer: number, cell = 180) { this.geo = geo; this.mat = mat; this.layer = layer; this.cell = cell }
   add(m: THREE.Matrix4, a: Item['a'], b: Item['b'] = [0, 0, 0, 0]) {
-    const k = `${Math.floor(m.elements[12] / CELL)},${Math.floor(m.elements[14] / CELL)}`
+    const k = `${Math.floor(m.elements[12] / this.cell)},${Math.floor(m.elements[14] / this.cell)}`
     let list = this.cells.get(k)
     if (!list) this.cells.set(k, (list = []))
     list.push({ m: m.clone(), a, b })
@@ -58,21 +62,36 @@ void main() {
   gl_Position = projectionMatrix * viewMatrix * w;
 }`
 
+/** 楼面顶点：把世界坐标换算成面内坐标与面内视线，轮廓是方是圆、有没有扭转都一样处理 */
+const FACADE_VERT = /* glsl */ `
+attribute vec4 aA, aB, aFace;
+varying vec3 vW, vR, vT; varying vec2 vP; flat varying vec3 vS; flat varying vec4 vA, vB; flat varying vec2 vF; varying float vWid;
+void main() {
+  vA = aA; vB = aB; vF = aFace.zw;
+  mat3 m = mat3(instanceMatrix);
+  vS = vec3(length(m[0]), length(m[1]), length(m[2]));
+  vec3 t = m * vec3(aFace.x, 0.0, aFace.y);
+  vWid = length(t); vT = t / vWid;
+  vP = vec2(uv.x * vWid, uv.y * vS.y);
+  vec4 w = instanceMatrix * vec4(position, 1.0); vW = w.xyz;
+  vec3 d = w.xyz - cameraPosition, N = cross(vT, vec3(0.0, 1.0, 0.0));
+  vR = vec3(dot(d, vT), d.y, -dot(d, N));
+  gl_Position = projectionMatrix * viewMatrix * w;
+}`
+
 /** 楼面：窗格 + 室内视差（在虚拟房间里做射线求交），远处按像素密度淡出成平均亮度 */
 const FACADE_FRAG = /* glsl */ `
-varying vec3 vW, vL, vVo; varying vec2 vUv; flat varying vec3 vN, vS; flat varying vec4 vA, vB;
+varying vec3 vW, vR, vT; varying vec2 vP; flat varying vec3 vS; flat varying vec4 vA, vB; flat varying vec2 vF; varying float vWid;
 uniform sampler2D tPanel; uniform float uWarm;
 // aA: 种子, 样式, 亮窗率, 底高  aB: 霓虹色 rgb, 描边强度
 void main() {
   float seed = vA.x, style = vA.y;
-  vec3 n = vN;
-  bool side = abs(n.x) > .5, top = abs(n.y) > .5;
-  vec2 p = side ? vec2(vL.z * sign(n.x), vL.y) : vec2(-vL.x * sign(n.z), vL.y);
-  p.y += vS.y * .5; p.x += (side ? vS.z : vS.x) * .5;
-  float width = side ? vS.z : vS.x;
+  bool top = vF.x < -.5;
+  vec2 p = top ? vW.xz : vP;
+  float width = vWid;
   vec3 V = normalize(cameraPosition - vW);
   vec4 tx = texture2D(tPanel, p * .09 + seed), tx2 = texture2D(tPanel, p * .021 + seed * 3.1);
-  float fid = side ? sign(n.x) * 3.0 : sign(n.z) * 7.0;
+  float fid = vF.x * 3.7;
 
   vec2 cell = style < .5 ? vec2(3.4, 3.2) : style < 1.5 ? vec2(2.6, 3.8) : style < 2.5 ? vec2(1.7, 4.4) : vec2(5.2, 4.6);
   cell.x = width / max(1.0, floor(width / cell.x + .5));
@@ -92,7 +111,7 @@ void main() {
   float power = on * mix(.35, 1.5, fract(r1 * 17.0)) * (r1 > .985 ? .6 + .4 * step(.2, fract(uTime * 3.0 + r2 * 9.0)) : 1.0);
 
   // 室内视差
-  vec3 ray = side ? vec3(vVo.z * sign(n.x), vVo.y, -vVo.x * sign(n.x)) : vec3(-vVo.x * sign(n.z), vVo.y, -vVo.z * sign(n.z));
+  vec3 ray = vR;
   ray.z = max(ray.z, .05);
   ray = normalize(ray);
   vec3 sz = vec3(cell, 4.5), o = vec3(f * cell, 0.0);
@@ -118,15 +137,14 @@ void main() {
   base *= .7 + .6 * hash11(seed * 7.7);
   float ledge = smoothstep(.06, .0, f.y) * (style < 1.0 ? 1.0 : .4), rib = smoothstep(.05, .0, min(f.x, 1.0 - f.x)) * step(style, 1.5);
   vec3 alb = base * (1.0 - tx.a * .55) * (.75 + .5 * tx2.b) * (1.0 + (ledge + rib) * .5) ;
-  vec3 bump = vec3((tx.rg - .5) * .5, 0.0);
-  vec3 N = normalize(side ? n + vec3(0.0, bump.y, bump.x) : n + vec3(bump.x, bump.y, 0.0));
+  vec3 bump = vT * (tx.r - .5) * .5 + vec3(0.0, (tx.g - .5) * .5, 0.0);
   vec3 wn = normalize(cross(dFdx(vW), dFdy(vW)));
   if (dot(wn, V) < 0.0) wn = -wn;
   float ground = exp(-max(0.0, p.y + vA.w) * .05);
   vec3 col = alb * ambient(vW, wn) * (1.9 + ground * 1.2);
   // 逐层排水的亮湿痕
   float NoV = sat(dot(wn, V)), F = .04 + .96 * pow(1.0 - NoV, 5.0);
-  vec3 R = reflect(-V, normalize(wn + (N - n) * .25));
+  vec3 R = reflect(-V, normalize(wn + bump * .25));
   float glassy = mix(.5, .06, win * (1.0 - far));
   vec3 env = probe(R, glassy) * mix(.35, 1.0, win);
   col = mix(col, vec3(.004), win * (1.0 - far));
@@ -195,10 +213,17 @@ void main() {
     float bay = abs(fract(p.x / (width / max(1.0, floor(width / 11.0)))) - .5);
     float v = smoothstep(.02 + fwidth(p.x) * .05, .008, .5 - bay);
     float seg = .55 + .45 * sin(p.y * .16 - uTime * 1.6 + seed * 20.0);
-    col += vB.rgb * v * seg * vB.w * 1.6 * (1.0 + uBeat * .6);
+    col += vB.rgb * v * seg * vB.w * 1.6 * (1.0 + uBeat * .6) * vF.y * (top ? 0.0 : 1.0);
+  }
+  // 部分塔楼隔几层亮一圈避难层灯环，灯光自下而上流动
+  float bandOn = step(.62, hash11(seed * 13.7)) * step(.5, style) * step(style, 2.5) * step(40.0, vS.y);
+  if (bandOn > .5 && !top) {
+    float by = p.y / 26.4, bd = abs(fract(by) - .5) * 26.4;
+    float ring = smoothstep(.55 + fwidth(p.y), .3, abs(bd - 13.0) );
+    col += mix(vB.rgb, vec3(1.0), .2) * ring * (1.1 + 3.0 * pow(sat(sin(floor(by) * .8 - uTime * 2.4 + seed * 30.0)), 4.0));
   }
   float edge = min(p.x, width - p.x), crown = vS.y - p.y;
-  col += vB.rgb * vB.w * (smoothstep(.22 + fwidth(p.x), .1, edge) * step(1.5, style) + smoothstep(.35 + fwidth(p.y), .15, crown)) * 2.0 * (top ? 0.0 : 1.0) * (1.0 + uBeat * .8);
+  col += vB.rgb * vB.w * (smoothstep(.22 + fwidth(p.x), .1, edge) * step(1.5, style) * vF.y + smoothstep(.35 + fwidth(p.y), .15, crown)) * 2.0 * (top ? 0.0 : 1.0) * (1.0 + uBeat * .8);
   gl_FragColor = vec4(applyFog(max(col, 0.0), vW), 1.0);
 }`
 
@@ -289,7 +314,7 @@ void main() {
   gl_FragColor = vec4(applyFog(col, vW), 1.0);
 }`
 
-export interface CityOptions { density: number; atlas: number }
+export interface CityOptions { density: number; atlas: number; site: Site }
 
 export class City {
   readonly group = new THREE.Group()
@@ -308,8 +333,14 @@ export class City {
     const atlas = drawAtlas(opt.atlas, seed)
     this.trash.push(atlas)
     const mk = (fragment: string, uniforms: Record<string, THREE.IUniform>) => material({ vertex: BOX_VERT, fragment, uniforms })
-    const facade = new Batch(cube, mk(FACADE_FRAG, { tPanel: { value: tex.panel }, uWarm: { value: theme.windowWarm } }), LAYER.solid)
-    const trim = new Batch(cube.clone(), mk(TRIM_FRAG, { tPanel: { value: tex.panel } }), LAYER.solid)
+    const facadeMat = material({ vertex: FACADE_VERT, fragment: FACADE_FRAG, uniforms: { tPanel: { value: tex.panel }, uWarm: { value: theme.windowWarm } } })
+    const trimMat = mk(TRIM_FRAG, { tPanel: { value: tex.panel } })
+    const facades = Object.fromEntries(TOWER_SHAPES.map((k) => [k, new Batch(towerGeometry(k), facadeMat, LAYER.solid, k === 'box' ? 180 : 420)])) as Record<TowerShape, Batch>
+    const facade = facades.box
+    const trim = new Batch(cube, trimMat, LAYER.solid)
+    const slabs = Object.fromEntries([...FLAT_TOP].map((k) => [k, k === 'box' ? trim : new Batch(towerGeometry(k), trimMat, LAYER.solid, 420)])) as Record<TowerShape, Batch>
+    const kitMat = kitMaterial()
+    const props = propKinds().map((k) => ({ ...k, batch: new Batch(k.geometry, kitMat, LAYER.solid) }))
     const tube = new Batch(cube.clone(), mk(TUBE_FRAG, {}), LAYER.solid)
     const sign = new Batch(cube.clone(), mk(SIGN_FRAG, { tAtlas: { value: atlas } }), LAYER.solid)
 
@@ -327,6 +358,7 @@ export class City {
     // —— 占地检查 ——
     const taken: { x: number; z: number; hw: number; hd: number; c: number; s: number }[] = []
     const clear = (x: number, z: number, yaw: number, w: number, d: number, margin: number) => {
+      if (opt.site.keepOut(x, z, Math.max(w, d) / 2)) return false
       const c = Math.cos(yaw), s = Math.sin(yaw)
       for (let i = 0; i < track.n; i += 4) {
         const dx = track.px[i] - x, dz = track.pz[i] - z
@@ -350,12 +382,12 @@ export class City {
       light.add(e[12], e[13], e[14], col, Math.min(1.5, (w * h) / 26) * power, 9 + Math.sqrt(w * h) * 1.5)
     }
 
-    /** 楼体：底座 + 1~3 段塔身 + 屋顶杂物 */
-    const building = (x: number, z: number, yaw: number, w: number, d: number, h: number, street: number | null) => {
+    /** 楼体：底座 + 1~3 段塔身 + 屋顶杂物。shape 不是方盒时整栋用同一种轮廓 */
+    const building = (x: number, z: number, yaw: number, w: number, d: number, h: number, street: number | null, shape: TowerShape = 'box') => {
       const o = { x, y: 0, z, yaw }
       const col = neon[Math.floor(r() * 3)]
       const kind = r()
-      const style = h > 75 ? (kind < 0.55 ? 2 : 1) : kind < 0.55 ? 0 : kind < 0.8 ? 1 : 2
+      const style = shape !== 'box' ? (kind < 0.6 ? 2 : 1) : h > 75 ? (kind < 0.55 ? 2 : 1) : kind < 0.55 ? 0 : kind < 0.8 ? 1 : 2
       const base = street === null ? 0 : street - 0.6
       const lit = 0.18 + r() * 0.42
       const sd = r()
@@ -370,12 +402,13 @@ export class City {
         trim.add(place(o, 0, base + ph + 0.18, 0.35, w + 0.5, 0.36, d + 0.7), [0.09, 0.09, 0.1, 0.5], [r(), 0, 0, 0])
         y0 = base + ph
       }
-      const tiers = h > 60 ? 2 + Math.floor(r() * 2) : r() < 0.4 ? 2 : 1
+      const tiers = !FLAT_TOP.has(shape) ? 1 : h > 60 ? 2 + Math.floor(r() * 2) : r() < 0.4 ? 2 : 1
       let y = y0, tw = w, td = d
       for (let t = 0; t < tiers; t++) {
         const th = t === tiers - 1 ? y0 + h - y : (h / tiers) * (0.75 + r() * 0.5)
-        facade.add(place(o, 0, y + th / 2, 0, tw, th, td), [sd + t * 0.13, style, lit, y], [col.r, col.g, col.b, edge])
-        if (style === 0 && street !== null) {
+        facades[shape].add(place(o, 0, y + th / 2, 0, tw, th, td), [sd + t * 0.13, style, lit, y], [col.r, col.g, col.b, edge])
+        if (shape !== 'box') { /* 异形塔身只靠轮廓与灯线 */ }
+        else if (style === 0 && street !== null) {
           // 阳台、空调外机、落水管
           const floors = Math.min(12, Math.floor(th / 3.2)), cols = Math.max(1, Math.floor(tw / 3.4))
           for (let k = 0; k < floors; k++) for (let c = 0; c < cols; c++) {
@@ -391,11 +424,18 @@ export class City {
           const fins = 2 + Math.floor(r() * 4)
           for (let k = 0; k <= fins; k++) trim.add(place(o, (k / fins - 0.5) * tw, y + th / 2, td / 2 + 0.2, 0.3, th, 0.5), [0.05, 0.055, 0.065, 0.3], [r(), 0, 0, 0])
         }
-        trim.add(place(o, 0, y + th + 0.3, 0, tw + 0.4, 0.6, td + 0.4), [0.06, 0.06, 0.07, 0.5], [r(), 0, 0, 0])
+        slabs[shape]?.add(place(o, 0, y + th + 0.3, 0, tw + 0.4, 0.6, td + 0.4), [0.06, 0.06, 0.07, 0.5], [r(), 0, 0, 0])
         y += th
         tw *= 0.68 + r() * 0.2; td *= 0.68 + r() * 0.2
       }
       tw /= 0.8; td /= 0.8
+      if (!FLAT_TOP.has(shape)) {
+        // 收分塔顶：一根发光的尖塔
+        const mh = 14 + r() * 26
+        trim.add(place(o, 0, y + mh / 2 - 3, 0, 0.9, mh, 0.9), [0.1, 0.1, 0.11, 0.3], [r(), 0, 0, 0])
+        tube.add(place(o, 0, y + mh / 2 - 3, 0, 0.3, mh * 0.96, 1.05), [col.r, col.g, col.b, 4], [0.2, 1.4, 0, 0])
+        return { o, y0, top: y, style }
+      }
       for (let k = 0, n = 2 + Math.floor(r() * 4); k < n; k++) {
         const s = 1 + r() * 2.4
         trim.add(place(o, (r() - 0.5) * tw * 0.7, y + 0.6 + s * 0.4, (r() - 0.5) * td * 0.7, s, s * 0.8, s * (0.7 + r() * 0.8)), [0.1, 0.1, 0.1, 0.55], [r(), 0, 0, 0])
@@ -422,11 +462,12 @@ export class City {
         const setback = f.half + (low ? 7.2 : 10 + r() * 7) + d / 2 + (inTun ? 5 : 0)
         const rh = Math.hypot(f.rx, f.rz)
         const x = f.x + (f.rx / rh) * side * setback, z = f.z + (f.rz / rh) * side * setback
+        if (opt.site.open(x, z)) { s += 7; continue }
         const yaw = Math.atan2(-f.rx * side, -f.rz * side)
         if (r() < (inTun ? 0.35 : 0.93) && clear(x, z, yaw, w, d, low ? 6.4 : 5)) {
           claim(x, z, yaw, w, d)
           const h = (low ? 14 : f.y + 8) + r() ** 1.8 * 46
-          const b = building(x, z, yaw, w, d, h, low && !inTun ? f.y : null)
+          const q = r(), b = building(x, z, yaw, w, d, h, low && !inTun ? f.y : null, h > 30 && q < 0.3 ? (q < 0.12 ? 'round' : q < 0.24 ? 'chamfer' : 'cross') : 'box')
           const front = d / 2
           const street = low ? f.y + 4.4 : Math.max(f.y - 2, 3)
           if (!inTun) {
@@ -453,15 +494,19 @@ export class City {
     // —— 中景塔楼 ——
     const c0 = box2.getCenter(new THREE.Vector2()), ext = box2.getSize(new THREE.Vector2())
     const want = Math.round(230 * opt.density)
+    const towers: { x: number; z: number; h: number; w: number }[] = []
     for (let k = 0, made = 0; k < 2600 && made < want; k++) {
       const x = c0.x + (r() - 0.5) * (ext.x + 560), z = c0.y + (r() - 0.5) * (ext.y + 560)
       const w = 20 + r() * 22, d = 20 + r() * 22, yaw = (Math.floor(r() * 4) * Math.PI) / 2 + (r() - 0.5) * 0.12
       if (!clear(x, z, yaw, w, d, 20)) continue
       claim(x, z, yaw, w, d)
       const h = 42 + r() ** 2 * 170
-      building(x, z, yaw, w, d, h, null)
+      const shape = h < 62 ? 'box' : TOWER_SHAPES[Math.floor(r() * TOWER_SHAPES.length)]
+      const g = shape === 'box' ? 1 : 1.12
+      building(x, z, yaw, w * g, d * g, h * (FLAT_TOP.has(shape) ? 1 : 1.18), null, shape)
+      towers.push({ x, z, h, w })
       made++
-      if (r() < 0.42) {
+      if (shape === 'box' && r() < 0.62) {
         // 面向最近路段的巨幅屏幕
         let best = 1e9, bi = 0
         for (let i = 0; i < track.n; i += 12) { const q = (track.px[i] - x) ** 2 + (track.pz[i] - z) ** 2; if (q < best) { best = q; bi = i } }
@@ -476,14 +521,52 @@ export class City {
       }
     }
 
+    // —— 空中连廊：把相邻的高楼连起来 ——
+    let bridges = 0
+    for (let i = 0; i < towers.length && bridges < 46; i++) for (let j = i + 1; j < towers.length; j++) {
+      const a = towers[i], b = towers[j], len = Math.hypot(b.x - a.x, b.z - a.z)
+      if (len > 92 || Math.min(a.h, b.h) < 58 || r() < 0.35) continue
+      const mx = (a.x + b.x) / 2, mz = (a.z + b.z) / 2
+      let top = 0
+      for (let k = 0; k < track.n; k += 8) if (Math.hypot(track.px[k] - mx, track.pz[k] - mz) < len / 2 + 16) top = Math.max(top, track.py[k])
+      const y = Math.max(top + 26, 34 + r() * (Math.min(a.h, b.h) - 50))
+      if (y > Math.min(a.h, b.h) - 6 || opt.site.keepOut(mx, mz, 4)) continue
+      const o = { x: mx, y, z: mz, yaw: Math.atan2(b.x - a.x, b.z - a.z) }, c = neon[bridges % 3]
+      facade.add(place(o, 0, 0, 0, 5, 4.4, len), [r(), 1, 0.9, y], [c.r, c.g, c.b, 1.2])
+      for (const e of [-1, 1]) tube.add(place(o, 2.55 * e, -2.25, 0, 0.12, 0.16, len), [c.r, c.g, c.b, 4.4], [0.2, 1, 0, 0])
+      trim.add(place(o, 0, -2.5, 0, 5.6, 0.5, len), [0.05, 0.05, 0.06, 0.4], [r(), 0, 0, 0])
+      bridges++
+      break
+    }
+
     // —— 远景天际线 ——
     for (let k = 0; k < 420; k++) {
       const a = r() * Math.PI * 2, rad = Math.max(ext.x, ext.y) * 0.5 + 330 + r() * 640
       const h = 60 + r() ** 2.4 * 330, w = 26 + r() * 40
       const c = neon[Math.floor(r() * 3)]
       const o = { x: c0.x + Math.cos(a) * rad, y: 0, z: c0.y + Math.sin(a) * rad, yaw: r() * 3 }
-      facade.add(place(o, 0, h / 2, 0, w, h, w * (0.6 + r() * 0.6)), [r(), r() < 0.5 ? 2 : 1, 0.2 + r() * 0.3, 0], [c.r, c.g, c.b, r() < 0.4 ? 1.4 : 0])
+      const shape = h > 130 ? TOWER_SHAPES[Math.floor(r() * TOWER_SHAPES.length)] : 'box'
+      if (opt.site.keepOut(o.x, o.z, w)) continue
+      facades[shape].add(place(o, 0, h / 2, 0, w, h, w * (0.6 + r() * 0.6)), [r(), r() < 0.5 ? 2 : 1, 0.2 + r() * 0.3, 0], [c.r, c.g, c.b, r() < 0.4 ? 1.4 : 0])
     }
+
+    // —— 街面道具：行人、摊位、贩卖机、停着的悬浮摩托 ——
+    if (opt.density > 0.6) for (const side of [-1, 1]) {
+      for (let s = 9; s < track.length - 9; s += (5 + r() * 9) / opt.density) {
+        track.frame(s, f)
+        if (f.y >= 7.5 || track.inTunnel(s) || track.inTunnel(s + 12) || track.inTunnel(s - 12)) continue
+        const pick = r(), kind = props.find((k) => pick < k.upTo)!
+        const rh = Math.hypot(f.rx, f.rz), e = f.half + kind.off[0] + r() * (kind.off[1] - kind.off[0])
+        const o = { x: f.x + (f.rx / rh) * e * side, y: f.y + 0.2 + (f.ry / rh) * e * side, z: f.z + (f.rz / rh) * e * side, yaw: Math.atan2(-f.rx * side, -f.rz * side) }
+        const c = neon[Math.floor(r() * 3)]
+        const g = kind.size * (0.92 + r() * 0.16), count = kind.group ? 1 + Math.floor(r() * 3) : 1
+        for (let k = 0; k < count; k++) {
+          kind.batch.add(place(o, k * 0.95 * (r() < 0.5 ? 1 : 0.8), 0, (r() - 0.5) * (count > 1 ? 1.2 : 0), g, g, g, kind.turn * (r() - 0.5)), [c.r * 1.4, c.g * 1.4, c.b * 1.4, 0], [r(), kind.sway, 0, 0])
+        }
+        if (kind.light) light.add(o.x, o.y + 1.4, o.z, c, kind.light, 9)
+      }
+    }
+    opt.site.lights(light)
 
     this.roadside(track, r, neon, trim, tube, place, addSign, light, opt)
 
@@ -495,7 +578,7 @@ export class City {
     this.group.add(ground)
     this.trash.push(ground.geometry, ground.material as THREE.Material)
 
-    for (const b of [facade, trim, tube, sign]) b.build(this.group, this.trash)
+    for (const b of new Set([...Object.values(facades), trim, ...Object.values(slabs), tube, sign, ...props.map((k) => k.batch)])) b.build(this.group, this.trash)
     light.build()
     this.trash.push(light)
   }

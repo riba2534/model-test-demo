@@ -1,7 +1,8 @@
 import * as THREE from 'three'
-import { rng } from '../game/math.ts'
+import { damp, lerp, rng } from '../game/math.ts'
 import type { Track } from '../game/track.ts'
 import { newFrame } from '../game/track.ts'
+import { GLOW, Kit, kitMaterial } from './kit.ts'
 import { LAYER, material } from './shared.ts'
 
 /** 软粒子池：水雾、火花、雾团共用一个实例网格 */
@@ -117,48 +118,114 @@ class Rain {
   dispose() { this.mesh.geometry.dispose(); (this.mesh.material as THREE.Material).dispose(); this.mesh.dispose() }
 }
 
-const TRAIL = 40
-/** 尾灯光轨：漂移蓄电与推进时在空中拖出两条光带 */
+const TRAIL = 48
+/** 光带。ground 为假时是尾灯拖出的光轨，始终正对镜头；为真时是漂移轮胎烙在路面上的光痕 */
 export class Trail {
   readonly mesh: THREE.Mesh
-  private readonly pos = new Float32Array(TRAIL * 2 * 3)
-  private readonly data = new Float32Array(TRAIL * 2 * 4)
+  private readonly attrs: Record<'position' | 'aDir' | 'aD', THREE.BufferAttribute>
   private readonly pts: { p: THREE.Vector3; a: number; c: THREE.Color }[] = []
-  constructor() {
+  private readonly fade: number
+  constructor(ground = false) {
+    this.fade = ground ? 1.15 : 3.4
     const g = new THREE.BufferGeometry()
-    g.setAttribute('position', new THREE.BufferAttribute(this.pos, 3).setUsage(THREE.DynamicDrawUsage))
-    g.setAttribute('aD', new THREE.BufferAttribute(this.data, 4).setUsage(THREE.DynamicDrawUsage))
+    const mk = (n: number) => new THREE.BufferAttribute(new Float32Array(TRAIL * 2 * n), n).setUsage(THREE.DynamicDrawUsage)
+    this.attrs = { position: mk(3), aDir: mk(3), aD: mk(4) }
+    for (const [k, v] of Object.entries(this.attrs)) g.setAttribute(k, v)
     const idx: number[] = []
     for (let i = 0; i < TRAIL - 1; i++) idx.push(i * 2, i * 2 + 1, i * 2 + 2, i * 2 + 1, i * 2 + 3, i * 2 + 2)
     g.setIndex(idx)
     this.mesh = new THREE.Mesh(g, material({
       additive: true, side: THREE.DoubleSide,
-      vertex: `attribute vec4 aD; varying vec4 vD; varying float vE; void main() { vD = aD; vE = mod(float(gl_VertexID), 2.0) * 2.0 - 1.0; gl_Position = projectionMatrix * viewMatrix * vec4(position, 1.0); }`,
-      fragment: `varying vec4 vD; varying float vE; void main() { float e = 1.0 - vE * vE; gl_FragColor = vec4(mix(vD.rgb, vec3(1.0), e * e * .35) * e * vD.a * 3.2, 1.0); }`,
+      vertex: /* glsl */ `attribute vec4 aD; attribute vec3 aDir; varying vec4 vD; varying float vE; varying vec3 vP;
+        void main() {
+          vD = aD; vE = mod(float(gl_VertexID), 2.0) * 2.0 - 1.0; float k = float(gl_VertexID / 2) / ${(TRAIL - 1).toFixed(1)};
+          vec3 eye = normalize(cameraPosition - position), side = cross(aDir, ${ground ? 'vec3(0.0, 1.0, 0.0)' : 'eye'}); side /= max(length(side), .05);
+          vP = position + side * vE * ${ground ? '.15' : '(.05 * (1.0 - k) + .01)'};
+          gl_Position = projectionMatrix * viewMatrix * vec4(vP, 1.0);
+        }`,
+      fragment: ground
+        ? `varying vec4 vD; varying float vE; varying vec3 vP; void main() { float e = max(1.0 - vE * vE, 0.0); float n = texture2D(uNoise, vP.xz * .5).a; gl_FragColor = vec4(mix(vD.rgb, vec3(1.0), e * e * .22 * vD.a) * sqrt(e) * vD.a * (.35 + n) * 1.5, 1.0); }`
+        : `varying vec4 vD; varying float vE; varying vec3 vP; void main() { float e = max(1.0 - vE * vE, 0.0); gl_FragColor = vec4(mix(vD.rgb, vec3(1.0), e * e * .4) * e * vD.a * 2.5, 1.0); }`,
     }))
     this.mesh.frustumCulled = false
     this.mesh.layers.set(LAYER.fx)
-    this.mesh.renderOrder = 11
+    this.mesh.renderOrder = ground ? 5 : 11
   }
   push(p: THREE.Vector3, amount: number, c: THREE.Color, dt: number) {
-    for (const q of this.pts) q.a *= Math.exp(-dt * 3.4)
+    for (const q of this.pts) q.a *= Math.exp(-dt * this.fade)
     this.pts.unshift({ p: p.clone(), a: amount, c: c.clone() })
     if (this.pts.length > TRAIL) this.pts.length = TRAIL
+    const { position, aDir, aD } = this.attrs, d = new THREE.Vector3(), last = this.pts.length - 1
+    this.mesh.visible = this.pts.some((q) => q.a > 0.004)
+    if (!this.mesh.visible) return
     for (let i = 0; i < TRAIL; i++) {
-      const q = this.pts[Math.min(i, this.pts.length - 1)]
-      const w = 0.055 * (1 - i / TRAIL) + 0.01
-      for (const s of [0, 1]) {
-        const o = (i * 2 + s) * 3
-        this.pos[o] = q.p.x; this.pos[o + 1] = q.p.y + (s ? w : -w); this.pos[o + 2] = q.p.z
-        const d = (i * 2 + s) * 4
-        this.data[d] = q.c.r; this.data[d + 1] = q.c.g; this.data[d + 2] = q.c.b; this.data[d + 3] = q.a * (1 - i / TRAIL)
+      const q = this.pts[Math.min(i, last)]
+      d.subVectors(this.pts[Math.min(Math.max(i, 1) - 1, last)].p, this.pts[Math.min(i + 1, last)].p)
+      if (d.lengthSq() > 1e-8) d.normalize()
+      for (let o = i * 2; o < i * 2 + 2; o++) {
+        position.setXYZ(o, q.p.x, q.p.y, q.p.z); aDir.setXYZ(o, d.x, d.y, d.z)
+        aD.setXYZW(o, q.c.r, q.c.g, q.c.b, q.a * (1 - i / (TRAIL - 1)))
       }
     }
-    this.mesh.geometry.attributes.position.needsUpdate = true
-    this.mesh.geometry.attributes.aD.needsUpdate = true
+    for (const a of [position, aDir, aD]) a.needsUpdate = true
   }
-  clear() { this.pts.length = 0 }
   dispose() { this.mesh.geometry.dispose(); (this.mesh.material as THREE.Material).dispose() }
+}
+
+/** 贴着赛道上空飞的悬浮车流，沿路线分层双向行驶 */
+class Skyway {
+  readonly mesh: THREE.InstancedMesh
+  private readonly cars: { s: number; t: number; h: number; v: number; y: number }[] = []
+  private readonly track: Track
+  private readonly roof: Float32Array
+  private readonly f = newFrame()
+  private readonly m = new THREE.Matrix4()
+  private readonly q = new THREE.Quaternion()
+  private readonly e = new THREE.Euler()
+  private readonly one = new THREE.Vector3(1, 1, 1)
+  private readonly p = new THREE.Vector3()
+
+  constructor(track: Track, n: number) {
+    this.track = track
+    this.roof = track.roof(26)
+    const r = rng(track.def.seed + 31), k = new Kit()
+    const paint = { color: '#ffffff', rough: 0.16, metal: 0.55, tint: true }, dark = { color: '#101218', rough: 0.2 }
+    k.add(new THREE.SphereGeometry(1, 20, 12), paint, 0, 0, 0, 0, 0, 0, [1.05, 0.42, 2.5]).add(new THREE.SphereGeometry(1, 16, 10), dark, 0, 0.3, 0.2, 0, 0, 0, [0.78, 0.44, 1.3])
+    for (const s of [-1, 1]) {
+      k.add(new THREE.CapsuleGeometry(0.27, 1.5, 4, 10), dark, s * 1.12, -0.12, -0.9, Math.PI / 2).add(new THREE.CapsuleGeometry(0.2, 0.7, 4, 10), dark, s * 1.05, -0.14, 1.35, Math.PI / 2)
+      k.add(new THREE.CircleGeometry(0.21, 14), { color: '#000', glow: '#7fd8ff', power: 9 }, s * 1.12, -0.12, -1.94, 0, Math.PI)
+      k.box(0.5, 0.07, 0.05, { color: '#000', glow: '#f4f8ff', power: 14 }, s * 0.55, 0.02, 2.2).box(0.6, 0.06, 0.05, { color: '#000', glow: '#ff1410', power: 10 }, s * 0.5, 0.1, -2.3)
+      k.box(0.05, 0.04, 2.6, { color: '#000', glow: '#ffffff', power: 4, tint: true }, s * 0.86, -0.3, -0.1)
+    }
+    k.box(1.2, 0.03, 2.2, { color: '#000', glow: '#ffffff', power: 2.4, mode: GLOW.beat, tint: true }, 0, -0.42, 0)
+    const g = k.build()
+    const a = new Float32Array(n * 4), b = new Float32Array(n * 4), neon = track.def.theme.neon.map((c) => new THREE.Color(c))
+    for (let i = 0; i < n; i++) {
+      const dir = i % 2 ? 1 : -1, c = neon[i % 3]
+      this.cars.push({ s: r() * track.length, t: dir * (3 + r() * 7), h: 16.5 + (i % 3) * 3.4 + r(), v: dir * (15 + r() * 14), y: -1 })
+      a.set([c.r, c.g, c.b, 0], i * 4); b.set([r(), 0, 0, 0], i * 4)
+    }
+    g.setAttribute('aA', new THREE.InstancedBufferAttribute(a, 4)); g.setAttribute('aB', new THREE.InstancedBufferAttribute(b, 4))
+    this.mesh = new THREE.InstancedMesh(g, kitMaterial(), n)
+    this.mesh.frustumCulled = false
+    this.mesh.layers.set(LAYER.solid)
+    this.update(0, 0)
+  }
+  update(dt: number, time: number) {
+    const { f, track } = this
+    this.cars.forEach((c, i) => {
+      c.s = track.wrap(c.s + c.v * dt)
+      track.frame(c.s, f)
+      const want = track.at(this.roof, c.s) + c.h + Math.sin(time * 0.8 + i) * 0.35
+      c.y = c.y < 0 ? want : lerp(c.y, want, damp(1.5, dt))
+      const h = Math.hypot(f.rx, f.rz), d = Math.sign(c.v)
+      this.e.set(-(want - c.y) * 0.04, Math.atan2(f.tx * d, f.tz * d), f.curv * c.v * 1.4, 'YXZ')
+      this.p.set(f.x + (f.rx / h) * c.t, c.y, f.z + (f.rz / h) * c.t)
+      this.mesh.setMatrixAt(i, this.m.compose(this.p, this.q.setFromEuler(this.e), this.one))
+    })
+    this.mesh.instanceMatrix.needsUpdate = true
+  }
+  dispose() { this.mesh.geometry.dispose(); (this.mesh.material as THREE.Material).dispose(); this.mesh.dispose() }
 }
 
 const HOLO_FRAG = /* glsl */ `
@@ -212,6 +279,8 @@ export class Fx {
   readonly sparks: Particles
   readonly rain: Rain
   private readonly creature: THREE.Mesh
+  private readonly skyway: Skyway
+  private readonly beams: THREE.Mesh[] = []
   private readonly path: { c: THREE.Vector3; rx: number; rz: number }
   private readonly kind: number
   private readonly trash: { dispose(): void }[] = []
@@ -239,9 +308,31 @@ export class Fx {
     this.group.add(this.creature)
     this.trash.push(cg, cm)
 
+    this.skyway = new Skyway(track, rainCount > 4000 ? 44 : 18)
+    this.group.add(this.skyway.mesh)
+    this.trash.push(this.skyway)
+    this.searchlights(track, box)
     this.lampCones(track)
     this.traffic(track, box)
     this.gates(track)
+  }
+
+  /** 远处楼顶扫过云底的探照灯 */
+  private searchlights(track: Track, box: THREE.Box3) {
+    const r = rng(track.def.seed + 13), c = box.getCenter(new THREE.Vector3()), e = box.getSize(new THREE.Vector3())
+    const g = new THREE.CylinderGeometry(26, 1.6, 620, 24, 1, true).translate(0, 310, 0)
+    const m = material({
+      additive: true, side: THREE.DoubleSide,
+      vertex: `varying vec3 vW, vN; varying vec2 vUv; void main() { vUv = uv; vec4 w = modelMatrix * vec4(position, 1.0); vW = w.xyz; vN = mat3(modelMatrix) * normal; gl_Position = projectionMatrix * viewMatrix * w; }`,
+      fragment: `varying vec3 vW, vN; varying vec2 vUv; void main() { float r = abs(dot(normalize(vN), normalize(cameraPosition - vW))); float n = texture2D(uNoise, vW.xy * .004 + uTime * .01).r; gl_FragColor = vec4(mix(uNeonB, vec3(1.0), .55) * pow(r, 2.6) * pow(1.0 - vUv.y, 1.7) * (.4 + n) * .34, 1.0); }`,
+    })
+    this.trash.push(g, m)
+    for (let i = 0; i < 9; i++) {
+      const a = (i / 9) * Math.PI * 2 + r() * 0.5, o = new THREE.Mesh(g, m)
+      o.position.set(c.x + Math.cos(a) * (e.x * 0.5 + 260 + r() * 260), 70 + r() * 60, c.z + Math.sin(a) * (e.z * 0.5 + 260 + r() * 260))
+      o.layers.set(LAYER.fx); o.renderOrder = 4
+      this.group.add(o); this.beams.push(o)
+    }
   }
 
   /** 路灯下的光锥与灯晕 */
@@ -346,6 +437,8 @@ export class Fx {
 
   update(dt: number, time: number, camera: THREE.Vector3, vel: THREE.Vector3, sheltered: boolean) {
     this.mist.update(dt); this.sparks.update(dt)
+    this.skyway.update(dt, time)
+    this.beams.forEach((b, i) => b.rotation.set(0.42 * Math.sin(time * (0.11 + i * 0.013) + i), 0, 0.42 * Math.cos(time * (0.09 + i * 0.017) + i * 2)))
     this.rain.update(camera, vel, sheltered ? 1 : 0, dt)
     const w = this.kind === 2 ? 0.018 : 0.045, a = time * w
     const { c, rx, rz } = this.path

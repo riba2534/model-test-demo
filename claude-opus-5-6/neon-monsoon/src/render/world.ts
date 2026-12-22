@@ -2,6 +2,7 @@ import * as THREE from 'three'
 import type { Track } from '../game/track.ts'
 import { City } from './city.ts'
 import { Fx } from './fx.ts'
+import { siteOf, type Landmark } from './landmarks.ts'
 import type { Quality } from './pipeline.ts'
 import { RoadView } from './road.ts'
 import { shared } from './shared.ts'
@@ -15,14 +16,17 @@ export class World {
   readonly city: City
   readonly road: RoadView
   readonly fx: Fx
+  readonly landmark: Landmark
 
   constructor(track: Track, tex: Baked, q: Quality, sky: Sky) {
     this.track = track
     this.applyTheme()
-    this.city = new City(track, tex, { density: q.density, atlas: q.atlas })
+    const site = siteOf(track)
+    this.city = new City(track, tex, { density: q.density, atlas: q.atlas, site })
     this.road = new RoadView(track, tex, q.ssr)
     this.fx = new Fx(track, q.rain)
-    this.scene.add(this.city.group, this.road.group, this.fx.group, sky.mesh)
+    this.landmark = site.build(this.road)
+    this.scene.add(this.city.group, this.road.group, this.landmark.group, this.fx.group, sky.mesh)
   }
 
   applyTheme() {
@@ -34,7 +38,7 @@ export class World {
   }
 
   dispose() {
-    this.city.dispose(); this.road.dispose(); this.fx.dispose()
+    this.city.dispose(); this.road.dispose(); this.fx.dispose(); this.landmark.dispose()
     this.scene.clear()
   }
 }
