@@ -321,7 +321,9 @@ export async function finale(g: Game, s: Scope, order: readonly number[]): Promi
     glow = Math.max(0, glow - dt * 2.6); w.stage.pipeline.flash = glow * glow * 0.1 * (0.7 + 0.3 * Math.sin(glow * 40))
     g.sound.rumble(0.15 + u.rLevel.value * 0.6)
   }
-  const wideK = Math.max(1, 1.6 / w.stage.camera.aspect), gates5 = () => dolly(shot(-4300 + 2700 * wideK, 1450 * wideK, -3400, -4300, 0, -3400, 60), shot(-4300 + 2550 * wideK, 1370 * wideK, -3400, -4300, 0, -3400, 60))
+  // 选闸的机位：横屏从阵上横看，竖屏顺着河道纵看，五座闸都在画面里
+  const tall = innerWidth < innerHeight
+  const gates5 = () => (tall ? dolly(shot(-3560, 1500, 900, -4330, 0, -2700, 44), shot(-3600, 1420, 760, -4330, 0, -2750, 44)) : dolly(shot(-1600, 1450, -3400, -4300, 0, -3400, 60), shot(-1750, 1370, -3400, -4300, 0, -3400, 60)))
   void g.tween(s, 26, k => { u.rLevel.value = Math.max(u.rLevel.value, 0.55 + 0.35 * k) }, false).catch(() => {})
   await g.line(s, '', '第三日夜里，三条支流的水头前后脚到了。')
   await g.line(s, '陆衡', '水尺一刻钟涨一格，离堤顶还有四尺。', S.warden)
