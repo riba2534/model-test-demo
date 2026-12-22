@@ -45,7 +45,7 @@ export function buildMonument(): Monument {
 
   const kit = kitMaterial(), cloth = kitMaterial(true)
   const lion = beast(), head = dragonHead()
-  const topGeo = new Geo(150000), { lamps, torches } = buildTop(topGeo, lion, bird())
+  const topGeo = new Geo(150000), { lamps, torches, sconces } = buildTop(topGeo, lion, bird())
   const top = add(shadow(new Mesh(topGeo.build(), kit)), 'top')
   const toolGeo = new Geo(120000); buildInstruments(toolGeo, head)
   const tools = add(shadow(new Mesh(toolGeo.build(), kit)), 'instruments')
@@ -60,7 +60,7 @@ export function buildMonument(): Monument {
   let split = -1
 
   const mouths: V3[] = TOP.dings.map(([x, z]) => [x, H + TOP.dingBase.rise + DING_RIM - 0.45, z])
-  const fires = buildFire(mouths, [...torches.map(p => [p, 1.5] as [V3, number]), ...lamps.map(p => [p, -0.2] as [V3, number]), ...lots.bowlFire])
+  const fires = buildFire(mouths, [...[...torches, ...sconces].map(p => [p, 1.5] as [V3, number]), ...lamps.map(p => [p, -0.2] as [V3, number]), ...lots.bowlFire])
   for (const m of fires) add(m)
   const nearOnly = [top, tools, lots.fine, lots.chis]
   body.group.traverse(o => { if ((o as Mesh).isMesh) cull(o as Mesh, 1) })

@@ -65,7 +65,7 @@ export function buildScatter(kit: LitMaterial, cloth: LitMaterial, beast: Sculpt
     // 转角阙楼：随高度缩小，子阙一侧沿面
     if (f === 0 || f === 2) for (const s of [-1, 1]) {
       const k = [1.65, 1.5, 1.4, 1.28, 1.16, 1.0, 0.85, 0.62][i], o = RE[i] - 4.6 * k
-      ;(f === 0 ? towers : backTowers).push([s * o, y, (f === 0 ? -1 : 1) * o, s * (f === 0 ? 1 : -1) > 0 ? Math.PI : 0, k])
+      ;(f === 0 && i < 5 ? towers : backTowers).push([s * o, y, (f === 0 ? -1 : 1) * o, s * (f === 0 ? 1 : -1) > 0 ? Math.PI : 0, k])
     }
   }
   // 御道起点的双阙，与各级台面上夹御道的小阙

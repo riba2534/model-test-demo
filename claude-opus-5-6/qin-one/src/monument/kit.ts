@@ -88,7 +88,7 @@ void kit(inout Surf s, vec3 P){
   else if(k==19){ float n=fbm(uv*.7+sd*9.), n2=vnoise(uv*6.); s.albedo=mix(vec3(.30,.265,.205),vec3(.42,.385,.32),n)*(1.+(n2-.5)*.14); float dr=smoothstep(.55,.85,vnoise(vec2(uv.x*1.6,uv.y*.12))); s.albedo*=1.-.34*dr; float fall=smoothstep(.60,.64,n+.2*n2); s.albedo=mix(s.albedo,vec3(.21,.145,.092),fall); s.rough=.93; s.albedo*=.6+.4*ao; }
   else if(k==21){ banner(s,uv,sd); }
   s.rough=clamp(s.rough,.05,1.);
-  if(uBrazier>0.&&P.y<299.) s.emissive+=s.albedo*(1.-.35*s.metal)*s.ao*(brazierLight(P,s.N)+s.trans*brazierLight(P,-s.N));
+  if(uBrazier>0.) s.emissive+=s.albedo*(1.-.35*s.metal)*s.ao*(brazierLight(P,s.N)+s.trans*brazierLight(P,-s.N));
 }
 `
 

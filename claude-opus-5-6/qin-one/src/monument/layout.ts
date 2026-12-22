@@ -55,7 +55,11 @@ export const TOP = {
   dings: [[-28.4, -28.4], [28.4, -28.4], [-28.4, 28.4], [28.4, 28.4]] as [number, number][],
   dingBase: { half: 3, rise: 0.7 },
   dais: { x: 0, z: -7.4, hw: 5.4, hd: 3.9, steps: 4, rise: 0.2, tread: 0.42 },
-  torches: [[-15.4, -31.6], [15.4, -31.6], [-10.6, 18.4], [10.6, 18.4]] as [number, number][],
+  /** 由点光源照明的庭燎 */
+  torches: [[-15.4, -31.6], [15.4, -31.6], [-9.3, -11.6], [9.3, -11.6]] as [number, number][],
+  /** 后半场的庭燎，与灯树一样只在着色器里近似照明 */
+  sconces: [[-10.6, 18.4], [10.6, 18.4]] as [number, number][],
+  lampTrees: [[-4.55, -5.5], [4.55, -5.5]] as [number, number][],
   drums: [[-31, -15], [31, -15], [-31, -4], [31, -4]] as [number, number][],
   jiangu: [[-9.4, -6.6], [9.4, -6.6]] as [number, number][],
   telescope: [12.6, -32.4] as [number, number],

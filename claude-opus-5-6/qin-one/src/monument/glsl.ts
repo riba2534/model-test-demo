@@ -1,8 +1,9 @@
 /** 塔身与陈设共用的着色器片段 */
 import { DataTexture, type IUniform } from 'three'
 import { BLK_RANGE } from './geo.ts'
-import { CHOIR, CHOIR_FIRE, PIER, PLAZA_FIRE, PLINTH_Y, RAMP, RAMP_FIRE, RE, RF, RS, TY, rampY } from './layout.ts'
+import { CHOIR, CHOIR_FIRE, PIER, PLAZA_FIRE, PLINTH_Y, RAMP, RAMP_FIRE, RE, RF, RS, TOP, TY, rampY } from './layout.ts'
 
+const f1 = (v: number) => v.toFixed(1)
 const RAMP_FIRE_U = ((RAMP.stair + RAMP.cheek) / 2).toFixed(1)
 
 /** 本模块所有材质共享的状态 */
@@ -49,7 +50,10 @@ ${arr('RS', RS)} ${arr('RFR', RAMP_FIRE)} ${arr('RFY', RAMP_FIRE.map(r => rampY(
 float fireAt(vec3 L, vec3 N, float seed){ float d2=dot(L,L); return (.82+.18*sin(uTime*8.+seed*3.1)*sin(uTime*5.1+seed))*max(dot(N,L)/sqrt(d2)*.8+.2,0.)/(d2+3.); }
 /** 塔身火盆的照明：每级墙脚前每隔 ${PIER} 米一座，另有御道垂带、合唱台脚与塔基前沿各一列 */
 vec3 brazierLight(vec3 R, vec3 N){
-  if(uBrazier<=0.||R.y<.5||R.y>299.) return vec3(0);
+  if(uBrazier<=0.||R.y<.5) return vec3(0);
+  if(R.y>299.){ float s=0.; if(max(abs(R.x),abs(R.z))>38.) return vec3(0);
+    ${TOP.sconces.map(([x, z], i) => `s+=fireAt(vec3(${f1(x)},302.8,${f1(z)})-R,N,${f1(i * 3)})*1.5;`).join(' ')} ${TOP.lampTrees.map(([x, z], i) => `s+=fireAt(vec3(${f1(x)},302.6,${f1(z)})-R,N,${f1(9 + i * 3)})*.55;`).join(' ')}
+    return vec3(1.,.40,.12)*s*uBrazier*70.*(1.-uCrack); }
   bool zf=abs(R.z)>=abs(R.x), front=zf&&R.z<0.; float r=zf?abs(R.z):abs(R.x), u=zf?R.x:R.z, au=abs(u), s=0.; vec3 o=zf?vec3(0,0,sign(R.z)):vec3(sign(R.x),0,0), e=zf?vec3(1,0,0):vec3(0,0,1);
   int i=0; for(int k=1;k<9;k++) if(R.y>TY[k]-.6) i=k;
   if(!(zf&&R.z>0.&&i<4)){ float k0=floor(u/${PIER}.), lim=front?((i==5||i==6)?48.:22.):12.;

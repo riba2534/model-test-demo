@@ -21,7 +21,7 @@ export function ding(fine: boolean): BufferGeometry {
   { const r = belly(BAND0); g.lathe([[r - 0.06, BAND0 - 0.07], [r + 0.035, BAND0 - 0.055], [r + 0.06, BAND0 - 0.015], [r + 0.05, BAND0 + 0.025], [r - 0.03, BAND0 + 0.035]], 96, { ao: () => 0.7 }) }
   // 纹带：几何位移与法线取同一张高度图，三个单元对应三足
   g.mat = C.MASK
-  const nu = fine ? 420 : 108, nv = fine ? 84 : 14
+  const nu = fine ? 360 : 108, nv = fine ? 64 : 14
   const row = (h: (u: number, v: number) => number) => {
     const base = g.n
     for (let j = 0; j <= nv; j++) for (let i = 0; i <= nu; i++) {

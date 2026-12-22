@@ -44,7 +44,7 @@ function railing(g: Geo): void {
     const n = Math.floor(r / pitch)
     const post = (u: number) => {
       g.mat = C.STONE; g.seed = (Math.abs(u) * 0.37) % 1; g.box(u, h / 2 + 0.05, 0, 0.27, h + 0.1, 0.27, 0.025, 0b100)
-      g.push().move(u, h + 0.1, 0); g.mat = C.BRONZE; g.lathe([[0.155, 0], [0.165, 0.03], [0.1, 0.07], [0.145, 0.15], [0.15, 0.21], [0.1, 0.29], [0, 0.36]], 10); g.pop()
+      g.push().move(u, h + 0.1, 0); g.mat = C.BRONZE; g.lathe([[0.155, 0], [0.165, 0.03], [0.1, 0.07], [0.145, 0.15], [0.15, 0.21], [0.1, 0.29], [0, 0.36]], 8); g.pop()
     }
     const us: number[] = []
     for (let k = -n; k <= n; k++) { const u = k * pitch; if (Math.abs(u) > gap) us.push(u) }
@@ -58,7 +58,7 @@ function railing(g: Geo): void {
       if (w < 0.1) return
       g.mat = C.STONE; g.seed = ((i * 0.31 + f * 0.17) % 1)
       g.box(c, h - 0.06, 0, w, 0.13, 0.2, 0.02); g.box(c, (h - 0.12) * 0.33, 0, w, (h - 0.12) * 0.62, 0.11, 0.015, 0b100)
-      const m = Math.max(1, Math.round(w / 0.75)); for (let k = 0; k < m; k++) g.box(c - w / 2 + ((k + 0.5) * w) / m, h - 0.24, 0, 0.17, 0.24, 0.13, 0.03)
+      const m = Math.max(1, Math.round(w / 0.75)); for (let k = 0; k < m; k++) g.box(c - w / 2 + ((k + 0.5) * w) / m, h - 0.24, 0, 0.17, 0.24, 0.13)
       g.mat = C.BRONZE; g.box(c, h + 0.015, 0, w, 0.035, 0.225, 0.008, 0b100)
     })
     g.pop()
@@ -251,17 +251,18 @@ function throne(g: Geo, flames: V3[]): void {
   for (let j = 0; j < 4; j++) for (let k = 0; k < 9 - j * 2; k++) { const n = 9 - j * 2, a = ((k + (j & 1) * 0.5) / n) * Math.PI * 2, r = 0.155 - j * 0.045; g.push().move(Math.sin(a) * r, 0.62 + j * 0.075, Math.cos(a) * r).rotY(a).rotX(-0.2 - j * 0.05); g.lathe([[0.055, 0], [0.038, 0.06], [0, 0.13]], 6); g.pop() }
   g.pop()
   g.pop()
-  for (const s of [-1, 1]) lampTree(g, d.x + s * 4.55, H + y, d.z + 1.9, flames)
+  for (const [x, z] of TOP.lampTrees) lampTree(g, x, H + y, z, flames)
 }
 
-/** 全部塔顶陈设。返回灯苗与火炬的火口 */
-export function buildTop(g: Geo, beast: Sculpt, bird: Sculpt): { lamps: V3[]; torches: V3[] } {
-  const lamps: V3[] = [], torches: V3[] = []
+/** 全部塔顶陈设。返回灯苗与庭燎的火口 */
+export function buildTop(g: Geo, beast: Sculpt, bird: Sculpt): { lamps: V3[]; torches: V3[]; sconces: V3[] } {
+  const lamps: V3[] = [], torches: V3[] = [], sconces: V3[] = []
   railing(g)
   throne(g, lamps)
   for (const [x, z] of TOP.drums) warDrum(g, x, z)
   for (const [x, z] of TOP.jiangu) jiangu(g, x, z, beast, bird)
   chimes(g, ...TOP.bells)
   for (const [x, z] of TOP.torches) { brazier(g, x, H, z); torches.push([x, H + 2.05, z]) }
-  return { lamps, torches }
+  for (const [x, z] of TOP.sconces) { brazier(g, x, H, z); sconces.push([x, H + 2.05, z]) }
+  return { lamps, torches, sconces }
 }

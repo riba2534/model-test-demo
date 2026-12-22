@@ -12,7 +12,7 @@ export const K = { EARTH: 0, STONE: 1, PAVE: 2, STEP: 3, RELIEF: 4, CORE: 5, TIL
 /** 坡墙表面起伏：大块剥蚀与竖向冲沟 */
 function relief(u: number, v: number, S: number): number {
   const e = Math.min(1, v / 3) * Math.min(1, (S - v) / 3)
-  let w = (vnoise(u * 0.07 + 31, v * 0.09) - 0.5) * 1.7 + (vnoise(u * 0.31, v * 0.27 + 9) - 0.5) * 0.7
+  let w = (vnoise(u * 0.07 + 31, v * 0.09) - 0.5) * 1.1 + (vnoise(u * 0.31, v * 0.27 + 9) - 0.5) * 0.55
   const g = vnoise(u * 0.24 + 5, v * 0.022)
   w -= Math.max(0, g - 0.56) * 3.6 * (0.45 + 0.55 * (v / S))
   return w * e
@@ -38,7 +38,7 @@ function wall(g: Geo, f: Face, i: number, fine: number): void {
   const ramp = rampOf(f).cheek, hide = f === 0 && CHOIR.tiers.includes(i) ? CHOIR.x1 : ramp
   g.push().rotY(YAW[f]).move(0, y0, r0).rotX(Math.atan2(r1 - r0, y1 - y0))
   // 夯土面：按不规则四边形分块，每块自带侧壁，崩解时可见厚度
-  const cw = [9.6, 14, 17][fine], ch = [7.6, 11.5, 13][fine], sub = [3, 2, 1][fine]
+  const cw = [10.6, 16.5, 18][fine], ch = [8.4, 13, 14][fine], sub = [3, 2, 1][fine]
   const nx = Math.max(6, Math.round((2 * r0) / cw)), ny = Math.max(3, Math.round(len / ch))
   const nodes = new Float64Array((nx + 1) * (ny + 1) * 2)
   for (let b = 0; b <= ny; b++) for (let a = 0; a <= nx; a++) {
@@ -156,7 +156,7 @@ function terrace(g: Geo, f: Face, i: number, fine: number): void {
       g.frustum(u, y, SIGNAL.r, h * 2 + 0.5, h * 2 + 0.5, y + SIGNAL.rise, h * 2, h * 2, 0.07, 0b100)
       if (k) { g.mat = K.MASONRY; g.box(u - s * SIGNAL.pitch / 2, y + 0.3, SIGNAL.r + 1.6, SIGNAL.pitch - 3.2, 0.6, 0.42, 0.05, 0b100) }
     }
-    paving(g, y, f & 1 ? inner : r + 0.4, inner - 0.6, r - 1.5, [6.5, 9, 13][fine], rnd)
+    paving(g, y, f & 1 ? inner : r + 0.4, inner - 0.6, r - 1.5, [7.6, 10, 13][fine], rnd)
   }
   g.pop()
 }
@@ -230,7 +230,7 @@ function ramp(g: Geo, f: Face, tiers: number[], base: boolean): void {
       const L = Math.hypot(rise, run), m = Math.max(1, Math.round(L / 4)), a = Math.atan2(run, rise)
       g.push().move(0, yA, rA).rotX(-a)
       for (let k = 0; k < m; k++) {
-        const v0 = (L * k) / m, v1 = (L * (k + 1)) / m - (k === m - 1 ? 0.28 : 0)
+        const v0 = (L * k) / m, v1 = (L * (k + 1)) / m - (k === m - 1 ? 0.42 : 0)
         g.block(0, (v0 + v1) / 2, -0.5, rnd()); g.mat = K.RELIEF
         g.slab(-danbi + 0.75, danbi - 0.75, v0, v1, -1.2, 0.26, 0)
         g.mat = K.STONE

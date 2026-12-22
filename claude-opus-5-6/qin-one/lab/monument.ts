@@ -1,5 +1,5 @@
 /** 金字塔实验页。?view= 机位，?el= ?az= 太阳仰角与方位（弧度），?fire= ?torch= ?crack= 0–1，?men=1 摆放比例尺，?stats=1 */
-import { CapsuleGeometry, InstancedMesh, Matrix4, Mesh, PlaneGeometry, Vector3 } from 'three'
+import { CapsuleGeometry, InstancedMesh, Matrix4, Mesh, PlaneGeometry, Raycaster, Vector3 } from 'three'
 import { buildMonument } from '../src/monument/index.ts'
 import { BUMP, surfaceMaterial } from '../src/render/lit.ts'
 import { Stage } from '../src/render/stage.ts'
@@ -26,6 +26,20 @@ if (num('men', 1)) {
   const cap = new InstancedMesh(new CapsuleGeometry(0.24, 1.26, 4, 10).translate(0, 0.87, 0), surfaceMaterial({ name: 'men', surface: 's.albedo=vec3(.09,.075,.07); s.rough=.8;' }), men.length)
   men.forEach((p, i) => cap.setMatrixAt(i, new Matrix4().makeTranslation(p)))
   cap.castShadow = true; cap.frustumCulled = false; stage.scene.add(cap)
+}
+
+// ?check=1：逐点向下投射，核对站位与 heightAt 是否落在几何表面
+if (q.has('check')) {
+  mon.group.updateMatrixWorld(true)
+  const ray = new Raycaster(), down = new Vector3(0, -1, 0), solid = [...mon.group.getObjectByName('body')!.children, mon.group.getObjectByName('floor')!, mon.group.getObjectByName('top')!]
+  const probe = (x: number, z: number) => { const y = mon.heightAt(x, z); ray.set(new Vector3(x, y + 1.9, z), down); ray.far = 6; const h = ray.intersectObjects(solid, false)[0]; return h ? h.point.y - y : NaN }
+  const a = mon.anchors, out: Record<string, unknown> = {}
+  const sum = (d: number[]) => { const ok = d.filter(v => !Number.isNaN(v)); return { n: d.length, miss: d.length - ok.length, min: +Math.min(...ok).toFixed(3), max: +Math.max(...ok).toFixed(3) } }
+  for (const [k, list] of Object.entries({ emperor: [a.emperor], neumann: [a.neumann], newton: [a.newton], drill: [a.drill], signals: a.signals, choir: a.choir.filter((_, i) => i % 9 === 0), drums: a.drums })) out[k] = { ...sum(list.map(p => probe(p.x, p.z))), y: sum(list.map(p => p.y - mon.heightAt(p.x, p.z))) }
+  const walk: number[] = [], stair: number[] = [], deck: number[] = []
+  for (let i = 0; i < 80; i++) { stair.push(probe(9 + (i % 5), -36.7 - i * 4.5)); walk.push(probe(-60 + (i % 7) * 3, -[70, 106, 140, 163, 200, 240, 290, 340][i % 8])); deck.push(probe(((i * 7.3) % 40) - 20, ((i * 11.7) % 30) + 0)) }
+  Object.assign(out, { stair: sum(stair), walk: sum(walk), deck: sum(deck), stairAll: stair.map(v => +v.toFixed(2)).join(' ') })
+  ;(window as unknown as { check: unknown }).check = out
 }
 
 type View = [pos: [number, number, number], look: [number, number, number], fov?: number]
