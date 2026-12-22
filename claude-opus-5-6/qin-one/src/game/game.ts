@@ -1,4 +1,4 @@
-import { Color, MathUtils, Raycaster, Vector2, Vector3 } from 'three'
+import { MathUtils, Raycaster, Vector2, Vector3 } from 'three'
 import type { MusicState, Sound } from '../audio/types.ts'
 import { G } from '../render/shared.ts'
 import { compileEdict } from '../sim/index.ts'

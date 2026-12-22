@@ -280,7 +280,7 @@ export class UI {
     const row = (k: string, v: string, n = '') => h('div', '', h('dt', '', k), h('dd', '', v, n ? h('small', '', n) : null))
     this.scroll.replaceChildren(h('i', 'rod'), h('div', 'paper',
       h('small', 'edict-src', r.edict), h('h3', '', r.title), h('p', 'answer', r.answer), h('p', 'about', r.about),
-      h('dl', '', row('军令', `${count(s.instructions)}条`), row('旗语', `${count(s.flags)}人次`), row('传骑', `${count(s.trips)}趟`, `合计 ${count(s.meters / 1000)} 公里`), row('若是真人', span(s.humanSeconds), '反应 0.25 秒，轻骑每秒 12 米'), row('今日所见', span(r.seconds), '节奏经过快进')),
+      h('dl', '', row('军令', `${count(s.instructions)}条`), row('旗语', `${count(s.flags)}人次`), row('传骑', `${count(s.trips)}趟`, `合计 ${count(s.meters / 1000)} 公里`), row('若是真人', span(s.humanSeconds), '逐条照做：反应 0.25 秒，轻骑每秒 12 米'), row('今日所见', span(r.seconds), '节奏经过快进')),
       h('div', 'paper-foot', next, x)), h('i', 'rod'))
   }
 
