@@ -1,7 +1,7 @@
 /**
  * 人物实验页。参数：
  * kind=soldier|scribe|…　view=face|eye|half|full|back|side|top|squad|lods|phases　lod=0–3　raise=右,左　stride、walk、kneel、lean、yaw、pitch、wind、seed、t（冻结时间）、
- * el、az（日高与方位）、detail、fov、cam=x,y,z,tx,ty,tz、anim=1
+ * shade（着色器级别，缺省随 lod）、el、az（日高与方位）、detail、fov、cam=x,y,z,tx,ty,tz、anim=1
  */
 import { Color, DoubleSide, InstancedBufferAttribute, InstancedMesh, Matrix4, Mesh, PlaneGeometry, Vector3 } from 'three'
 import { FIGURE_KIND, FIGURE_POSE, FIGURE_SURFACE, sculpt, TINTS, toGeometry, type FigureKind, type FigureMesh } from '../src/figures/index.ts'
@@ -21,7 +21,7 @@ const [r0, l0] = (q.get('raise') ?? '0,0').split(',').map(Number) as [number, nu
 function material(k: FigureKind, level: number) {
   const t = TINTS[k], v = (c: readonly number[]) => `vec3(${c.map(n => n.toFixed(4)).join(',')})`
   return surfaceMaterial({
-    name: `figure-${k}-${level}`, side: DoubleSide, defines: { FIGURE_LOD: level, FIGURE_KIND: FIGURE_KIND[k] },
+    name: `figure-${k}-${level}`, side: DoubleSide, defines: { FIGURE_LOD: num('shade', level), FIGURE_KIND: FIGURE_KIND[k] },
     uniforms: { uPose: { value: [num('kneel', 0), num('lean', 0), num('yaw', 0), num('pitch', 0)] }, uWindy: { value: num('wind', 0.6) }, uDetail: { value: num('detail', level < 2 ? 1 : 0) }, uSway: { value: num('sway', 0) } },
     varyings: 'VARY vec3 vRest; VARY vec3 vRestN; VARY vec4 vPaint; flat VARY int vMat; flat VARY vec4 vWho;',
     vertexHead: `in uvec4 aRig; in vec4 aPaint; in vec4 aWho; in vec4 aGait; uniform vec4 uPose; uniform float uWindy,uSway;${FIGURE_POSE}`,

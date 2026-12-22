@@ -1,9 +1,9 @@
-/** 信号官：鹖冠双羽、鱼鳞彩甲、朱红披风，双手各执一面大旗 */
-import { FACE, hairline, headParts, HEAD_Y, onHead, scalp } from './human.ts'
+/** 信号官：漆冠插双羽、鱼鳞彩甲、赭黄披风，双手各执一面大旗 */
+import { chinCord, FACE, hairline, headParts, HEAD_Y, onHead, scalp } from './human.ts'
 import { emptyRaw, faced, rigid, type FigureDef, type Part, type Raw } from './part.ts'
 import { ball, box, cap, Clay, ell, loft, ring, smax, smooth, tube, type V3 } from './sdf.ts'
 import { bodyParts, CUIRASS, fistParts, goatee, handFlags, J, moustache, pauldron, POLE, skirt, skirtBone, torsoBone } from './soldier.ts'
-import { chinCord, headAt, onTorso } from './tailor.ts'
+import { headAt, onTorso } from './tailor.ts'
 import { Bone, Mat } from './types.ts'
 
 /** 大旗：杆自足侧直到头顶上方，与着色器 FLAG_* 一致 */
@@ -37,7 +37,7 @@ function crown(): { cap: Clay; tubes: Clay } {
   return { cap: cp, tubes: tb }
 }
 
-/** 鹖尾：左右各一支长羽，向后弯 */
+/** 雉尾：左右各一支长羽，向后弯 */
 function plumes(lod: number): Raw | null {
   const r = emptyRaw(), n = lod ? 5 : 16
   for (const s of [1, -1]) for (let e = 0; e <= n; e++) {

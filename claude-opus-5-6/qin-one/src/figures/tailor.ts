@@ -1,7 +1,7 @@
 /** 裁缝铺：宽袖、长袍、衣身等各人物共用的服饰 */
 import { limbBone, mix3, sub3, unit } from './human.ts'
 import { emptyRaw, faced, type BoneFn, type Part, type Raw } from './part.ts'
-import { cap, Clay, ell, fn, loft, ring, smax, smooth, tube, type V3 } from './sdf.ts'
+import { cap, Clay, ell, fn, loft, ring, smax, smooth, type V3 } from './sdf.ts'
 import { Bone, Mat } from './types.ts'
 import type { ArmPose } from './poses.ts'
 
@@ -30,7 +30,7 @@ export function wideSleeve(p: ArmPose, side: 1 | -1, o: { r?: [number, number, n
 
 /** 交领衣身：前襟开成 V 形 */
 export const gownBody = (keys: readonly (readonly [number, number, number, number])[], fold = 0.0035): Clay => new Clay().add(loft(keys, 0.01, (y, a) => fold * Math.sin(a * 11 + y * 26) * smooth(1.34, 1.1, y)))
-  .sub(ell([0, 1.53, 0.0], [0.078, 0.075, 0.09]), 0.006).sub(fn((x, y, z) => z < 0 ? 0.05 : (Math.abs(x + 0.006) - (y - 1.345) * 0.42) * 0.92, [-0.12, 1.33, 0, 0.12, 1.52, 0.2]), 0.006)
+  .sub(ell([0, 1.53, 0.0], [0.078, 0.075, 0.09]), 0.006).sub(fn((x, y, z) => z < 0 ? 0.05 : (Math.abs(x + 0.006) - (y - 1.35) * 0.38) * 0.93, [-0.12, 1.33, 0, 0.12, 1.52, 0.2]), 0.006)
 
 /** 腰带一圈 */
 export function sash(y0: number, y1: number, keys: readonly (readonly [number, number, number, number])[], out = 0.008): Clay {
@@ -39,8 +39,6 @@ export function sash(y0: number, y1: number, keys: readonly (readonly [number, n
   return new Clay().add(loft([[y0, a[0] + out, a[1] + out, a[2]], [(y0 + y1) / 2, m[0] + out + 0.002, m[1] + out + 0.002, m[2]], [y1, b[0] + out, b[1] + out, b[2]]], 0.004)).sub(loft([[y0 - 0.03, a[0] - 0.01, a[1] - 0.01, a[2]], [y1 + 0.03, b[0] - 0.01, b[1] - 0.01, b[2]]], 0))
 }
 
-/** 颏下系缨 */
-export const chinCord = (r = 0.0036, y = 0.05): Clay => new Clay().add(tube([[0.066, y, 0.035], [0.074, 0.0, 0.026], [0.069, -0.05, 0.03], [0.045, -0.096, 0.036], [0, -0.123, 0.052]], r), 0.002, true).add(tube([[0.002, -0.124, 0.054], [0.006, -0.155, 0.066], [0.004, -0.19, 0.068]], r), 0.003).add(tube([[-0.002, -0.124, 0.054], [-0.009, -0.15, 0.067], [-0.01, -0.18, 0.07]], r), 0.003).add(ell([0, -0.126, 0.055], [0.008, 0.007, 0.006]), 0.004)
 
 /** 直筒长裤的一侧 */
 export function pant(r0: number, r1: number, hem = 0.045): Clay {
