@@ -28,7 +28,7 @@ const SCENES: Record<string, Step[]> = {
   bell: every(9, 0.6, (e, i) => e.bell(i - 1, 0.8)),
   chorus: [[0.1, sing(LINE)]], solo: [[0.1, sing(LINE, 0)]], mid: [[0.1, sing(LINE, 1, 0.45)]], far: [[0.1, sing(LINE, 1, 0.9)]],
   relay: [[0.1, sing(LINE)], [2.4, sing(LINE, 0.8, 0.4)], [4.6, sing(LINE, 0.7, 0.7)], [6.8, sing(LINE, 0.6, 0.95)]],
-  start: [[0.1, sing('kai shi yun xing')]], long: [[0.1, sing('chong qi')]], cheer: [[0.1, e => e.cheer(1)]], cheerlow: [[0.1, e => e.cheer(0.3)]],
+  zhao: [[0.1, sing('feng zhao')]], jian: [[0.1, sing('zi jian')]], cheer: [[0.1, e => e.cheer(1)]], cheerlow: [[0.1, e => e.cheer(0.3)]],
   call: [[0.1, e => e.horn('call')]], answer: [[0.1, e => e.horn('answer')]], alarm: [[0.1, e => e.horn('alarm')]],
   sword: [[0.1, e => e.sword()]], flag: every(4, 1, (e, i) => e.flag(i / 2 - 0.75)), scroll: [[0.1, e => e.scroll()]],
   ui: (['hover', 'click', 'confirm', 'error', 'type', 'type', 'type', 'type'] as const).map((k, i): Step => [0.1 + i * 0.5, e => e.ui(k)]),
@@ -39,6 +39,9 @@ const SCENES: Record<string, Step[]> = {
   // 所有声音同时达到最大
   all: [[0, e => { bed({ wind: 1, flags: 1, hoof: 1, fire: 1, rumble: 1, crowd: 1 })(e); e.setMusic('syzygy') }], ...every(40, 0.25, (e, i) => { e.beat(i % 6, 1); if (i % 4 === 0) { e.drum(1); e.bell(i / 4, 1); e.flag(0) } }),
     ...every(4, 1.3, sing(LINE)), ...every(2, 3, e => { e.cheer(1); e.horn('alarm'); e.sword() }, 1)],
+  // 终章走一遍：日出，三日连珠，引力上托，塔崩，尾声
+  finale: [[0, e => { e.setMusic('result'); bed({ wind: 0.3, crowd: 0.3, flags: 0.3 })(e) }], [9, e => { e.setMusic('syzygy'); bed({ wind: 0.35, crowd: 0.45, rumble: 0.12 })(e) }], [18, e => e.horn('alarm')], [22, bed({ wind: 0.5, crowd: 0.6, rumble: 0.3 })],
+    [32, bed({ wind: 0.8, crowd: 0.4, rumble: 0.55, flags: 0.5 })], [44, bed({ wind: 1, rumble: 0.75, flags: 0.7 })], [54, bed({ wind: 0.9, rumble: 1 })], [54.2, e => e.drum(1)], [66, e => { e.setMusic('end'); bed({ wind: 0.25, rumble: 0.1 })(e) }], [74, bed({ wind: 0.18 })]],
   // 接近实际演出的一段：黎明里传令，鼓声落下，万旗翻动
   scene: [[0, e => { bed({ wind: 0.4, crowd: 0.4, fire: 0.3 })(e); e.setMusic('command') }], [2, e => e.horn('call')], [6.5, e => e.drum(1)], [7.2, sing(LINE)], [9.2, sing(LINE, 0.8, 0.5)], [11.4, sing(LINE, 0.7, 0.85)],
     ...every(12, 0.7, (e, i) => { e.beat(i % 6, 0.9); bed({ wind: 0.4, crowd: 0.2, fire: 0.3, flags: i % 2 ? 0.25 : 0.9 })(e) }, 13)],
@@ -48,7 +51,11 @@ async function offline(name: string, sec: number): Promise<AudioBuffer> {
   const sr = 48000, ctx = new OfflineAudioContext(2, Math.round(sec * sr), sr), engine = await Engine.create(ctx)
   for (const { name: clip, make } of recipes()) engine.load(clip, make())
   engine.setVolume(1, 0.8, 0.001)
-  const steps = [...(SCENES[name] ?? [])].sort((a, b) => a[0] - b[0]), GRID = 128 / sr
+  // 名字后缀 /notes 或 /pads 只保留配乐的一半，用来核对两者的平衡
+  const [base, part] = name.split('/')
+  if (part === 'notes') engine.tone = () => {}
+  if (part === 'pads') engine.note = engine.hit = () => {}
+  const steps = [...(SCENES[base] ?? [])].sort((a, b) => a[0] - b[0]), GRID = 128 / sr
   const tick = async (t: number): Promise<void> => {
     while (steps.length && steps[0][0] <= t + 1e-6) steps.shift()![1](engine)
     engine.advance(t); await engine.settle()
@@ -143,10 +150,10 @@ function bench(): void {
   }
   const section = (title: string, cls: string, ...kids: Node[]): void => { document.body.append(el('h2', { textContent: title }), el('div', { className: cls }, ...kids)) }
   let power = 0.8, size = 1, distance = 0, phase = 0, master = 1, music = 0.8
-  document.body.append(el('h1', { textContent: '声音实验页' }), el('p', { textContent: '全部由 Web Audio 实时合成。点击任意按钮即启动；加 ?render=chorus&sec=6 可离线渲染并画出频谱。' }))
+  document.body.append(el('h1', { textContent: '声音实验页' }), el('p', { textContent: '全部由 Web Audio 实时合成。点击任意按钮即启动；加 ?render=chorus&sec=8 可离线渲染并画出频谱。' }))
   section('总控', 'grid', slider('总音量', 1, v => { master = v; sound.setVolume(master, music) }), slider('配乐', 0.8, v => { music = v; sound.setVolume(master, music) }), slider('力度', 0.8, v => { power = v }), slider('规模', 1, v => { size = v }), slider('远近', 0, v => { distance = v }))
   const text = el('input', { type: 'text', value: LINE }), say = (s: string): void => { sound.chorus(s.split(/\s+/), { size, distance }) }
-  section('传令', 'row', text, button('齐声传令', () => say(text.value)), ...[LINE, 'kai shi ji suan', 'xi tong zi jian', 'jie chu dui lie', 'wan sui'].map(s => button(s, () => say(s))),
+  section('传令', 'row', text, button('齐声传令', () => say(text.value)), ...['feng zhao', 'zi jian', 'kai shi yun xing', 'wan sui'].map(s => button(s, () => say(s))),
     button('逐阵传远', () => { for (let i = 0; i < 4; i++) sound.chorus(text.value.split(/\s+/), { size: 1 - i * 0.12, distance: i * 0.31, delay: i * 2.1 }) }), button('欢呼', () => sound.cheer(power)))
   section('鼓', 'row', button('大鼓', () => sound.drum(power)), ...['大鼓', '边击', '小鼓', '双槌', '铜钲', '重鼓'].map((n, i) => button(`${i + 1} ${n}`, () => sound.beat(i, power))), button('下一拍', () => sound.beat(phase++ % 6, power)))
   section('器物', 'row', ...Array.from({ length: 8 }, (_, i) => button(`钟 ${i}`, () => sound.bell(i, power))), button('号角·令', () => sound.horn('call')), button('号角·应', () => sound.horn('answer')), button('号角·警', () => sound.horn('alarm')), button('剑', () => sound.sword()), button('旗', () => sound.flag(Math.random() * 2 - 1)), button('竹简', () => sound.scroll()))

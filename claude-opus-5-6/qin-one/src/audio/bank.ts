@@ -399,6 +399,15 @@ function throngClip(): Clip {
 
 /* ---------------------------------------------------------------- 清单 */
 
+/** 截去听不见的尾巴，省内存 */
+function trim(clip: Clip): Clip {
+  const first = clip[0]
+  let n = first.length
+  while (n > 2400 && clip.every(c => Math.abs(c[n - 1]) < 0.0005)) n--
+  if (n > first.length - 2400) return clip
+  return clip.map(c => { const o = c.slice(0, n); for (let i = 0; i < 480; i++) o[n - 1 - i] *= i / 480; return o }) as unknown as Clip
+}
+
 export const VARIANTS = { drum: 4, beat: 5, sword: 2, flag: 6, scroll: 2, hover: 3, type: 6, click: 3, confirm: 1, error: 1, horn: 2 } as const
 export const BELL_NOTES = [38, 41, 44, 47, 50, 53, 56, 59, 62, 65, 68, 71, 74, 77, 81, 85, 89]
 export const QING_NOTES = [66, 71, 76, 81, 86]
@@ -407,7 +416,7 @@ export const HARMONIC_NOTES = [62, 66, 70, 74, 78, 82]
 
 /** 按使用的先后排列：先是界面与空间，再是鼓与乐器 */
 export function recipes(): Recipe[] {
-  const list: Recipe[] = [], add = (name: string, make: () => Clip): void => { list.push({ name, make }) }
+  const list: Recipe[] = [], add = (name: string, make: () => Clip): void => { list.push({ name, make: name.startsWith('ir.') ? make : () => trim(make()) }) }
   const many = (name: string, n: number, make: (seed: number) => Clip): void => { for (let i = 0; i < n; i++) add(`${name}.${i}`, () => make(name.length * 977 + i * 7919 + 13)) }
   add('ir.near', nearClip); add('ir.plain', plainClip); add('ir.throng', throngClip)
   for (const k of ['hover', 'click', 'confirm', 'error', 'type'] as const) many(`ui.${k}`, VARIANTS[k], s => uiClip(k, s))

@@ -208,18 +208,22 @@ class Fire extends Bed {
   }
 }
 
-/** 大地：贴着听觉下限的轰鸣，夹着岩层断裂。小扬声器上靠它的谐波被听到 */
+/**
+ * 大地：贴着听觉下限的轰鸣，小扬声器上靠它的谐波被听到。
+ * 0.3 以下是远处的震颤，往上夹着岩层断裂，0.7 以上有巨石接连坠落，塔崩即用此段
+ */
 class Rumble extends Bed {
   readonly send = 0.25
   protected override rise = 0.9; protected override fall = 1.4
   private readonly f = Array.from({ length: 4 }, () => new Svf())
   private readonly heave = new Drift(0.7, this.r); private readonly shake = [new Drift(13, this.r), new Drift(11, this.r)]; private readonly swell = new Drift(0.18, this.r)
   private readonly grains = new Grains(24, this.r, this.sr)
-  private p = 0; private q = 0; private g = 0; private crack = 1.5
+  private p = 0; private q = 0; private g = 0; private crack = 1.5; private stone = 0.4
   protected render(a: number): void {
     const { f, dt, sr, r } = this, h = 0.75 + 0.3 * this.heave.step(dt) + 0.2 * this.swell.step(dt), s0 = this.shake[0].step(dt), s1 = this.shake[1].step(dt)
     f[0].set(58 + 22 * h, 1.1, sr); f[1].set(62 + 22 * h, 1.1, sr); f[2].set(135, 0.8, sr); f[3].set(148, 0.8, sr)
-    const g = a * h, wp = TAU * (34 + 5 * a) / sr, wq = TAU * (36.3 + 5.4 * a) / sr
+    // 塔崩时持续的轰鸣退后一步，把位置让给一块块坠石
+    const fall = smooth(0.68, 1, a), g = a * h * (1 - 0.45 * fall), wp = TAU * (34 + 5 * a) / sr, wq = TAU * (36.3 + 5.4 * a) / sr
     for (let i = 0; i < BLOCK; i++) {
       const k = this.g + (g - this.g) * i / BLOCK, x = (r() * 2 - 1) * 2.4, y = (r() * 2 - 1) * 2.4
       f[0].run(x); f[1].run(y); f[2].run(x); f[3].run(y)
@@ -237,6 +241,15 @@ class Rumble extends Bed {
       const pan = r() * 1.6 - 0.8, big = 0.4 + 0.6 * r(), n = 3 + Math.floor(r() * 6)
       this.grains.fire(a * big * 1.1, 260, 0.7, 0.004, 0.5 + 0.5 * r(), pan, 0, true, 44 + 20 * r(), 0.55, 0.8)
       for (let k = 0; k < n; k++) this.grains.fire(a * big * (0.3 + 0.7 * r()), 300 + 1300 * r() ** 2, 0.9, 0.001, 0.04 + 0.12 * r(), clamp(pan + r() * 0.5 - 0.25, -1, 1), 0.02 + 0.4 * r() ** 1.5, true)
+    }
+    if (fall > 0) this.stone -= dt * (0.3 + fall)
+    if (this.stone < 0) { // 巨石坠地：沉闷的一砸，石面相碰，碎块四散
+      this.stone = 0.25 + 1.1 * r()
+      const pan = r() * 1.7 - 0.85, big = fall * (0.35 + 0.65 * r() ** 1.5)
+      this.grains.fire(big * 1.9, 210, 0.7, 0.002, 0.45 + 0.35 * r(), pan, 0, true, 52 + 26 * r(), 0.6, 0.9)
+      this.grains.fire(big * 1.5, 520 + 500 * r(), 1.8, 0.0008, 0.07 + 0.06 * r(), pan)
+      this.grains.fire(big * 1, 1300 + 900 * r(), 0.6, 0.03, 0.6 + 0.5 * r(), pan, 0.02)
+      for (let k = 0; k < 5; k++) this.grains.fire(big * 1.5 * r(), 700 + 1900 * r(), 2.4, 0.0006, 0.02 + 0.05 * r(), clamp(pan + r() * 0.8 - 0.4, -1, 1), 0.06 + 0.7 * r() ** 1.4)
     }
     this.grains.run()
   }
@@ -289,7 +302,7 @@ class Crowd extends Bed {
 }
 
 /** 各层在强度为 1 时的响度校准 */
-const TRIM: Record<Layer, number> = { wind: 1, flags: 1, hoof: 1, fire: 1, rumble: 1, crowd: 1 }
+const TRIM: Record<Layer, number> = { wind: 0.5, flags: 0.68, hoof: 0.75, fire: 0.85, rumble: 0.8, crowd: 0.7 }
 
 export class Ambience {
   readonly target: Record<Layer, number> = { wind: 0, flags: 0, hoof: 0, fire: 0, rumble: 0, crowd: 0 }
