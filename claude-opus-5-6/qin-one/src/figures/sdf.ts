@@ -98,7 +98,7 @@ export function tube(pts: V3[], r: number | number[]): Prim[] {
 export const fn = (f: F3, b: Box): Prim => ({ f, cx: (b[0] + b[3]) / 2, cy: (b[1] + b[4]) / 2, cz: (b[2] + b[5]) / 2, r: Math.hypot(b[3] - b[0], b[4] - b[1], b[5] - b[2]) / 2, box: b })
 
 /** 按键值取平滑曲线（单调三次） */
-function curve(keys: readonly (readonly number[])[], col: number): (t: number) => number {
+export function curve(keys: readonly (readonly number[])[], col: number): (t: number) => number {
   const n = keys.length, X = keys.map(k => k[0]!), Y = keys.map(k => k[col]!), D: number[] = [], M: number[] = []
   for (let i = 0; i < n - 1; i++) D.push((Y[i + 1]! - Y[i]!) / (X[i + 1]! - X[i]!))
   for (let i = 0; i < n; i++) M.push(i === 0 ? D[0]! : i === n - 1 ? D[n - 2]! : D[i - 1]! * D[i]! <= 0 ? 0 : 2 * D[i - 1]! * D[i]! / (D[i - 1]! + D[i]!))

@@ -24,8 +24,8 @@ if (!isMainThread) {
   if (existsSync(out) && existsSync(stamp) && readFileSync(stamp, 'utf8') === key) console.log('人物模型没有变化，沿用上次的结果')
   else {
     const t0 = performance.now(), jobs: Job[] = CAST.flatMap(id => figure(id).parts.map((_, part) => ({ id, part })))
-    // 步长细、体积大的先做
-    const cost = (j: Job) => { const p = figure(j.id).parts[j.part]!, b = p.box, h = p.fine?.h ?? p.h; return ((b[3] - b[0]) * (b[4] - b[1]) + (b[4] - b[1]) * (b[5] - b[2]) + (b[5] - b[2]) * (b[3] - b[0])) / (h * h) }
+    // 布料模拟最慢，先做；其余步长细、体积大的在前
+    const cost = (j: Job) => { const p = figure(j.id).parts[j.part]!, b = p.box, h = p.fine?.h || p.h; return p.shell ? 1e9 : ((b[3] - b[0]) * (b[4] - b[1]) + (b[4] - b[1]) * (b[5] - b[2]) + (b[5] - b[2]) * (b[3] - b[0])) / (h * h) }
     jobs.sort((a, b) => cost(b) - cost(a))
     const done = new Map<CastId, PartShots[]>(CAST.map(id => [id, []])), slow: [number, string][] = []
     await new Promise<void>((ok, no) => {

@@ -39,4 +39,5 @@ export const Bone = {
 export const Mat = {
   SKIN: 0, HAIR: 1, ROBE: 2, ARMOR: 3, CORD: 4, LEATHER: 5, BRONZE: 6, WOOD: 7,
   FLAG_R: 8, FLAG_L: 9, TROUSER: 10, BAMBOO: 11, HORSE: 12, MANE: 13, SILK: 14, WOOL: 15, WIG: 16, JADE: 17, EYE: 18, STEEL: 19,
+  /** 逐片雕出的甲片，附加通道为片内坐标与片种 */ PLATE: 20,
 } as const

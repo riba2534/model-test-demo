@@ -1,21 +1,25 @@
-import { DepthTexture, FloatType, GreaterEqualCompare, LessEqualCompare, LinearFilter, Matrix4, Mesh, OrthographicCamera, PerspectiveCamera, Vector3, WebGLRenderTarget, type Material, type Object3D, type Scene, type WebGLRenderer } from 'three'
-import { G } from './shared.ts'
+import { DepthTexture, FloatType, GreaterEqualCompare, LessEqualCompare, LinearFilter, Matrix4, Mesh, NearestFilter, OrthographicCamera, PerspectiveCamera, RedFormat, UnsignedByteType, Vector3, WebGLRenderTarget, type Material, type Object3D, type Scene, type WebGLRenderer } from 'three'
+import { CASCADES, G } from './shared.ts'
 
 const BIAS = new Matrix4().set(0.5, 0, 0, 0.5, 0, 0.5, 0, 0.5, 0, 0, 0.5, 0.5, 0, 0, 0, 1)
 const BIAS_REV = new Matrix4().set(0.5, 0, 0, 0.5, 0, 0.5, 0, 0.5, 0, 0, 1, 0, 0, 0, 0, 1)
+/** 各级联的投影盒向太阳方向多留的长度（米） */
+const BACK = [60, 80, 200, 1400] as const
 
-/** 三级级联日影。对象的 castShadow 为真且材质带 depth 变体时参与投影 */
+/** 四级级联日影。对象的 castShadow 为真且材质带 depth 变体时参与投影 */
 export class Shadows {
   /** 各级联覆盖的最远视距（米） */
-  splits: [number, number, number] = [26, 130, 800]
+  splits: [number, number, number, number] = [7, 28, 130, 800]
   /** 每次渲染某一级联前调用，用来切换该级联的实例范围 */
   onCascade: ((cascade: number, camera: OrthographicCamera) => void) | null = null
   /** 投影全部画完后调用，用来收起只供投影的网格 */
   onDone: (() => void) | null = null
   readonly target: WebGLRenderTarget
-  readonly cameras = [new OrthographicCamera(), new OrthographicCamera(), new OrthographicCamera()]
+  readonly cameras = Array.from({ length: CASCADES }, () => new OrthographicCamera())
   /** 各级联每隔几帧更新一次。镜头跳切时全部立即更新 */
-  every: [number, number, number] = [1, 2, 4]
+  every: [number, number, number, number] = [1, 2, 4, 4]
+  /** 半影随遮挡物的远近变宽，需要额外的原始深度 */
+  readonly soft: boolean
   private readonly size: number
   private ready = false
   private frame = 0
@@ -24,20 +28,23 @@ export class Shadows {
   private readonly lastDir = new Vector3()
   private readonly lastSun = new Vector3()
 
-  constructor(renderer: WebGLRenderer, size: number) {
-    this.size = size
+  constructor(renderer: WebGLRenderer, size: number, soft: boolean) {
+    // 四级拼成 2 × 2，边长只有单级的两倍；显卡容不下时减半
+    while (size * 2 > renderer.capabilities.maxTextureSize) size /= 2
+    this.size = size; this.soft = soft
     const reversed = renderer.capabilities.reversedDepthBuffer
-    const depth = new DepthTexture(size * 3, size, FloatType)
+    const depth = new DepthTexture(size * 2, size * 2, FloatType)
     depth.compareFunction = reversed ? GreaterEqualCompare : LessEqualCompare
     depth.minFilter = depth.magFilter = LinearFilter
-    this.target = new WebGLRenderTarget(size * 3, size, { depthTexture: depth, depthBuffer: true })
-    G.uShadowMap.value = depth
+    this.target = new WebGLRenderTarget(size * 2, size * 2, { format: RedFormat, type: soft ? FloatType : UnsignedByteType, minFilter: NearestFilter, magFilter: NearestFilter, depthTexture: depth, depthBuffer: true })
+    G.uShadowMap.value = depth; G.uShadowRaw.value = this.target.texture; G.uShadowSpan.value.setScalar(reversed ? 1 : -1)
   }
 
-  render(renderer: WebGLRenderer, scene: Scene, camera: PerspectiveCamera): void {
+  /** angular 为日轮视半径（弧度）。画面里的太阳比真实的大一圈，半影按真实的日轮折算 */
+  render(renderer: WebGLRenderer, scene: Scene, camera: PerspectiveCamera, angular: number): void {
     const sun = G.uSunDir.value[0]!, col = G.uSunCol.value[0]!
     const on = sun.y > 0.01 && col.r + col.g + col.b > 0.01
-    G.uShadowOn.value = on ? 1 : 0
+    G.uShadowOn.value = on ? 1 : 0; G.uShadowSoft.value = this.soft ? Math.tan(angular) * 0.42 : 0
     const prevTarget = renderer.getRenderTarget(), prevAuto = renderer.autoClear
     if (!on) {
       this.lit = false
@@ -63,21 +70,22 @@ export class Shadows {
     renderer.setRenderTarget(this.target)
     renderer.autoClear = false
     this.target.scissorTest = true
-    const bias = renderer.capabilities.reversedDepthBuffer ? BIAS_REV : BIAS
+    const reversed = renderer.capabilities.reversedDepthBuffer, bias = reversed ? BIAS_REV : BIAS
     let near = camera.near
-    for (let c = 0; c < 3; c++) {
+    for (let c = 0; c < CASCADES; c++) {
       const far = this.splits[c]!
       const cam = this.cameras[c]!, from = near
       near = far * 0.9
       if (!all && f % this.every[c]! !== c % this.every[c]!) continue
       this.fit(cam, camera, from, far, sun, c)
-      this.target.viewport.set(c * this.size, 0, this.size, this.size); this.target.scissor.copy(this.target.viewport)
+      this.target.viewport.set((c & 1) * this.size, (c >> 1) * this.size, this.size, this.size); this.target.scissor.copy(this.target.viewport)
       renderer.setRenderTarget(this.target)
       renderer.clear(true, true, false)
       this.onCascade?.(c, cam)
       renderer.render(scene, cam)
       G.uShadowMat.value[c]!.copy(bias).multiply(cam.projectionMatrix).multiply(cam.matrixWorldInverse)
       G.uShadowTexel.value.setComponent(c, (cam.right - cam.left) / this.size)
+      G.uShadowSpan.value.setComponent(c, (reversed ? 1 : -1) / (cam.far - cam.near))
     }
     this.onDone?.()
     hidden.forEach((o, i) => { o.layers.mask = masks[i]! })
@@ -98,7 +106,7 @@ export class Shadows {
     radius = Math.ceil(radius * (cascade ? 1.05 : 1) * 4) / 4
     const p = new Vector3(0, 0, -center).applyMatrix4(view.matrixWorld)
     const up = Math.abs(sun.y) > 0.98 ? new Vector3(0, 0, 1) : new Vector3(0, 1, 0)
-    const back = [60, 200, 1400][cascade]! + radius
+    const back = BACK[cascade]! + radius
     cam.up.copy(up)
     cam.position.copy(p).addScaledVector(sun, back)
     cam.lookAt(p)
