@@ -1,7 +1,7 @@
-import { BOARD_M, CELLS, CPU, CPU_W, DISK, WORD_CELLS, wordCell } from '../world/board.ts'
+import { BANK_CELLS, BANK_PITCH, BOARD_M, CELLS, CPU, CPU_W, DISK, DISPLAY, PIXEL_CELLS, RAM_V, WORD_CELLS, wordCell } from '../world/board.ts'
 import { OP_COST } from './calibration.ts'
 import { Op, describe, faultText } from './isa.ts'
-import { Gate, IO_DISK, Phase } from './types.ts'
+import { FB_ADDR, FB_WORDS, Gate, IO_DISK, Phase } from './types.ts'
 import type { Beat, BusTransfer, Chip, InstrInfo, Job, Machine, Stats } from './types.ts'
 
 const NONE = 0xffff
@@ -17,19 +17,26 @@ export const REACTION_S = 0.25
 export const RIDER_MPS = 12
 
 const METRE = BOARD_M / CELLS
-/** 中军的内存口岸在近边正中 */
-const PORT_U = CPU.u + CPU.w / 2, PORT_V = CPU.v
-const DISK_CELLS = DISK.v - PORT_V
+const MID = CELLS / 2
+/** 中军远边到外存近边 */
+const DISK_CELLS = DISK.v - (CPU.v + CPU.h)
 
-/** 口岸到各字所在营地的路程（站位数，沿驰道横平竖直地走） */
+/** 中军到各字所在营地的单程（站位数）。只走驰道与各行营前的横街，近处的营从中军近边出发，两侧的从侧边，远处的从远边 */
 const reachOf = (() => {
   let table: Float64Array | null = null
   return () => {
     if (table) return table
     table = new Float64Array(65536)
     for (let a = 0; a < 65536; a++) {
-      const { u, v } = wordCell(a)
-      table[a] = Math.abs(u + WORD_CELLS / 2 - PORT_U) + Math.abs(v + WORD_CELLS / 2 - PORT_V)
+      const i = a - FB_ADDR
+      if (i >= 0 && i < FB_WORDS) {
+        table[a] = CPU.v - (DISPLAY.v + DISPLAY.h) + Math.abs(DISPLAY.u + ((i & 31) + 0.5) * 8 * PIXEL_CELLS - MID)
+        continue
+      }
+      const u = wordCell(a).u + WORD_CELLS / 2, street = RAM_V + (a >>> 13) * BANK_PITCH + BANK_CELLS + 16
+      const beside = street > CPU.v && street < CPU.v + CPU.h
+      table[a] = beside ? Math.abs(u - MID) - CPU.w / 2 + Math.abs(street - (CPU.v + CPU.h / 2))
+        : Math.abs(u - MID) + (street <= CPU.v ? CPU.v - street : street - CPU.v - CPU.h)
     }
     return table
   }
