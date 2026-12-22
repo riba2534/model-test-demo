@@ -123,16 +123,17 @@ function carved(def: FigureDef, part: Part): PartShots {
   return { fine: own && dress(def, part, simplify(own, [fine!.tris], part.weight)[0]!, 0, fine!.f ?? part.f, fine!.eps ?? part.eps), lods: rough(def, part) }
 }
 function direct(def: FigureDef, part: Part): PartShots {
-  const scene = sceneOf(def), k = part.ao ?? 1
+  const scene = sceneOf(def), k = part.ao ?? 1, at = part.at
   const make = (lod: number) => {
     const r = part.raw!(lod)
+    if (r && at) for (let i = 0; i < r.pos.length; i++) r.pos[i]! += at[i % 3]!
     if (r && k > 0) for (let i = 0, n = r.pos.length / 3; i < n; i++) { const o = i * 3, l = Math.hypot(r.nor[o]!, r.nor[o + 1]!, r.nor[o + 2]!) || 1, x = r.nor[o]! / l, y = r.nor[o + 1]! / l, z = r.nor[o + 2]! / l; r.paint[i * 4] = Math.round(r.paint[i * 4]! * occlusion(scene, r.pos[o]! + x * 0.006, r.pos[o + 1]! + y * 0.006, r.pos[o + 2]! + z * 0.006, x, y, z, k)) }
     return r && r.idx.length ? r : null
   }
   return { fine: make(-1), lods: Array.from({ length: def.lods }, (_, l) => make(l)) }
 }
 function draped(def: FigureDef, part: Part): PartShots {
-  const src = part.shell!(), { pos: P } = src.tri, drop = part.drop, scene = sceneOf(def, part), goals = [part.fine!.tris, ...part.tris.filter(t => t > 0)]
+  const src = part.shell!(), [ax, ay, az] = part.at ?? [0, 0, 0], { pos: P } = src.tri, drop = part.drop, scene = sceneOf(def, part), goals = [part.fine!.tris, ...part.tris.filter(t => t > 0)]
   let tri = src.tri
   if (drop) { const I: number[] = [], out = (v: number) => drop(P[v * 3]!, P[v * 3 + 1]!, P[v * 3 + 2]!) < 0; for (let t = 0; t < tri.idx.length; t += 3) if (!(out(tri.idx[t]!) && out(tri.idx[t + 1]!) && out(tri.idx[t + 2]!))) I.push(tri.idx[t]!, tri.idx[t + 1]!, tri.idx[t + 2]!); tri = compact(P, I) }
   const look = nearby(src), shots = simplify(tri, goals, part.weight)
@@ -142,7 +143,7 @@ function draped(def: FigureDef, part: Part): PartShots {
     for (let i = 0; i < m.idx.length; i += 3) { const a = m.idx[i]! * 3, b = m.idx[i + 1]! * 3, c = m.idx[i + 2]! * 3, Q = m.pos, ux = Q[b]! - Q[a]!, uy = Q[b + 1]! - Q[a + 1]!, uz = Q[b + 2]! - Q[a + 2]!, vx = Q[c]! - Q[a]!, vy = Q[c + 1]! - Q[a + 1]!, vz = Q[c + 2]! - Q[a + 2]!; area += Math.hypot(uy * vz - uz * vy, uz * vx - ux * vz, ux * vy - uy * vx) / 2 }
     const reach = clamp(Math.sqrt(area / m.idx.length * 3) * 0.45, 0.002, 0.02)
     for (let i = 0; i < n; i++) {
-      const x = m.pos[i * 3]!, y = m.pos[i * 3 + 1]!, z = m.pos[i * 3 + 2]!, { nor, ch } = look(x, y, z, reach)
+      const { nor, ch } = look(m.pos[i * 3]!, m.pos[i * 3 + 1]!, m.pos[i * 3 + 2]!, reach), x = m.pos[i * 3]! + ax, y = m.pos[i * 3 + 1]! + ay, z = m.pos[i * 3 + 2]! + az
       raw.pos.push(x, y, z); raw.nor.push(...nor)
       part.bone(x, y, z, rig)
       raw.rig.push(rig[0], rig[1], pack(rig[2]), part.mat)
@@ -155,7 +156,7 @@ function draped(def: FigureDef, part: Part): PartShots {
   const sewn = (lod: number): Raw[] => (src.trims?.(lod) ?? []).map(s => {
     const raw = emptyRaw(), rig: Rig = [0, 0, 0]
     for (let i = 0; i < s.tri.pos.length / 3; i++) {
-      const [x, y, z] = [s.tri.pos[i * 3]!, s.tri.pos[i * 3 + 1]!, s.tri.pos[i * 3 + 2]!], [u, v, w] = [s.nor[i * 3]!, s.nor[i * 3 + 1]!, s.nor[i * 3 + 2]!]
+      const [x, y, z] = [s.tri.pos[i * 3]! + ax, s.tri.pos[i * 3 + 1]! + ay, s.tri.pos[i * 3 + 2]! + az], [u, v, w] = [s.nor[i * 3]!, s.nor[i * 3 + 1]!, s.nor[i * 3 + 2]!]
       raw.pos.push(x, y, z); raw.nor.push(u, v, w); part.bone(x, y, z, rig); raw.rig.push(rig[0], rig[1], pack(rig[2]), part.mat)
       raw.paint.push(pack(occlusion(scene, x + u * 0.006, y + v * 0.006, z + w * 0.006, u, v, w, part.ao ?? 1)), pack(s.ch[i * 4 + 1]!), pack(s.ch[i * 4 + 2]!), pack(s.ch[i * 4 + 3]!))
     }

@@ -2,7 +2,7 @@ import { BufferGeometry, DataTexture, DoubleSide, Frustum, GLSL3, Group, HalfFlo
 import { BUMP, surfaceMaterial, type LitMaterial } from '../render/lit.ts'
 import { toGeometry, type FigureLibrary } from '../figures/index.ts'
 import type { Sculpt } from '../figures/types.ts'
-import { DRESS_GLSL, outfit, PIECES } from '../figures/wardrobe.ts'
+import { clerk, CLERK_PIECES, DRESS_GLSL, outfit, PIECES } from '../figures/wardrobe.ts'
 import { FORMATION, type Formation } from './formation.ts'
 import { BOARD_Z0, CELLS, DISK, S, worldU, worldV } from './board.ts'
 
@@ -130,11 +130,11 @@ export class Crowd {
   constructor(renderer: WebGLRenderer, formation: Formation, lib: FigureLibrary, glsl: Glsl) {
     this.renderer = renderer; this.formation = formation
     this.roll = new Roll(formation, 2048, 12000); this.shadowRoll = new Roll(formation, 1024, 4000)
-    const men = PIECES.map(id => lib[id]), geo = new Map<Sculpt, BufferGeometry[]>()
+    const men = PIECES.map(id => lib[id]), clerks = CLERK_PIECES.map(id => lib[id]), geo = new Map<Sculpt, BufferGeometry[]>()
     const at = (s: Sculpt, l: number) => { let g = geo.get(s); if (!g) { g = [s.fine, ...s.lods].map((m, i) => m?.index.length ? toGeometry(m) : i ? new BufferGeometry() : null!); g[0] ??= g[1]!; geo.set(s, g) } return g[l]! }
     const rack = (list: Sculpt[], scribe: boolean, shadow: boolean): Rack => ({ scribe, rails: [0, 1, 2].map(l => shadow && l === 0 ? [] : list.map(s => this.rail(at(s, l), glsl, l, scribe, shadow, [200, 1100, 6000][l]!))) })
-    this.near = [rack(men, false, false), rack([lib.scribe], true, false)]
-    this.shadowNear = [rack(men, false, true), rack([lib.scribe], true, true)]
+    this.near = [rack(men, false, false), rack(clerks, true, false)]
+    this.shadowNear = [rack(men, false, true), rack(clerks, true, true)]
     for (const l of [2, 3] as const) {
       const pair = (shadow: boolean) => ({ men: this.batch(at(lib.soldier, l + 1), glsl, l, false, shadow, shadow ? 900 : MAX_TILES[l]), scribes: this.batch(at(lib.scribe, l + 1), glsl, l, true, shadow, shadow ? 900 : MAX_TILES[l]) })
       this.far.push(pair(false)); this.shadowFar.push(pair(true))
@@ -332,7 +332,7 @@ ${fig.pose}`,
           if (d >= max) continue
           if (!lift) { s.center.set((u + 0.5) * S - 3000, 1.35, BOARD_Z0 - (v + 0.5) * S); s.radius = 1.75; if (!F.intersectsSphere(s)) continue }
           const scribe = v >= DISK.v, level = Math.max(from, d < far[0] ? 0 : d < far[1] ? 1 : 2), rails = racks[scribe ? 1 : 0]!.rails[level]!
-          for (const p of scribe ? ONE : outfit(cellHash(u + 61, v + 29), cellHash(u + 17, v + 71))) { const r = rails[p]!, o = r.n * 4, q = r.men.array as Uint16Array; if (o >= q.length) continue; q[o] = u; q[o + 1] = v; q[o + 2] = rx + (i & 3); q[o + 3] = ry + (i >> 2); r.n++ }
+          for (const p of (scribe ? clerk : outfit)(cellHash(u + 61, v + 29), cellHash(u + 17, v + 71))) { const r = rails[p]!, o = r.n * 4, q = r.men.array as Uint16Array; if (o >= q.length) continue; q[o] = u; q[o + 1] = v; q[o + 2] = rx + (i & 3); q[o + 3] = ry + (i >> 2); r.n++ }
         }
       }
     }
@@ -396,7 +396,6 @@ ${fig.pose}`,
     for (const r of this.shadowNear) for (const l of r.rails) for (const q of l) q.mesh.visible = false
   }
 }
-const ONE = [0] as const
 function instanced(src: BufferGeometry): InstancedBufferGeometry {
   const g = new InstancedBufferGeometry()
   for (const k of Object.keys(src.attributes)) g.setAttribute(k, src.attributes[k]!)
