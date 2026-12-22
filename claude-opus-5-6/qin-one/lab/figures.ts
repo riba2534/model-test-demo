@@ -66,6 +66,8 @@ if (view === 'squad' || view === 'top') {
   kinds.forEach((k, i) => place(k, lib[k][Math.min(lod, lib[k].length - 1)]!, lod, [{ x: (i - 3.5) * 1.6, z: 0, r: 0, l: 0 }]))
 } else place(kind, L[lod]!, lod, [one])
 
+if (kind === 'scribe') { for (const k in cams) if (!['squad', 'top', 'lods', 'phases', 'cast'].includes(k)) { cams[k]![1]! -= 0.62; cams[k]![4]! -= 0.62 } cams.full = [0.95, 1.15, 2.1, 0, 0.5, 0.05, 36]; cams.half = [0.4, 1.35, 1.3, 0, 0.65, 0.1, 36]; cams.desk = [-0.15, 1.35, 0.95, 0, 0.35, 0.25, 36] }
+if (kind === 'rider') Object.assign(cams, { full: [2.6, 1.9, 4.2, 0, 1.35, 0.1, 42], side: [6, 1.6, 0.1, 0, 1.4, 0.1, 36], face: [0.9, 2.3, 1.6, 0, 2.2, 0, 24], half: [1.3, 2.2, 3.2, 0, 1.75, 0.3, 36], phases: [0, 2, 17, 0, 1.3, 0, 34], horse: [1.2, 1.75, 2.9, 0, 1.55, 0.9, 30], back: [-2.8, 2.2, -4.2, 0, 1.3, 0, 42] })
 const c = (q.get('cam')?.split(',').map(Number) ?? cams[view] ?? cams.full)!
 stage.camera.position.set(c[0]!, c[1]!, c[2]!); stage.camera.fov = num('fov', c[6] ?? 40); stage.camera.near = 0.05; stage.camera.lookAt(new Vector3(c[3], c[4], c[5]))
 if (q.has('dof')) { stage.pipeline.dof = num('dof', 0); stage.pipeline.focus = stage.camera.position.distanceTo(new Vector3(c[3], c[4], c[5])) }

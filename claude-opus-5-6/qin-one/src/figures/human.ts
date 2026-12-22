@@ -1,5 +1,5 @@
 /** 人体公用部件：头脸、发、手。头部坐标以两眼连线中点高度为原点，+z 朝前，+x 为人物左侧 */
-import type { BoneFn, Part, Rig } from './part.ts'
+import type { BoneFn, Part } from './part.ts'
 import { ball, cap, Clay, clamp, ell, fn, lerp, ring, smooth, type V3 } from './sdf.ts'
 import { Bone, Mat } from './types.ts'
 
@@ -164,4 +164,41 @@ export function fist(open = 0): Clay {
   return c
 }
 
-export const arm = (rig: Rig, up: number, fore: number, y: number, pivot: number, span: number) => { rig[0] = up; rig[1] = fore; rig[2] = smooth(pivot + span, pivot - span, y) }
+/** 一般姿势的手臂：肩 S、肘 E、拳心 H（左侧）。骨骼权重按到肘平分面的距离过渡 */
+export interface ArmSpec { S: V3; E: V3; H: V3; r?: [number, number, number]; tris?: number[]; mat?: number; flare?: number; fold?: number; rigid?: boolean; trim?: number }
+export const sub3 = (a: V3, b: V3): V3 => [a[0] - b[0], a[1] - b[1], a[2] - b[2]]
+export const mix3 = (a: V3, b: V3, t: number): V3 => [lerp(a[0], b[0], t), lerp(a[1], b[1], t), lerp(a[2], b[2], t)]
+export const unit = (a: V3): V3 => { const l = Math.hypot(...a) || 1; return [a[0] / l, a[1] / l, a[2] / l] }
+export function limbBone(S: V3, E: V3, H: V3, root: number, up: number, lo: number, span = 0.05): BoneFn {
+  const u = unit(sub3(E, S)), v = unit(sub3(H, E)), n = unit([u[0] + v[0], u[1] + v[1], u[2] + v[2]])
+  return (x, y, z, o) => {
+    const e = smooth(-span, span, (x - E[0]) * n[0] + (y - E[1]) * n[1] + (z - E[2]) * n[2])
+    if (e > 0) { o[0] = up; o[1] = lo; o[2] = e; return }
+    o[0] = root; o[1] = up; o[2] = smooth(-0.045, 0.05, (x - S[0]) * u[0] + (y - S[1]) * u[1] + (z - S[2]) * u[2] + Math.max(0, (x - S[0]) * (Math.sign(S[0]) || 1)) * 0.6)
+  }
+}
+/** 袖：可带宽袖口 */
+export function sleeveOf(a: ArmSpec): { clay: Clay; cuff: V3 } {
+  const [r0, r1, r2] = a.r ?? [0.066, 0.057, 0.05], u = unit(sub3(a.H, a.E)), l = Math.hypot(...sub3(a.H, a.E)), w: V3 = [a.E[0] + u[0] * (l - 0.075), a.E[1] + u[1] * (l - 0.075), a.E[2] + u[2] * (l - 0.075)]
+  const sx = Math.sign(a.S[0]) || 1, c = new Clay().add(cap(a.S, a.E, r0, r1)).add(cap([a.S[0] - sx * 0.085, a.S[1] + 0.03, a.S[2] - 0.006], [a.S[0] - sx * 0.02, a.S[1] + 0.004, a.S[2]], r0 * 0.66, r0 * 0.88), 0.05).add(cap(a.E, w, r1, r2), 0.035), k = a.fold ?? 1
+  c.shape((x, y, z, d) => {
+    const e = Math.exp(-((x - a.E[0]) ** 2 + (y - a.E[1]) ** 2 + (z - a.E[2]) ** 2) / 0.0064), q = (x - a.E[0]) * u[0] + (y - a.E[1]) * u[1] + (z - a.E[2]) * u[2]
+    return d - 0.004 * k * e * Math.sin(y * 130 + z * 70 + x * 40) - 0.0024 * k * Math.sin(q * 85 + x * 30) * (1 - e)
+  })
+  c.shape((x, y, z, d) => Math.max(d, (x - w[0]) * u[0] + (y - w[1]) * u[1] + (z - w[2]) * u[2]))
+  c.sub(cap([w[0] + u[0] * 0.012, w[1] + u[1] * 0.012, w[2] + u[2] * 0.012], [w[0] + u[0] * 0.05, w[1] + u[1] * 0.05, w[2] + u[2] * 0.05], r2 - 0.016), 0.004)
+  return { clay: c, cuff: w }
+}
+export function armParts(a: ArmSpec, root: number, up: number, lo: number, o: { pair?: boolean; name?: string; hand?: boolean } = {}): Part[] {
+  const { clay, cuff } = sleeveOf(a), pair = o.pair ?? true, n = o.name ?? '', bone = a.rigid ? ((_x, _y, _z, r) => { r[0] = root; r[1] = root; r[2] = 0 }) as BoneFn : limbBone(a.S, a.E, a.H, root, up, lo), u = unit(sub3(a.H, a.E))
+  const t = a.tris ?? [245, 48, 12]
+  const list: Part[] = [{ name: 'sleeve' + n, mat: a.mat ?? Mat.ROBE, f: clay.build(), box: clay.box, h: 0.008, tris: t, bone, pair, paint: (x, y, z, p) => { p[2] = a.trim === 0 ? 0 : 0.5 + ((x - cuff[0]) * u[0] + (y - cuff[1]) * u[1] + (z - cuff[2]) * u[2] + (a.trim ?? 0.018)) * 6 } }]
+  if (o.hand !== false) {
+    const s = Math.sign(a.H[0]) || 1, fi = fist(), lone: BoneFn = (_x, _y, _z, r) => { r[0] = a.rigid ? root : lo; r[1] = r[0]; r[2] = 0 }
+    const wr = new Clay().add(cap([cuff[0] - u[0] * 0.05, cuff[1] - u[1] * 0.05, cuff[2] - u[2] * 0.05], mix3(cuff, a.H, 0.75), 0.0265, 0.024))
+    const f = fi.build(), b = fi.box
+    list.push({ name: 'fist' + n, mat: Mat.SKIN, f: s < 0 && !pair ? (x, y, z) => f(-x, y, z) : f, box: s < 0 && !pair ? [-b[3], b[1], b[2], -b[0], b[4], b[5]] : b, h: 0.0034, tris: [230, 28, 0], at: a.H, bone: lone, pair, margin: 0.004, eps: 0.0014 })
+    list.push({ name: 'wrist' + n, mat: Mat.SKIN, f: wr.build(), box: wr.box, h: 0.005, tris: [40, 8, 0], bone: lone, pair, margin: 0.006 })
+  }
+  return list
+}

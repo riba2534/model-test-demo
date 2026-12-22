@@ -57,6 +57,12 @@ const SWAP = new Map<number, number>([
 export const mirrorBone = (b: number) => SWAP.get(b) ?? b
 export const rigid = (b: number): BoneFn => (_x, _y, _z, o) => { o[0] = b; o[1] = b; o[2] = 0 }
 
+/** 整组部件平移，骨骼函数仍按原坐标求值 */
+export const lifted = (parts: Part[], d: V3): Part[] => parts.map(p => {
+  const a = p.at ?? [0, 0, 0], b = p.bone
+  return { ...p, at: [a[0] + d[0], a[1] + d[1], a[2] + d[2]] as V3, bone: (x, y, z, o) => b(x - d[0], y - d[1], z - d[2], o) }
+})
+
 const pack = (n: number) => Math.round(clamp(n, 0, 1) * 255)
 
 /** 场景距离：所有实体部件的并 */
@@ -107,7 +113,7 @@ export function buildPart(def: FigureDef, part: Part, scene = sceneOf(def)): (Ra
       const ux = P[q]! - P[p]!, uy = P[q + 1]! - P[p + 1]!, uz = P[q + 2]! - P[p + 2]!, vx = P[r]! - P[p]!, vy = P[r + 1]! - P[p + 1]!, vz = P[r + 2]! - P[p + 2]!
       area += Math.hypot(uy * vz - uz * vy, uz * vx - ux * vz, ux * vy - uy * vx) / 2
     }
-    const e = part.eps && lod === 0 ? part.eps : clamp(Math.sqrt(area / m.idx.length * 3) * 0.22, 0.0012, 0.03), f = part.f
+    const e = Math.min(clamp(Math.sqrt(area / m.idx.length * 3) * 0.22, 0.0012, 0.03), part.eps ? part.eps * [1, 2.5, 4][lod]! : 1), f = part.f
     for (let i = 0; i < n; i++) {
       const x = m.pos[i * 3]!, y = m.pos[i * 3 + 1]!, z = m.pos[i * 3 + 2]!
       const A = f(x + e, y - e, z - e), B = f(x - e, y - e, z + e), C = f(x - e, y + e, z - e), D = f(x + e, y + e, z + e)
@@ -147,11 +153,28 @@ function cull(def: FigureDef, part: Part, m: Tri): Tri {
   return I.length === m.idx.length ? m : compact(m.pos, I)
 }
 
-/** 单片三角，自动取与法线一致的绕向 */
-export function shard(p: V3[], bone: number, mat: number, nor: V3, ao = 215): Raw {
-  const [a, b, c] = p as [V3, V3, V3], u = [b[0] - a[0], b[1] - a[1], b[2] - a[2]] as const, v = [c[0] - a[0], c[1] - a[1], c[2] - a[2]] as const
-  const d = (u[1] * v[2] - u[2] * v[1]) * nor[0] + (u[2] * v[0] - u[0] * v[2]) * nor[1] + (u[0] * v[1] - u[1] * v[0]) * nor[2]
-  return { pos: p.flat(), nor: p.flatMap(() => [...nor]), idx: d > 0 ? [0, 1, 2] : [0, 2, 1], rig: p.flatMap(() => [bone, bone, 0, mat]), paint: p.flatMap(() => [ao, 0, 0, 0]) }
+/** 让每个三角形的绕向与顶点法线一致（手工简模用） */
+export function faced(r: Raw): Raw {
+  const { pos: P, nor: N, idx: I } = r
+  for (let i = 0; i < I.length; i += 3) {
+    const a = I[i]! * 3, b = I[i + 1]! * 3, c = I[i + 2]! * 3, ux = P[b]! - P[a]!, uy = P[b + 1]! - P[a + 1]!, uz = P[b + 2]! - P[a + 2]!, vx = P[c]! - P[a]!, vy = P[c + 1]! - P[a + 1]!, vz = P[c + 2]! - P[a + 2]!
+    const d = (uy * vz - uz * vy) * (N[a]! + N[b]! + N[c]!) + (uz * vx - ux * vz) * (N[a + 1]! + N[b + 1]! + N[c + 1]!) + (ux * vy - uy * vx) * (N[a + 2]! + N[b + 2]! + N[c + 2]!)
+    if (d < 0) { const t = I[i + 1]!; I[i + 1] = I[i + 2]!; I[i + 2] = t }
+  }
+  return r
+}
+/** 单片三角 */
+export const shard = (p: V3[], bone: number, mat: number, nor: V3, ao = 215): Raw => faced({ pos: p.flat(), nor: p.flatMap(() => [...nor]), idx: [0, 1, 2], rig: p.flatMap(() => [bone, bone, 0, mat]), paint: p.flatMap(() => [ao, 0, 0, 0]) })
+/** 手工简模的搭建器 */
+export function facets(): { raw: Raw; put: (p: V3, n: V3, bone: number, mat: number, ao?: number) => number; ring: (y: number, a: number, b: number, z: number, mat: number, bone: number, ao: number, up?: number) => number[]; wall: (a: number[], b: number[]) => void; cone: (a: number[], apex: number) => void } {
+  const raw = emptyRaw()
+  const put = (p: V3, n: V3, bone: number, mat: number, ao = 225) => { raw.pos.push(...p); raw.nor.push(...n); raw.rig.push(bone, bone, 0, mat); raw.paint.push(ao, 0, 0, 0); return raw.pos.length / 3 - 1 }
+  return {
+    raw, put,
+    ring: (y, a, b, z, mat, bone, ao, up = 0.12) => [[1, 1], [1, -1], [-1, -1], [-1, 1]].map(([s, c]) => put([s! * a, y, c! * b + z], [s! * 0.75, up, c! * 0.75], bone, mat, ao)),
+    wall: (a, b) => a.forEach((v, i) => { const j = (i + 1) % 4; raw.idx.push(v, a[j]!, b[j]!, v, b[j]!, b[i]!) }),
+    cone: (a, apex) => a.forEach((v, i) => raw.idx.push(v, a[(i + 1) % 4]!, apex)),
+  }
 }
 
 /** 附上镜像的右侧 */
