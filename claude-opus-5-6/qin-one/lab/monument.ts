@@ -6,9 +6,10 @@ import { Stage } from '../src/render/stage.ts'
 import { G } from '../src/render/shared.ts'
 
 const q = new URLSearchParams(location.search), num = (k: string, d: number) => Number(q.get(k) ?? d)
-const stage = new Stage({ canvas: document.querySelector('canvas')! })
+const stage = new Stage({ canvas: document.querySelector('canvas')!, quality: { samples: 4, ao: num('ao', 1) > 0, rays: num('rays', 1) > 0, dof: true } })
 const el = num('el', 0.12)
-stage.setSun(el, num('az', 1.15))
+// 首帧先用白天：日影贴图只在太阳升起时分配，一开始就是夜里会缺少深度纹理
+stage.setSun(Math.max(el, 0.1), num('az', 1.15))
 stage.sky.state.stars = el < -0.05 ? 1 : 0
 G.uTorch.value = num('torch', el < 0 ? 1 : 0)
 
@@ -71,6 +72,7 @@ stage.renderer.setAnimationLoop(now => {
   const t = start + now / 1000, dt = Math.min(t - last, 0.1); last = t
   mon.update(t, dt, state)
   stage.render(t, dt)
+  if (frames === 20) { stage.setSun(el, num('az', 1.15)); stage.snapExposure() }
   if (++frames % 40 === 0) {
     let tri = 0, calls = 0
     let shown = 0
