@@ -16,13 +16,15 @@ import { Torches } from '../world/torches.ts'
 import { Court } from './court.ts'
 
 export type Tier = 'low' | 'medium' | 'high' | 'ultra'
-interface TierSpec { lod: [number, number, number, number]; ratio: number; shadow: number; /** 半影随遮挡物远近变宽。与投影尺寸一样，开机时选定 */ soft: boolean; board: number; bake: number; pipe: PipelineQuality }
+interface TierSpec { lod: [number, number, number, number]; ratio: number; /** 起始时最多渲染多少像素。小屏像素少，因此能用更高的倍率 */ pixels: number; shadow: number; /** 半影随遮挡物远近变宽。与投影尺寸一样，开机时选定 */ soft: boolean; board: number; bake: number; pipe: PipelineQuality }
 const TIERS: Record<Tier, TierSpec> = {
-  low: { lod: [6, 20, 70, 190], ratio: 0.85, shadow: 1024, soft: false, board: 1024, bake: 4, pipe: { samples: 0, ao: false, rays: false, dof: false, taa: false } },
-  medium: { lod: [9, 32, 120, 340], ratio: 1, shadow: 1024, soft: false, board: 2048, bake: 3, pipe: { samples: 4, ao: false, rays: true, dof: false, taa: true } },
-  high: { lod: [12, 46, 180, 560], ratio: 1.25, shadow: 2048, soft: true, board: 2048, bake: 2, pipe: { samples: 4, ao: true, rays: true, dof: true, taa: true } },
-  ultra: { lod: [15, 64, 240, 800], ratio: 2, shadow: 2048, soft: true, board: 2048, bake: 1, pipe: { samples: 4, ao: true, rays: true, dof: true, taa: true } },
+  low: { lod: [6, 20, 70, 190], ratio: 1.5, pixels: 1.5e6, shadow: 1024, soft: false, board: 1024, bake: 4, pipe: { samples: 0, ao: false, rays: false, dof: false, taa: false } },
+  medium: { lod: [9, 32, 120, 340], ratio: 1, pixels: Infinity, shadow: 1024, soft: false, board: 2048, bake: 3, pipe: { samples: 4, ao: false, rays: true, dof: false, taa: true } },
+  high: { lod: [12, 46, 180, 560], ratio: 1.25, pixels: Infinity, shadow: 2048, soft: true, board: 2048, bake: 2, pipe: { samples: 4, ao: true, rays: true, dof: true, taa: true } },
+  ultra: { lod: [15, 64, 240, 800], ratio: 2, pixels: Infinity, shadow: 2048, soft: true, board: 2048, bake: 1, pipe: { samples: 4, ao: true, rays: true, dof: true, taa: true } },
 }
+
+const ratioOf = (q: TierSpec) => Math.min(devicePixelRatio, q.ratio, Math.sqrt(q.pixels / (innerWidth * innerHeight)))
 
 /** 天色。角度为弧度，方位 0 朝 -z、正向为 +x */
 interface Weather { el: number; az: number; haze: number; clouds: number; stars: number; torch: number; snow: number; wind: number; power: number }
@@ -72,7 +74,7 @@ export class World {
   constructor(canvas: HTMLCanvasElement, chip: Chip, lib: FigureLibrary, monument: Monument, tier: Tier) {
     this.chip = chip; this.tier = this.preset = tier; this.monument = monument
     const q = TIERS[tier]
-    this.stage = new Stage({ canvas, shadowSize: q.shadow, softShadow: q.soft, quality: { ...q.pipe }, pixelRatio: Math.min(devicePixelRatio, q.ratio) })
+    this.stage = new Stage({ canvas, shadowSize: q.shadow, softShadow: q.soft, quality: { ...q.pipe }, pixelRatio: ratioOf(q) })
     this.formation = new Formation(chip)
     const f = this.formation.uniforms
     this.crowd = new Crowd(this.stage.renderer, this.formation, lib, { pose: FIGURE_POSE, surface: FIGURE_SURFACE })
@@ -94,7 +96,7 @@ export class World {
     const q = TIERS[t], p = this.stage.pipeline
     this.crowd.range.lod = [...q.lod]
     this.ground.interval = q.bake
-    this.stage.pixelRatio = Math.min(devicePixelRatio, q.ratio)
+    this.stage.pixelRatio = ratioOf(q)
     p.quality = { ...q.pipe }
     this.scale = 1; p.scale = 1
     this.riders.ranges = [q.lod[0], q.lod[1], q.lod[2], 3200]
@@ -160,7 +162,9 @@ export class World {
     const p = this.stage.pipeline
     if (this.slow > 900) {
       this.slow = 0
-      if (this.scale > 0.62) this.scale = Math.max(0.6, this.scale * 0.85)
+      // 省电档起点高、余地大，一步降得多些，最低仍有半倍
+      const [step, least] = this.tier === 'low' ? [0.75, 0.5 / this.stage.pixelRatio] : [0.85, 0.6]
+      if (this.scale > least + 0.02) this.scale = Math.max(least, this.scale * step)
       else if (this.crowd.range.lod[3] > 150) this.crowd.range.lod = this.crowd.range.lod.map(d => d * 0.8) as typeof this.crowd.range.lod
       else return
       p.scale = this.scale; this.stage.resize()
