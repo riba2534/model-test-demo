@@ -49,7 +49,7 @@ float sunShadow(vec3 P, vec3 N, float reach, float blur){
     // 级联交界处按噪声择一，过渡没有接缝
     if(e<=(c==${CASCADES - 1}?.004:.012+.05*n)||q.z<=0.||q.z>=1.) continue;
     float r=tx*(c==0?1.4:1.25), s=0.;
-    if(uShadowSoft>0.&&c<3){
+    if(uShadowSoft>0.&&c<2){
       float R=max(uShadowSoft*(c==0?12.:18.),tx*2.5), up=0., k=0.;
       for(int i=0;i<6;i++){ vec2 d=vogel(i,5.5,a)*R; float z=q.z+dot(d,slope)*span, h=(texture(uShadowRaw,(clamp(q.xy+d*side,.0012,.9988)+vec2(c&1,c>>1))*.5).r-(span>0.?z:1.-z))/abs(span); if(h>.004){ up+=h; k++; } }
       if(k<.5) return 1.;
@@ -105,7 +105,8 @@ vec3 shade(Surf s, vec3 P){
   // 皮肤的影缘泛红
   vec3 sun=uSunCol[0]*(s.skin>0.?mix(vec3(vis),vec3(sqrt(vis),vis,vis*vis),.2*s.skin):vec3(vis));
   c+=brdf(s,V,uSunDir[0],sun);
-  for(int i=1;i<${MAX_SUNS};i++) c+=brdf(s,V,uSunDir[i],uSunCol[i]*s.sunVis);
+  // 平日只有一颗太阳，另两颗亮度为零
+  for(int i=1;i<${MAX_SUNS};i++) if(uSunCol[i].r+uSunCol[i].g>0.) c+=brdf(s,V,uSunDir[i],uSunCol[i]*s.sunVis);
   for(int i=0;i<${MAX_LIGHTS};i++){ vec3 L=uLight[i].xyz-P; float d2=dot(L,L), r=uLight[i].w; if(d2<r*r){ float w=1.-d2/(r*r); c+=brdf(s,V,L/sqrt(d2),uLightCol[i]*w*w/(d2*.08+1.)); } }
   vec3 F0=mix(vec3(.04),s.albedo,s.metal); float nv=max(dot(s.N,V),0.);
   vec3 F=F0+(max(vec3(1.-s.rough),F0)-F0)*pow(1.-nv,5.);

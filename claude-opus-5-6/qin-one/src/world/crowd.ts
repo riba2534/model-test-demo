@@ -1,5 +1,6 @@
 import { DataTexture, DoubleSide, Frustum, GLSL3, Group, HalfFloatType, InstancedBufferAttribute, InstancedBufferGeometry, Matrix4, Mesh, NearestFilter, OrthographicCamera, PlaneGeometry, RGIntegerFormat, Scene, ShaderMaterial, Sphere, UnsignedByteType, UnsignedShortType, Vector2, Vector3, WebGLRenderTarget, type IUniform, type PerspectiveCamera, type WebGLRenderer } from 'three'
 import { BUMP, surfaceMaterial, type LitMaterial } from '../render/lit.ts'
+import { CASCADES } from '../render/shared.ts'
 import type { FigureLibrary } from '../figures/index.ts'
 import { costume, DRESS_GLSL, type Costume } from '../figures/wardrobe.ts'
 import { FORMATION, type Formation } from './formation.ts'
@@ -371,9 +372,10 @@ ${fig.pose}`,
     this.commit(b, roll, k)
   }
 
-  /** 日影级联回调：为该级联挑选投影的人。覆盖面小的级联逐人用细模，大的用整块简模 */
-  cascade(_c: number, cam: OrthographicCamera): void {
+  /** 日影级联回调：为该级联挑选投影的人。覆盖面小的级联逐人用细模，大的用整块简模。最远一级的一个像素比人还宽，人群在那里另按疏密压暗，不投影 */
+  cascade(c: number, cam: OrthographicCamera): void {
     this.endShadow()
+    if (c === CASCADES - 1) return
     const width = cam.right - cam.left, eye = this.uniforms.cFrac.value, view = this.eye
     if (eye.y > width * 1.4 + 12) return
     this.m4.multiplyMatrices(cam.projectionMatrix, cam.matrixWorldInverse)

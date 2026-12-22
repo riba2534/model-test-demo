@@ -160,21 +160,22 @@ export class Pipeline {
   }
 
   resize(width: number, height: number): void {
+    const q = this.quality
     const w = Math.max(2, Math.round(width * this.scale)), h = Math.max(2, Math.round(height * this.scale))
-    if (this.size.x === w && this.size.y === h && this.hdr.samples === this.quality.samples && this.past.length > 0 === this.quality.taa) return
+    if (this.size.x === w && this.size.y === h && this.hdr.samples === q.samples && this.past.length > 0 === q.taa && this.aoPast.length > 0 === (q.taa && q.ao)) return
     this.size.set(w, h)
     this.dispose(); this.cut()
     const depth = new DepthTexture(w, h, FloatType)
     depth.minFilter = depth.magFilter = NearestFilter
     const opt = { type: HalfFloatType, minFilter: LinearFilter, magFilter: LinearFilter } as const
-    this.hdr = new WebGLRenderTarget(w, h, { ...opt, samples: this.quality.samples, depthTexture: depth, resolveDepthBuffer: true })
+    this.hdr = new WebGLRenderTarget(w, h, { ...opt, samples: q.samples, depthTexture: depth, resolveDepthBuffer: true })
     this.post = new WebGLRenderTarget(w, h, { ...opt, depthBuffer: false })
     const hw = w >> 1, hh = h >> 1
     this.aoT = [0, 1].map(() => new WebGLRenderTarget(hw, hh, { minFilter: LinearFilter, magFilter: LinearFilter, depthBuffer: false }))
-    if (this.quality.taa) {
+    if (q.taa) {
       // 第二张记视距与已累积的帧数
       this.past = [0, 1].map(() => { const t = new WebGLRenderTarget(w, h, { ...opt, count: 2, depthBuffer: false }), i = t.textures[1]!; i.format = RGFormat; i.minFilter = i.magFilter = NearestFilter; return t })
-      if (this.quality.ao) this.aoPast = [0, 1].map(() => new WebGLRenderTarget(hw, hh, { ...opt, format: RGFormat, depthBuffer: false }))
+      if (q.ao) this.aoPast = [0, 1].map(() => new WebGLRenderTarget(hw, hh, { ...opt, format: RGFormat, depthBuffer: false }))
     }
     this.raysT = [0, 1].map(() => new WebGLRenderTarget(w >> 2, h >> 2, { ...opt, depthBuffer: false }))
     let bw = hw, bh = hh
