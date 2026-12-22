@@ -5,7 +5,7 @@ import '@fontsource/noto-serif-sc/900.css'
 import './ui/style.css'
 import { MathUtils } from 'three'
 import { createSound } from './audio/index.ts'
-import { loadDetail, loadFigures } from './figures/index.ts'
+import { loadFigures, loadRest } from './figures/index.ts'
 import { Game } from './game/game.ts'
 import { SHOWS } from './game/show.ts'
 import { World, type Tier } from './game/world.ts'
@@ -61,13 +61,14 @@ async function boot(): Promise<void> {
     const show = () => load.set(0.06 + men * 0.5 + chipDone * 0.16, men < 1 ? '点选兵卒' : '排布门电路')
     show()
     const [chip, lib] = await Promise.all([buildChipInWorker().then(c => { chipDone = 1; show(); return c }), loadFigures(k => { men = k; show() }), fontReady('400 40px "Ma Shan Zheng"', '秦一号'), fontReady('900 64px "Noto Serif SC"', '秦一号推演三日')])
-    const pause = () => new Promise(r => requestAnimationFrame(() => setTimeout(r)))
+    const dress = loadRest(), pause = () => new Promise(r => requestAnimationFrame(() => setTimeout(r)))
     load.set(0.76, '垒夯土高台'); await pause()
     const monument = buildMonument()
     load.set(0.84, '大军入场'); await pause()
     const world = new World(canvas, chip, lib, monument, guessTier()), machine = createMachine(chip), sound = createSound()
     load.set(0.9, '点燃四鼎'); await pause()
     await world.warm()
+    const dressed = dress((id, lod, mesh) => world.refine(id, lod, mesh))
     const game = new Game(world, machine, ui, sound, rasterize)
     load.set(1, '候旨')
     addEventListener('resize', () => world.stage.resize())
@@ -89,7 +90,7 @@ async function boot(): Promise<void> {
     ;(window as unknown as { qin: Game }).qin = game
     await pause(); await pause()
     await load.done()
-    await loadDetail((id, lod, mesh) => world.refine(id, lod, mesh))
+    await dressed
     performance.mark('detail')
   } catch (e) {
     console.error(e)

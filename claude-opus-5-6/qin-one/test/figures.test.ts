@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
-import { early } from '../src/figures/catalog.ts'
+import { batch, BATCHES } from '../src/figures/catalog.ts'
 import { decode, encode, unpack } from '../src/figures/pack.ts'
 import type { FigureMesh, Sculpt } from '../src/figures/types.ts'
 import { clerk, CLERK_PIECES, outfit, PIECES } from '../src/figures/wardrobe.ts'
@@ -32,12 +32,12 @@ test('人物包：打包再解开，位置误差不过 0.04 毫米，骨骼与�
   assert.deepEqual(got.a!.late, [])
 })
 
-test('人物包：开演与后到两份互补，缺的级都记在 late 里', () => {
+test('人物包：三批互补，缺的级都记在开演那一批的 late 里', () => {
   const lib: Record<string, Sculpt> = { limbs: { fine: sheet(6, 1), lods: [sheet(4, 2), sheet(2, 3)] }, emperor: { fine: null, lods: [sheet(5, 4), sheet(2, 5)] } }
-  const first = decode(encode(lib, early)), rest = [...unpack(encode(lib, (id, lod) => !early(id, lod)))]
+  const [men, court, detail] = BATCHES.map(b => encode(lib, (id, lod) => batch(id, lod) === b)), first = decode(men!), near = [...unpack(court!)], fine = [...unpack(detail!)]
   assert.deepEqual(first.limbs!.late, [-1]); assert.deepEqual(first.emperor!.late, [0])
   assert.equal(first.limbs!.fine, null); assert.equal(first.emperor!.lods[0], undefined); same(lib.emperor!.lods[1]!, first.emperor!.lods[1]!)
-  assert.deepEqual(rest.map(r => [r.id, r.lod]), [['limbs', -1], ['emperor', 0]]); same(lib.limbs!.fine!, rest[0]!.mesh)
+  assert.deepEqual([near, fine].map(l => l.map(r => [r.id, r.lod])), [[['emperor', 0]], [['limbs', -1]]]); same(lib.limbs!.fine!, fine[0]!.mesh)
 })
 
 test('穿戴：每个随机数都配得出一身一头，各式都有人穿', () => {

@@ -1,5 +1,6 @@
 /** 人物：载入构建时雕刻好的网格（scripts/bake.ts），转成几何 */
 import { BufferAttribute, BufferGeometry, Sphere, Vector3, type InstancedBufferGeometry } from 'three'
+import court from '../gen/court.bin?url'
 import detail from '../gen/detail.bin?url'
 import men from '../gen/men.bin?url'
 import type { CastId } from './catalog.ts'
@@ -22,12 +23,19 @@ export async function loadFigures(onProgress?: (k: number) => void): Promise<Fig
   onProgress?.(1)
   return lib
 }
-/** 特写等后到的各级：开演后再取，每帧交付一件，不卡画面。取不到就一直用已有的级 */
-export async function loadDetail(put: (id: CastId, lod: number, mesh: FigureMesh) => void): Promise<void> {
-  for (let left = 3; left > 0; left--) try {
-    for (const { id, lod, mesh } of unpack(await pull(detail))) { put(id as CastId, lod, mesh); await new Promise(r => requestAnimationFrame(() => setTimeout(r))) }
-    return
-  } catch (e) { console.warn('特写模型没有取到', e); await new Promise(r => setTimeout(r, 4000)) }
+/** 后到的两批：先是殿上诸人与骑兵的近景，再是特写。调用时就开始取，返回的函数在世界建好后把网格换上：每帧交付一件，不卡画面。取不到就一直用已有的级 */
+export function loadRest(): (put: (id: CastId, lod: number, mesh: FigureMesh) => void) => Promise<void> {
+  const get = async (url: string) => {
+    for (let left = 3; left > 0; left--) try { return await pull(url) } catch (e) { console.warn('人物模型的后到部分没有取到', e); await new Promise(r => setTimeout(r, 4000)) }
+    return null
+  }
+  const first = get(court)
+  return async put => {
+    for (const batch of [first, first.then(() => get(detail))]) {
+      const src = await batch
+      if (src) for (const { id, lod, mesh } of unpack(src)) { put(id as CastId, lod, mesh); await new Promise(r => requestAnimationFrame(() => setTimeout(r))) }
+    }
+  }
 }
 
 /** 属性：position、normal、aRig（着色器里声明为 uvec4）、aPaint（归一化 vec4） */
