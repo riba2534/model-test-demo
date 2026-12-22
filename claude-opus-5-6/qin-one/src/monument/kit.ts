@@ -1,7 +1,7 @@
 /** 陈设材质：青铜、黄铜、漆木、皮鼓、丝绸等共用一个材质，以顶点里的编号区分 */
 import { DoubleSide, FrontSide, Matrix4 } from 'three'
 import { BUMP, surfaceMaterial, type LitMaterial } from '../render/lit.ts'
-import { BUMP2, CRACK, FLAME_SPEC, S, TOWER_LIGHT } from './glsl.ts'
+import { CRACK, FLAME_SPEC, S, TOWER_LIGHT } from './glsl.ts'
 
 /** 陈设材质编号 */
 export const C = {
@@ -60,7 +60,7 @@ void kit(inout Surf s, vec3 P){
   vec3 fw=fwidth(R); PX=max(max(fw.x,fw.y),fw.z); s.ao=ao; s.sunVis=mix(1.,ao,.35); vec2 dx=dFdx(uv), dy=dFdy(uv);
   if(k==0){ float h=(vnoise3(R*23.)-.5)*.0016*fil(.05)+(vnoise3(R*5.)-.5)*.004*fil(.2); s.N=bump(N,P,h,1.); patina(s,R,ao,sd,0.); }
   else if(k==1){ float h=texture(tMask,uv).r, hx=textureGrad(tMask,uv+dx,dx,dy).r, hy=textureGrad(tMask,uv+dy,dx,dy).r;
-    s.N=bump2(N,P,hx-h,hy-h,vBump*fil(.09)); float cv=mix(.34,1.,smoothstep(.05,.75,h)); patina(s,R,ao*mix(1.,cv,fil(.4)),sd,smoothstep(.62,.95,uv.y)*.55+.25*vnoise3(R*1.3)); s.albedo*=mix(.7,mix(.42,1.2,h),fil(.3)); s.ao=ao*cv; s.rough=mix(s.rough,.32,smoothstep(.6,.95,h)*.6); }
+    s.N=relief(N,(hx-h)*vBump*fil(.09),(hy-h)*vBump*fil(.09)); float cv=mix(.34,1.,smoothstep(.05,.75,h)); patina(s,R,ao*mix(1.,cv,fil(.4)),sd,smoothstep(.62,.95,uv.y)*.55+.25*vnoise3(R*1.3)); s.albedo*=mix(.7,mix(.42,1.2,h),fil(.3)); s.ao=ao*cv; s.rough=mix(s.rough,.32,smoothstep(.6,.95,h)*.6); }
   else if(k==2||k==20){ float n=vnoise3(R*3.+sd*9.), n2=vnoise3(R*31.); s.albedo=mix(vec3(.50,.335,.150),vec3(.25,.160,.076),smoothstep(.45,.85,n+.25*(1.-ao))); s.metal=1.; s.rough=.24+.26*n+.08*n2;
     if(k==20){ float a=uv.x*360.; float t1=1.-smoothstep(.0,.05,abs(fract(a+.5)-.5)-PX*2.), t10=1.-smoothstep(.0,.02,abs(fract(a/10.+.5)-.5)-PX*.3); float t=max(t1*.55*fil(.05),t10); s.albedo*=1.-.6*t; s.rough=mix(s.rough,.7,t); }
     s.albedo*=.72+.28*ao; }
@@ -126,7 +126,7 @@ export function kitMaterial(cloth = false): LitMaterial {
       if(pt>0){ mat4 A=uPart[pt]; P=(A*vec4(position,1.)).xyz; N=normalize(mat3(A)*normal); }
       vR=position; vBump=.075;
       #endif`,
-    fragmentHead: TOWER_LIGHT + FLAME_SPEC + '#define uTorchGlow uBrazier\n' + BUMP + BUMP2 + KIT_GLSL.replace('void kit(', BANNER_GLSL + 'void kit('),
+    fragmentHead: TOWER_LIGHT + FLAME_SPEC + '#define uTorchGlow uBrazier\n' + BUMP + KIT_GLSL.replace('void kit(', BANNER_GLSL + 'void kit('),
     surface: 'kit(s,P);',
   })
 }

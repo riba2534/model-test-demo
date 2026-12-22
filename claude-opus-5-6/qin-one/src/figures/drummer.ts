@@ -1,10 +1,10 @@
 /** 鼓手：赤帻、短褐、半臂，双手鼓槌 */
-import { armParts, FACE, hairline, headParts, HEAD_Y, limbBone, mix3, onHead, scalp } from './human.ts'
+import { armParts, FACE, hairline, headParts, HEAD_Y, limbBone, onHead, scalp } from './human.ts'
 import { skirtSkin } from './garments.ts'
 import { bodicePart, skirtHull } from './infantry.ts'
 import { join, rod, rigid, type FigureDef, type Part, type Raw } from './part.ts'
 import { POSES } from './poses.ts'
-import { cap, Clay, ell, loft, ring, smooth, tube, type V3 } from './sdf.ts'
+import { cap, Clay, ell, loft, mix3, ring, smooth, tube, type V3 } from './sdf.ts'
 import { bodyParts, goatee, moustache, skirtBone } from './soldier.ts'
 import { headAt, onTorso, TORSO, wider } from './tailor.ts'
 import { Bone, Mat } from './types.ts'

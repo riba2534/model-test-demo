@@ -1,12 +1,11 @@
 /** 札甲：一片片带厚度、圆角、相互叠压的甲片，连同甲钉、甲带与包边 */
-import { CUIRASS, PLATE } from './armor.ts'
+import { CUIRASS } from './armor.ts'
 import { emptyRaw, faced, type BoneFn, type Raw } from './part.ts'
-import { Clay, clamp, curve, ell, type F3, type V3 } from './sdf.ts'
-import { J } from './joints.ts'
+import { clamp, Clay, curve, ell, gradient, type F3, type V3 } from './sdf.ts'
+import { J, PLATE } from './joints.ts'
 import { Mat } from './types.ts'
 
-const E = 0.0012
-const grad = (f: F3, p: V3): [number, number, number] => { const [x, y, z] = p, a = f(x + E, y, z) - f(x - E, y, z), b = f(x, y + E, z) - f(x, y - E, z), c = f(x, y, z + E) - f(x, y, z - E), l = Math.hypot(a, b, c) || 1; return [a / l, b / l, c / l] }
+const grad = (f: F3, p: V3): V3 => gradient(f, p, 0.0012)
 /** 落到曲面上，并退到开口（领、袖笼）之外 */
 function settle(f: F3, cuts: readonly F3[], p: V3): V3 {
   let q = p
@@ -95,8 +94,8 @@ const armhole = (x: number, y: number, z: number) => Math.hypot(Math.abs(x) - 0.
 /** 领与袖笼的包边 */
 const HOLES = [NECK, armhole] as const
 
-/** 身甲。f 为甲身外形 */
-export function cuirassPlates(f: F3, bone: BoneFn, fine: boolean): Raw {
+/** 身甲。f 为甲身外形，rows 为腰线以下的排数；不足五排的短甲下缘另行包边 */
+export function cuirassPlates(f: F3, bone: BoneFn, fine: boolean, rows = 5): Raw {
   const out = emptyRaw(), A = curve(CUIRASS, 1), B = curve(CUIRASS, 2), C = curve(CUIRASS, 3), da = Math.PI * 2 / PLATE.cols
   const at = (y: number, a: number): V3 => [A(y) * Math.sin(a), y, B(y) * Math.cos(a) + C(y)]
   const row = (y0: number, y1: number, lip: 1 | -1, sort: Sort, k: number) => {
@@ -108,11 +107,11 @@ export function cuirassPlates(f: F3, bone: BoneFn, fine: boolean): Raw {
   }
   const lap = 0.009
   for (let r = 0; r < 8; r++) { const y = PLATE.waist + r * PLATE.up; row(y - (r ? lap : 0), Math.min(1.478, y + PLATE.up), -1, 0, r) }
-  for (let r = 0; r < 5; r++) { const y = PLATE.waist - r * PLATE.down, lo = Math.max(0.79, y - PLATE.down); if (y - lo > 0.012) row(lo, y + (r ? lap : 0), 1, 1, 20 + r) }
+  for (let r = 0; r < rows; r++) { const y = PLATE.waist - r * PLATE.down, lo = Math.max(0.79, y - PLATE.down); if (y - lo > 0.012) row(lo, y + (r ? lap : 0), 1, 1, 20 + r) }
   const n = fine ? 40 : 20, seg = fine ? 7 : 4, g = (d: number): F3 => (x, y, z) => f(x, y, z) - d
   piping(out, seam(g(0.004), NECK, [0, 1.47, 0.02], [1, 0, 0], [0, -0.15, 1], 0.09, n), 0.0052, seg, Mat.LEATHER, bone)
   for (const s of [1, -1]) piping(out, seam(g(0.004), (x, y, z) => x * s < 0 ? 0.1 : armhole(x, y, z), [0.185 * s, 1.385, -0.012], [0, 1, 0], [0, 0, 1], 0.095, n), 0.005, seg, Mat.LEATHER, bone)
-  piping(out, Array.from({ length: n * 2 }, (_, i) => { const p = at(0.79, i / n * Math.PI); return [p[0] * 1.02, p[1], p[2] * 1.02] as V3 }), 0.0055, seg, Mat.LEATHER, bone)
+  if (rows === 5) piping(out, Array.from({ length: n * 2 }, (_, i) => { const p = at(0.79, i / n * Math.PI); return [p[0] * 1.02, p[1], p[2] * 1.02] as V3 }), 0.0055, seg, Mat.LEATHER, bone)
   return out
 }
 

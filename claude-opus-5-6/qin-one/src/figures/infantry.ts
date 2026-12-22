@@ -2,15 +2,15 @@
  * 步卒的行头，分件雕刻、各自实例化：手脚与旗人人相同，衣有三套，甲与披膊可有可无，头见 heads.ts。
  * 中远处改用整个人的简模（soldier.ts）。
  */
-import { hull, sleeveHull } from './armor.ts'
+import { hull, opened, sleeveHull } from './armor.ts'
 import { merge, type Skin } from './cloth.ts'
 import { bodiceSkin, skirtSkin, sleeveSkin } from './garments.ts'
 import { J } from './joints.ts'
 import { cuirassPlates, pauldronPlates } from './lamellar.ts'
-import { grip, mix3 } from './human.ts'
+import { grip } from './human.ts'
 import { mirrored, rigid, type BoneFn, type FigureDef, type Part } from './part.ts'
-import { box, cap, Clay, ell, loft, smooth, type F3 } from './sdf.ts'
-import { armBone, chest, cuirass, fistParts, handFlags, lapel, legBone, shoe, skirtBone, torsoBone, trousers, YOKE } from './soldier.ts'
+import { box, cap, Clay, ell, loft, mix3, smooth, type F3 } from './sdf.ts'
+import { armBone, chest, fistParts, handFlags, lapel, legBone, shoe, skirtBone, torsoBone, trousers, YOKE } from './soldier.ts'
 import { Bone, Mat } from './types.ts'
 
 const def = (parts: Part[], raws: FigureDef['raws'] = []): FigureDef => ({ kind: 'soldier', lods: 2, parts, raws, radius: 1.5 })
@@ -47,7 +47,7 @@ export function collars(open = false): Part[] {
 
 /** 甲下的战袍：露出领、袖与下裙 */
 export function underRobe(seed: number): FigureDef {
-  const inner = hull(-0.005, false).build(), sk = skirtHull(), over = cuirass().build()
+  const inner = hull(-0.005, false).build(), sk = skirtHull(), over = opened(hull()).build()
   return { cover: over, ...def([
     { name: 'skirt', mat: Mat.ROBE, f: sk.build(), box: sk.box, h: 0.01, tris: [2300, 260], fine: { h: 0, tris: 9500 }, bone: skirtBone, drop: (_x, y) => 0.83 - y, shell: () => skirtSkin(seed, inner) },
     sleeves(seed + 10, [7600, 1500, 190], x => Math.abs(x) < 0.095 ? -1 : 1), gusset(),
@@ -94,7 +94,7 @@ const none = { f: (() => 1) as F3, box: [0, 0, 0, 0, 0, 0] as Part['box'], h: 1,
 
 /** 身甲：近处逐片，远处为带凹凸的整壳 */
 export function cuirassDef(): FigureDef {
-  const h = hull(0, false), f = h.build(), lined = hull(-0.004, false).sub(ell([0, 1.49, 0.012], [0.083, 0.075, 0.088]), 0.006).sub(ell([0, 1.475, 0.1], [0.062, 0.062, 0.06]), 0.012).sub(ell([0.262, 1.385, -0.012], [0.098, 0.098, 0.098]), 0.008, true), far = hull().sub(ell([0, 1.49, 0.012], [0.083, 0.075, 0.088]), 0.006).sub(ell([0, 1.475, 0.1], [0.062, 0.062, 0.06]), 0.012).sub(ell([0.262, 1.385, -0.012], [0.098, 0.098, 0.098]), 0.008, true)
+  const h = hull(0, false), f = h.build(), lined = opened(hull(-0.004, false)), far = opened(hull())
   // 甲内的皮衬，从片隙里透出暗色
   const cord = new Clay().add(loft([[1.012, 0.1865, 0.1435, 0.004], [1.02, 0.189, 0.146, 0.004], [1.028, 0.1865, 0.1435, 0.004]], 0.003, (_y, a) => 0.0014 * Math.abs(Math.sin(a * 60)))).sub(loft([[0.98, 0.172, 0.13, 0.004], [1.06, 0.172, 0.13, 0.004]], 0)).add(ell([0.05, 1.02, 0.1475], [0.0125, 0.009, 0.007]), 0.004).add(cap([0.044, 1.014, 0.1505], [0.03, 0.945, 0.158], 0.0042, 0.0036), 0.003).add(cap([0.056, 1.014, 0.1495], [0.062, 0.93, 0.156], 0.0042, 0.0036), 0.003).add(ell([0.0285, 0.932, 0.159], [0.0055, 0.016, 0.0055]), 0.003).add(ell([0.0625, 0.917, 0.1565], [0.0055, 0.016, 0.0055]), 0.003)
   return def([

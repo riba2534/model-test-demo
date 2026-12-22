@@ -211,8 +211,8 @@ void main(){ vec3 P=vP; ${spec.cutout ?? ''} outColor=vec4(uShadowSpan.x>0.?gl_F
   return material
 }
 
-/** 法线扰动：由高度函数的屏幕空间导数得到，适合程序化凹凸 */
+/** 法线扰动，用于程序化凹凸。relief 取高度沿屏幕两个方向的差分，较平滑；bump 直接取高度的屏幕导数 */
 export const BUMP = /* glsl */ `
-vec3 bump(vec3 N, vec3 P, float h, float k){ vec3 dx=dFdx(vO),dy=dFdy(vO); float hx=dFdx(h),hy=dFdy(h); vec3 r1=cross(dy,N),r2=cross(N,dx); float d=dot(dx,r1);
-  vec3 g=sign(d)*(hx*r1+hy*r2); return normalize(max(abs(d),1e-9)*N-k*g); }
+vec3 relief(vec3 N, float hx, float hy){ vec3 dx=dFdx(vO), dy=dFdy(vO), r1=cross(dy,N), r2=cross(N,dx); float d=dot(dx,r1); return normalize(max(abs(d),1e-12)*N-sign(d)*(hx*r1+hy*r2)); }
+vec3 bump(vec3 N, vec3 P, float h, float k){ return relief(N,dFdx(h)*k,dFdy(h)*k); }
 `

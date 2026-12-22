@@ -68,7 +68,7 @@ async function boot(): Promise<void> {
     const world = new World(canvas, chip, lib, monument, guessTier()), machine = createMachine(chip), sound = createSound()
     load.set(0.9, '点燃四鼎'); await pause()
     await world.warm()
-    const dressed = dress((id, lod, mesh) => world.refine(id, lod, mesh))
+    const dressed = dress(lib)
     const game = new Game(world, machine, ui, sound, rasterize)
     load.set(1, '候旨')
     addEventListener('resize', () => world.stage.resize())

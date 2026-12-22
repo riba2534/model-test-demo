@@ -1,13 +1,11 @@
 /** 秦军步卒 */
-import { alongArm, armS, CUIRASS, hull, sleeveHull } from './armor.ts'
-import { J } from './joints.ts'
+import { alongArm, armS, CUIRASS, sleeveHull } from './armor.ts'
+import { J, POLE } from './joints.ts'
 import { fist, hairline, HEAD_Y, onHead, plainHead, scalp } from './human.ts'
 import { emptyRaw, faced, facets, join, mirrored, rigid, rod, shard, type BoneFn, type FigureDef, type Part, type Raw, type RawPart } from './part.ts'
-import { ball, box, cap, Clay, ell, fn, loft, smax, smooth, tube, type V3 } from './sdf.ts'
+import { box, cap, Clay, ell, fn, loft, smax, smooth, tube, type V3 } from './sdf.ts'
 import { Bone, Mat } from './types.ts'
 
-export { J } from './joints.ts'
-export { CUIRASS } from './armor.ts'
 export const torsoBone: BoneFn = (_x, y, _z, o) => { o[0] = Bone.TORSO; o[1] = Bone.ROOT; o[2] = 1 - smooth(0.9, 1.06, y) }
 /** 裙摆：左右两半各随同侧大腿 */
 export const skirtBone: BoneFn = (x, y, _z, o) => {
@@ -26,11 +24,6 @@ export const armBone: BoneFn = (x, y, z, o) => {
 }
 export const legBone: BoneFn = (_x, y, _z, o) => { o[0] = Bone.THIGH_L; o[1] = Bone.SHIN_L; o[2] = smooth(0.545, 0.455, y) }
 
-export function cuirass(): Clay {
-  return hull()
-    .sub(ell([0, 1.49, 0.012], [0.083, 0.075, 0.088]), 0.006).sub(ell([0, 1.475, 0.1], [0.062, 0.062, 0.06]), 0.012)
-    .sub(ball([0.262, 1.385, -0.012], 0.098), 0.008, true)
-}
 
 /** 披膊：随上臂的筒甲 */
 export const pauldron = (): Clay => sleeveHull().shape((x, y, z, d) => Math.max(d, armS(x, y, z) - 0.196)).sub(cap(alongArm(0.12), alongArm(0.3), 0.062, 0.066), 0.004)
@@ -116,9 +109,6 @@ export function goatee(len = 1): Clay {
   return new Clay().add(tube([[0, -0.0835, 0.0815], [0, -0.0985, 0.0775], [0, -0.0985 - 0.017 * len, 0.0755]], [0.0024, 0.0055, 0.0018]), 0.004)
 }
 
-const FLAG_W = 0.52, FLAG_H = 0.4
-/** 杆：顶端 y 1.575，底端 0.675；旗面占顶部 0.4 米 */
-export const POLE = { x: J.hand[0], z: J.hand[2], y0: 0.675, y1: 1.575, w: FLAG_W, h: FLAG_H }
 
 /** 旗面：静止几何收拢在杆旁，展开与飘动全由着色器按 uv 计算 */
 export function cloth(nu: number, nv: number, mat: number, bone: number, at: { x: number; z: number; y1: number; h: number }, drop = 0.012): Raw {
@@ -145,18 +135,9 @@ export function handFlags(o: { x: number; z: number; y0: number; y1: number; h: 
   }
 }
 
+/** 信号官与鼓手也穿的几件：袖、衣领、中衣、革带、腿与履 */
 export function bodyParts(): Part[] {
   const list: Part[] = [], add = (p: Part) => list.push(p)
-  const cu = cuirass()
-  add({ name: 'cuirass', mat: Mat.ARMOR, f: cu.build(), box: cu.box, h: 0.0075, tris: [1000, 180, 0], bone: torsoBone, eps: 0.0026 })
-  const c2 = new Clay().add(loft(CUIRASS.map(([y, a, b, z]) => [y, a + 0.002, b + 0.002, z] as const), 0.012))
-  add({ name: 'cuirass2', mat: Mat.ARMOR, f: c2.build(), box: c2.box, h: 0.018, tris: [0, 0, 36], bone: torsoBone, solid: false })
-  const pa = pauldron()
-  add({ name: 'pauldron', mat: Mat.ARMOR, f: pa.build(), box: pa.box, h: 0.0075, tris: [235, 52, 0], bone: armBone, pair: true, paint: (_x, _y, _z, p) => { p[0] = 1 }, eps: 0.0026 })
-  const sk = skirt(0.43)
-  add({ name: 'skirt', mat: Mat.ROBE, f: sk.build(), box: sk.box, h: 0.0095, tris: [710, 160, 0], bone: skirtBone, margin: 0.004, paint: (_x, y, _z, p) => { p[2] = 0.5 + (0.447 - y) * 2 } })
-  const k2 = new Clay().add(loft([[0.43, 0.25, 0.215, 0.002], [0.7, 0.216, 0.177, 0.002], [0.81, 0.178, 0.138, 0.004]], 0.008))
-  add({ name: 'skirt2', mat: Mat.ROBE, f: k2.build(), box: k2.box, h: 0.018, tris: [0, 0, 28], bone: skirtBone, solid: false })
   const sl = sleeve()
   add({ name: 'sleeve', mat: Mat.ROBE, f: sl.build(), box: sl.box, h: 0.008, tris: [245, 48, 0], bone: armBone, pair: true, paint: (_x, y, z, p) => { p[2] = 0.5 + (0.921 - y + (z - 0.05) * 0.35) * 6 } })
   for (const [n, s, o, w, lift, linen] of [['lapelL', 1, 0.007, 0.037, 0, 0], ['lapelR', -1, 0.0005, 0.037, 0, 0], ['innerL', 1, -0.0035, 0.03, 0.017, 1], ['innerR', -1, -0.005, 0.03, 0.017, 1]] as const) {
@@ -165,16 +146,6 @@ export function bodyParts(): Part[] {
   }
   const ch = chest()
   add({ name: 'chest', mat: Mat.ROBE, f: ch.build(), box: ch.box, h: 0.008, tris: [70, 16, 0], bone: torsoBone, margin: 0.003, paint: (_x, _y, _z, p) => { p[0] = 1; p[2] = 1 } })
-  const a2 = new Clay().add(cap([0.206, 1.345, -0.016], J.elbow, 0.052, 0.056)).add(cap(J.elbow, [0.286, 0.89, 0.058], 0.056, 0.046), 0.03)
-  add({ name: 'sleeve2', mat: Mat.ROBE, f: a2.build(), box: a2.box, h: 0.014, tris: [0, 0, 12], bone: armBone, pair: true, solid: false })
-  const p2 = new Clay().add(cap([0.192, 1.42, -0.012], [0.238, 1.215, -0.024], 0.074, 0.077)).add(ell([0.148, 1.445, -0.014], [0.066, 0.036, 0.07], [0, 0, -26]), 0.035)
-  add({ name: 'pauldron2', mat: Mat.ARMOR, f: p2.build(), box: p2.box, h: 0.014, tris: [0, 0, 12], bone: armBone, pair: true, solid: false, paint: (_x, _y, _z, p) => { p[0] = 1 } })
-  const f2 = new Clay().add(ell([0.297, 0.825, 0.088], [0.03, 0.055, 0.042], [-25, 0, 0]))
-  add({ name: 'fist2', mat: Mat.SKIN, f: f2.build(), box: f2.box, h: 0.009, tris: [0, 0, 8], bone: rigid(Bone.FORE_L), pair: true, solid: false })
-  const l2 = new Clay().add(cap(J.knee, [0.105, 0.1, -0.018], 0.058, 0.04))
-  add({ name: 'leg2', mat: Mat.TROUSER, f: l2.build(), box: l2.box, h: 0.012, tris: [0, 0, 8], bone: legBone, pair: true, solid: false })
-  const s2 = new Clay().add(box([0.114, 0.04, 0.045], [0.043, 0.04, 0.135], 0.012, [6, 7, 0]))
-  add({ name: 'shoe2', mat: Mat.LEATHER, f: s2.build(), box: s2.box, h: 0.012, tris: [0, 0, 8], bone: rigid(Bone.SHIN_L), pair: true, solid: false })
   // 革带与带钩
   const bt = new Clay().add(loft([[1.0, 0.1875, 0.1455, 0.004], [1.022, 0.1885, 0.1465, 0.004], [1.044, 0.187, 0.1445, 0.004]], 0.004)).sub(loft([[0.98, 0.168, 0.126, 0.004], [1.07, 0.168, 0.126, 0.004]], 0))
   add({ name: 'belt', mat: Mat.LEATHER, f: bt.build(), box: bt.box, h: 0.006, tris: [150, 30, 0], bone: torsoBone, margin: 0.003 })
@@ -223,7 +194,22 @@ function farSoldier(): Raw {
 
 /** 整个人的简模，用于中远处（第 2、3 级）。近处见 infantry.ts 与 heads.ts */
 export function soldier(): FigureDef {
-  const h2 = new Clay().add(scalp(hairline(0.077, 0.04)).prim).add(cap([-0.026, 0.108, -0.016], [-0.04, 0.18, -0.022], 0.024, 0.016), 0.012), base: V3 = [0, HEAD_Y, 0]
-  const parts = [plainHead(), { name: 'hair2', mat: Mat.HAIR, f: h2.build(), box: h2.box, h: 0.011, tris: [0, 0, 24], at: base, bone: onHead, solid: false } as Part, ...bodyParts(), ...fistParts()].filter(p => p.tris[2])
-  return { kind: 'soldier', lods: 4, parts: parts.map(p => ({ ...p, tris: [0, 0, p.tris[2]!] })), raws: [{ name: 'flags', raw: lod => lod === 2 ? handFlags().raw(2) : null }], far: farSoldier, radius: 1.5 }
+  const parts: Part[] = [{ ...plainHead(), solid: true }], add = (p: Part) => parts.push(p)
+  const h2 = new Clay().add(scalp(hairline(0.077, 0.04)).prim).add(cap([-0.026, 0.108, -0.016], [-0.04, 0.18, -0.022], 0.024, 0.016), 0.012)
+  add({ name: 'hair2', mat: Mat.HAIR, f: h2.build(), box: h2.box, h: 0.011, tris: [0, 0, 24], at: [0, HEAD_Y, 0], bone: onHead })
+  const c2 = new Clay().add(loft(CUIRASS.map(([y, a, b, z]) => [y, a + 0.002, b + 0.002, z] as const), 0.012))
+  add({ name: 'cuirass2', mat: Mat.ARMOR, f: c2.build(), box: c2.box, h: 0.018, tris: [0, 0, 36], bone: torsoBone })
+  const k2 = new Clay().add(loft([[0.43, 0.25, 0.215, 0.002], [0.7, 0.216, 0.177, 0.002], [0.81, 0.178, 0.138, 0.004]], 0.008))
+  add({ name: 'skirt2', mat: Mat.ROBE, f: k2.build(), box: k2.box, h: 0.018, tris: [0, 0, 28], bone: skirtBone })
+  const a2 = new Clay().add(cap([0.206, 1.345, -0.016], J.elbow, 0.052, 0.056)).add(cap(J.elbow, [0.286, 0.89, 0.058], 0.056, 0.046), 0.03)
+  add({ name: 'sleeve2', mat: Mat.ROBE, f: a2.build(), box: a2.box, h: 0.014, tris: [0, 0, 12], bone: armBone, pair: true })
+  const p2 = new Clay().add(cap([0.192, 1.42, -0.012], [0.238, 1.215, -0.024], 0.074, 0.077)).add(ell([0.148, 1.445, -0.014], [0.066, 0.036, 0.07], [0, 0, -26]), 0.035)
+  add({ name: 'pauldron2', mat: Mat.ARMOR, f: p2.build(), box: p2.box, h: 0.014, tris: [0, 0, 12], bone: armBone, pair: true, paint: (_x, _y, _z, p) => { p[0] = 1 } })
+  const f2 = new Clay().add(ell([0.297, 0.825, 0.088], [0.03, 0.055, 0.042], [-25, 0, 0]))
+  add({ name: 'fist2', mat: Mat.SKIN, f: f2.build(), box: f2.box, h: 0.009, tris: [0, 0, 8], bone: rigid(Bone.FORE_L), pair: true })
+  const l2 = new Clay().add(cap(J.knee, [0.105, 0.1, -0.018], 0.058, 0.04))
+  add({ name: 'leg2', mat: Mat.TROUSER, f: l2.build(), box: l2.box, h: 0.012, tris: [0, 0, 8], bone: legBone, pair: true })
+  const s2 = new Clay().add(box([0.114, 0.04, 0.045], [0.043, 0.04, 0.135], 0.012, [6, 7, 0]))
+  add({ name: 'shoe2', mat: Mat.LEATHER, f: s2.build(), box: s2.box, h: 0.012, tris: [0, 0, 8], bone: rigid(Bone.SHIN_L), pair: true })
+  return { kind: 'soldier', lods: 4, parts, raws: [{ name: 'flags', raw: lod => lod === 2 ? handFlags().raw(2) : null }], far: farSoldier, radius: 1.5 }
 }

@@ -1,11 +1,9 @@
 /** 文吏的深衣：跪坐时铺开的下裳与宽袖，由布料模拟得出（cloth.ts）。坐标仍按站姿给出 */
 import { band, drape, sheet, type Skin } from './cloth.ts'
-import { sub3, unit } from './human.ts'
 import { SIT, type ArmPose } from './poses.ts'
-import { box, cap, Clay, clamp, ell, lerp, loft, smooth, type F3, type V3 } from './sdf.ts'
+import { box, cap, clamp, Clay, cross, ell, lerp, loft, smooth, sub3, unit, type F3, type V3 } from './sdf.ts'
 
 const G = -SIT // 站姿坐标里的地面高度
-const cross = (a: V3, b: V3): V3 => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]]
 
 /** 跪坐的身体：躯干、压在小腿上的大腿与臀 */
 export const kneeling = (): Clay => new Clay()

@@ -1,7 +1,7 @@
 /** 裁缝铺：宽袖、长袍、衣身等各人物共用的服饰 */
-import { limbBone, mix3, sub3, unit } from './human.ts'
+import { limbBone } from './human.ts'
 import { emptyRaw, faced, type BoneFn, type Part, type Raw } from './part.ts'
-import { cap, Clay, ell, fn, loft, smax, smooth, tube, type V3 } from './sdf.ts'
+import { cap, Clay, ell, fn, loft, mix3, smax, smooth, sub3, tube, unit, type V3 } from './sdf.ts'
 import { Bone, Mat } from './types.ts'
 import type { ArmPose } from './poses.ts'
 

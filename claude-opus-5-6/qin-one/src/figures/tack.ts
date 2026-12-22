@@ -1,7 +1,7 @@
 /** 马具：障泥、软鞍、肚带、攀胸、鞦、络头与铜镳、缰绳。带子贴着皮面直接出面，有宽有厚 */
 import { HEAD, horseBone, skin } from './horse.ts'
 import { emptyRaw, faced, join, mirrored, rigid, type BoneFn, type Part, type Raw } from './part.ts'
-import { Clay, clamp, lerp, ring, smax, smooth, tube, type F3, type V3 } from './sdf.ts'
+import { clamp, Clay, cross, gradient, lerp, ring, smax, smooth, tube, unit, type F3, type V3 } from './sdf.ts'
 import { studs } from './tailor.ts'
 import { Bone, Mat } from './types.ts'
 
@@ -41,10 +41,7 @@ export function tackParts(): Part[] {
   return list
 }
 
-const unit = (v: V3): V3 => { const l = Math.hypot(...v) || 1; return [v[0] / l, v[1] / l, v[2] / l] }
-const cross = (a: V3, b: V3): V3 => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]]
-const E = 0.004
-const normal = (p: V3): V3 => unit([skin(p[0] + E, p[1], p[2]) - skin(p[0] - E, p[1], p[2]), skin(p[0], p[1] + E, p[2]) - skin(p[0], p[1] - E, p[2]), skin(p[0], p[1], p[2] + E) - skin(p[0], p[1], p[2] - E)])
+const normal = (p: V3): V3 => gradient(skin, p, 0.004)
 /** 沿法向落到皮面外 out 处 */
 function land(p: V3, out: number): V3 { let q = p; for (let i = 0; i < 40; i++) { const d = skin(...q) - out; if (Math.abs(d) < 2e-4) break; const n = normal(q); q = [q[0] - n[0] * d * 0.8, q[1] - n[1] * d * 0.8, q[2] - n[2] * d * 0.8] } return q }
 /** 自外侧沿 x 落到皮面，再外移 out */

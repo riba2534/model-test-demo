@@ -1,9 +1,7 @@
 import { Group, Vector3, type IUniform, type PerspectiveCamera } from 'three'
-import type { CastId } from '../figures/catalog.ts'
 import type { FigureLibrary } from '../figures/index.ts'
-import type { FigureKind, FigureMesh } from '../figures/types.ts'
+import type { FigureKind } from '../figures/types.ts'
 import { FIGURE_POSE, FIGURE_SURFACE } from '../figures/glsl.ts'
-import { PIECES } from '../figures/wardrobe.ts'
 import type { Monument } from '../monument/types.ts'
 import { person, Troupe, type Person } from '../world/people.ts'
 
@@ -31,12 +29,11 @@ export class Court {
   private time = 0
   private singing = 0
   private beatAt = -10
-  private readonly soldiers: Troupe
   private readonly troupes: Troupe[]
 
   constructor(lib: FigureLibrary, m: Monument, shared: Record<string, IUniform>) {
     const glsl = { pose: FIGURE_POSE, surface: FIGURE_SURFACE }
-    const make = (k: FigureKind, cap: number, ranges: number[]) => { const t = new Troupe(k, k === 'soldier' ? { whole: lib.soldier, pieces: PIECES.map(id => lib[id]) } : { whole: lib[k] }, glsl, cap, ranges, shared); this.group.add(t.group); return t }
+    const make = (k: FigureKind, cap: number, ranges: number[]) => { const t = new Troupe(k, lib, glsl, cap, ranges, shared); this.group.add(t.group); return t }
     const at = (v: Vector3, p: Partial<Person>) => person({ x: v.x, y: v.y, z: v.z, yaw: Math.PI, ...p })
     const a = m.anchors
     this.emperor = at(a.emperor, { tint: 4, seed: 0.31, flagR: 1 })
@@ -51,16 +48,10 @@ export class Court {
     this.drummers = a.drums.map((v, i) => at(v, { tint: 8, seed: i * 0.23 }))
     const heroes = [[make('emperor', 1, [26, 900]), [this.emperor]], [make('neumann', 1, [26, 900]), [this.neumann]], [make('newton', 1, [26, 900]), [this.newton]], [make('officer', 32, [26, 1600]), [this.officer, ...this.signals]], [make('drummer', 8, [26, 900]), this.drummers]] as [Troupe, Person[]][]
     for (const [t, p] of heroes) t.people = p
-    this.soldiers = make('soldier', 1000, [16, 60, 200, 1800])
-    this.soldiers.people = [...this.trio, ...this.choir]
-    this.troupes = [...heroes.map(h => h[0]), this.soldiers]
+    const soldiers = make('soldier', 1000, [16, 60, 200, 1800])
+    soldiers.people = [...this.trio, ...this.choir]
+    this.troupes = [...heroes.map(h => h[0]), soldiers]
     for (const t of this.troupes) for (const p of t.people) this.home.push({ p, v: { ...p } })
-  }
-
-  /** 后到的精细级：殿上诸人各自换上，步卒按件换 */
-  refine(id: CastId, lod: number, mesh: FigureMesh): void {
-    const k = (PIECES as readonly CastId[]).indexOf(id)
-    if (k >= 0) this.soldiers.refine(lod, mesh, k); else this.troupes.find(t => t.kind === id)?.refine(lod, mesh)
   }
 
   private readonly home: { p: Person; v: Person }[] = []

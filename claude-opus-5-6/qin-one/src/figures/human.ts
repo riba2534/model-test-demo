@@ -1,6 +1,6 @@
 /** 人体公用部件：头脸、发、手。头部坐标以两眼连线中点高度为原点，+z 朝前，+x 为人物左侧 */
 import type { BoneFn, Part } from './part.ts'
-import { ball, cap, Clay, clamp, ell, fn, lerp, ring, smooth, tube, type Box, type F3, type V3 } from './sdf.ts'
+import { ball, cap, clamp, Clay, ell, fn, lerp, mix3, ring, smooth, sub3, tube, unit, type Box, type F3, type V3 } from './sdf.ts'
 import { Bone, Mat } from './types.ts'
 
 export interface Face {
@@ -239,9 +239,6 @@ function posed(p: { f: F3; box: Box }, fwd: V3, up: V3, side: 1 | -1): { f: F3; 
 interface ArmSpec { S: V3; E: V3; H: V3; r?: [number, number, number]; tris?: number[]; mat?: number; flare?: number; fold?: number; rigid?: boolean; trim?: number; cuff?: number
   /** 手的朝向与松紧；prop 为手中物的骨骼 */
   hand?: { fwd: V3; up: V3; open?: number; point?: number }; prop?: number }
-export const sub3 = (a: V3, b: V3): V3 => [a[0] - b[0], a[1] - b[1], a[2] - b[2]]
-export const mix3 = (a: V3, b: V3, t: number): V3 => [lerp(a[0], b[0], t), lerp(a[1], b[1], t), lerp(a[2], b[2], t)]
-export const unit = (a: V3): V3 => { const l = Math.hypot(...a) || 1; return [a[0] / l, a[1] / l, a[2] / l] }
 export function limbBone(S: V3, E: V3, H: V3, root: number, up: number, lo: number, span = 0.05): BoneFn {
   const u = unit(sub3(E, S)), v = unit(sub3(H, E)), n = unit([u[0] + v[0], u[1] + v[1], u[2] + v[2]])
   return (x, y, z, o) => {

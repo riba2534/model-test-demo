@@ -2,9 +2,21 @@
  * 人物着色器。使用方需要定义宏 FIGURE_LOD（0–3）与 FIGURE_KIND（见 tint.ts，默认步卒）；依赖 shared.ts 的 NOISE 与 uTime。
  * 材质请用 DoubleSide：旗面与部件开口都是单层面。
  */
-import { BIG } from './officer.ts'
 import { GAIT_GLSL } from './gait.ts'
-import { armConsts, POSES, SIT } from './poses.ts'
+import { BIG, HJ, J, PLATE, REIN, SEAT } from './joints.ts'
+import { armConsts, POSES, SIT, vec } from './poses.ts'
+
+/** 坐姿、骑姿相对站姿的位移 */
+const LIFT = `#if FIGURE_KIND == 2
+const vec3 LIFT=${vec(SEAT)};
+#elif FIGURE_KIND == 1
+const vec3 LIFT=vec3(0.,${SIT},0.);
+#else
+const vec3 LIFT=vec3(0.);
+#endif`
+const n4 = (v: number) => v.toFixed(4)
+/** 上臂的起点与走向（右臂镜像），画披膊的分排用 */
+const ARM = `vec3 s0=${vec(J.shoulder)}*vec3(sign(r.x),1.,1.), ax=normalize(${vec([J.elbow[0] - J.shoulder[0], J.elbow[1] - J.shoulder[1], J.elbow[2] - J.shoulder[2]])}*vec3(sign(r.x),1.,1.)), q0=r-s0; float t=dot(q0,ax); vec3 k=q0-ax*t;`
 
 export const FIGURE_POSE = /* glsl */ `
 #ifndef FIGURE_LOD
@@ -15,18 +27,11 @@ export const FIGURE_POSE = /* glsl */ `
 #endif
 struct Pose { float raiseR, raiseL, swayR, swayL, walk, stride, headYaw, headPitch, lean, breathe, kneel, wind, seed; };
 
-// 坐姿、骑姿相对站姿的位移
-#if FIGURE_KIND == 2
-const vec3 LIFT=vec3(0.,.56,-.03);
-#elif FIGURE_KIND == 1
-const vec3 LIFT=vec3(0.,${SIT},0.);
-#else
-const vec3 LIFT=vec3(0.);
-#endif
+${LIFT}
 // 关节（左侧，+x），与雕刻时的静止姿态一致
-const vec3 J_SHOULDER=vec3(.188,1.425,-.012), J_ELBOW=vec3(.252,1.14,-.03), J_HAND=vec3(.3,.815,.1), J_HIP=vec3(.092,.92,0.), J_ANKLE=vec3(.106,.085,-.02);
+const vec3 J_SHOULDER=${vec(J.shoulder)}, J_ELBOW=${vec(J.elbow)}, J_HAND=${vec(J.hand)}, J_HIP=${vec(J.hip)}, J_ANKLE=${vec(J.ankle)};
 #if FIGURE_KIND == 0
-const vec3 J_WRIST=vec3(.3,.818,.046);
+const vec3 J_WRIST=${vec(J.wrist)};
 #else
 const vec3 J_WRIST=J_HAND;
 #endif
@@ -112,7 +117,7 @@ vec4 gaitLeg(float t, int hind, float go, float trot, float gal){
   #define GAIT(g) vec3(G0[g+o]+dot(GC[g+o],C)+dot(GS[g+o],S), G0[g+o+1]+dot(GC[g+o+1],C)+dot(GS[g+o+1],S), G0[g+o+2]+dot(GC[g+o+2],C)+dot(GS[g+o+2],S))
   if(gal<1.){ r=GAIT(0); if(trot>0.) r=mix(r,GAIT(6),trot); }
   if(gal>0.) r=mix(r,GAIT(12),gal);
-  float duty=mix(mix(.62,.42,trot),.21,gal);
+  float duty=mix(mix(DUTY.x,DUTY.y,trot),DUTY.z,gal);
   return vec4(r*go,1.-smoothstep(duty-.03,duty+.05,t)*smoothstep(1.,.95,t));
 }
 /** 躯体的俯仰、起伏与弓背：后蹄落地时前高，前蹄落地时后高，腾空时后躯收到腹下 */
@@ -127,15 +132,15 @@ void horseBody(inout vec3 p, inout vec3 n, float t, float go, float trot, float 
 void legChain(inout vec3 p, inout vec3 n, vec4 a, float hind, float side, float wUp, float wLo, float restY){
   float fet=smoothstep(.205,.12,restY)*wLo; vec3 m=vec3(side,1.,1.);
   if(hind<.5){
-    flex(p,n,vec3(.129,.152,.394)*m,-a.z*fet);
-    flex(p,n,vec3(.133,.42,.4)*m,-a.y*wLo);
-    flex(p,n,vec3(.145,.8,.37)*m,a.x*.45*smoothstep(.9,.7,restY)*wUp);
-    flex(p,n,vec3(.13,1.06,.43)*m,a.x*.55*wUp);
+    flex(p,n,${vec(HJ.fore.low)}*m,-a.z*fet);
+    flex(p,n,${vec(HJ.fore.mid)}*m,-a.y*wLo);
+    flex(p,n,${vec(HJ.fore.elbow)}*m,a.x*.45*smoothstep(.9,.7,restY)*wUp);
+    flex(p,n,${vec(HJ.fore.root)}*m,a.x*.55*wUp);
   } else {
-    flex(p,n,vec3(.125,.152,-.638)*m,-a.z*fet);
-    flex(p,n,vec3(.126,.5,-.638)*m,a.y*1.05*wLo);
-    flex(p,n,vec3(.135,.84,-.41)*m,-a.y*smoothstep(.97,.72,restY)*wUp);
-    flex(p,n,vec3(.12,1.1,-.53)*m,(a.x+a.y*.45)*wUp);
+    flex(p,n,${vec(HJ.hind.low)}*m,-a.z*fet);
+    flex(p,n,${vec(HJ.hind.mid)}*m,a.y*1.05*wLo);
+    flex(p,n,${vec(HJ.hind.stifle)}*m,-a.y*smoothstep(.97,.72,restY)*wUp);
+    flex(p,n,${vec(HJ.hind.root)}*m,(a.x+a.y*.45)*wUp);
   }
 }
 /** 颈与头：颈根、项部两处转动。w 为颈的权重，k 为头的权重 */
@@ -145,14 +150,14 @@ void neckChain(inout vec3 p, inout vec3 n, float w, float k, float t, float go, 
   float poll=gal*(.22+.05*cos(6.2832*(t-.1)))+idle*(.16*h1*h1-.05+.03*sin(slow*1.7+1.));
   float yaw=idle*((h2-.5)*.5+.12*sin(slow*.6)*sin(slow*.23))+go*(h2-.5)*.09;
   turn(p,n,vec3(0.,1.55,.84),yaw*.55*k); flex(p,n,vec3(0.,1.55,.84),poll*k);
-  turn(p,n,vec3(0.,1.2,.42),yaw*.6*w); flex(p,n,vec3(0.,1.2,.42),(nod+q.headPitch)*w);
+  turn(p,n,${vec(HJ.neck)},yaw*.6*w); flex(p,n,${vec(HJ.neck)},(nod+q.headPitch)*w);
 }
 /** 臂的摆放：多数双手持缰，三分之一左手持缰、右手按在腿上 */
 float oneHand(float seed){ return step(.66,hash11(seed*57.1+4.)); }
 void armChain(inout vec3 p, inout vec3 n, float side, float wArm, float lo, float nod, Pose q){
   vec3 m=vec3(side,1.,1.); float raise=side>0.?q.raiseL:q.raiseR, up=smoothstep(0.,1.,raise), h=hash11(q.seed*83.+side), off=side<0.?oneHand(q.seed):0.;
-  turn(p,n,vec3(.252,1.16,.02)*m,off*side*.62*lo); flex(p,n,vec3(.25,1.165,.045)*m,lo*(-.55*up+nod+(h-.5)*.22-.42*off));
-  flex(p,n,vec3(.17,1.408,-.005)*m,wArm*(1.5*up-nod*1.1-(h-.5)*.16-.1*off)); spread(p,n,vec3(.17,1.408,-.005)*m,side*(.3*up+.05*h+.1*off)*wArm);
+  turn(p,n,${vec(REIN.E)}*m,off*side*.62*lo); flex(p,n,${vec(REIN.E)}*m,lo*(-.55*up+nod+(h-.5)*.22-.42*off));
+  flex(p,n,${vec(REIN.S)}*m,wArm*(1.5*up-nod*1.1-(h-.5)*.16-.1*off)); spread(p,n,${vec(REIN.S)}*m,side*(.3*up+.05*h+.1*off)*wArm);
 }
 /** 骑手上身：随马起伏，前倾与转体各人不同 */
 void seatChain(inout vec3 p, inout vec3 n, float w, float t, float trot, float gal, Pose q){
@@ -173,7 +178,7 @@ void poseFigure(inout vec3 p, inout vec3 n, uvec4 rig, vec4 paint, Pose q){
     if(wUp>0.){
       uint b=max(rig.x,rig.y); float side=rest.x>0.?1.:-1., s=side*lead, hind=b>=19u?1.:0.;
       // 落蹄次序：慢步 后左、前左、后右、前右；快步对角成对；奔腾 后、后、前、前，再腾空。lead 为领先侧
-      float o=hind>.5?(s>0.?0.:mix(.5,.12,gal)):(s>0.?mix(mix(.25,.5,trot),.29,gal):mix(mix(.75,1.,trot),.49,gal));
+      vec4 at=mix(mix(BEAT[0],BEAT[1],trot),BEAT[2],gal); float o=hind>.5?(s>0.?at.x:at.y):(s>0.?at.z:at.w);
       float lo=hind>.5?boneWeight(rig,20u,20u)+boneWeight(rig,22u,22u):boneWeight(rig,16u,16u)+boneWeight(rig,18u,18u);
       vec4 a=gaitLeg(fract(t-o),int(hind),go,trot,gal);
       // 站立：四蹄前后略错开，半数的马歇一条后腿
@@ -382,22 +387,11 @@ export const FIGURE_SURFACE = /* glsl */ `
 #ifndef FIGURE_KIND
 #define FIGURE_KIND 0
 #endif
-#if FIGURE_KIND == 2
-const vec3 LIFTED=vec3(0.,.56,-.03);
-#elif FIGURE_KIND == 1
-const vec3 LIFTED=vec3(0.,${SIT},0.);
-#else
-const vec3 LIFTED=vec3(0.);
-#endif
+${LIFT}
 // 步卒与骑兵同样风吹日晒：肤色、褪色、沾土与甲片的磨损共用一套
 #define TROOP (FIGURE_KIND==0||FIGURE_KIND==2)
 struct FigureTint { vec3 robe; vec3 armor; vec3 cord; vec3 trouser; vec3 flagR; vec3 flagL; float skin; float wear; float fade; };
 
-/** 高度沿屏幕两个方向的差分 → 世界法线扰动。rest 在三角形内线性，结果平滑 */
-vec3 relief(vec3 N, float hx, float hy){
-  vec3 dx=dFdx(vO), dy=dFdy(vO), r1=cross(dy,N), r2=cross(N,dx); float d=dot(dx,r1);
-  return normalize(max(abs(d),1e-12)*N-sign(d)*(hx*r1+hy*r2));
-}
 /** 周期纹理在像素变粗时淡出 */
 float finer(vec2 c){ vec2 w=fwidth(c); return smoothstep(.42,.14,max(w.x,w.y)); }
 
@@ -406,20 +400,20 @@ float plate(vec3 r, float arm, out vec2 id, out float edge, out float pin, out f
   #if FIGURE_KIND == 6
   // 鱼鳞甲：上排压下排，片尾圆弧
   const float CW=.0255, CH=.0215; vec2 g;
-  if(arm>.5){ vec3 s0=vec3(sign(r.x)*.188,1.425,-.012), ax0=normalize(vec3(sign(r.x)*.064,-.285,-.018)), q0=r-s0; float t0=dot(q0,ax0); vec3 k0=q0-ax0*t0; g=vec2(atan(k0.z,k0.x*sign(r.x))*.082/CW,40.-t0/CH); }
+  if(arm>.5){ ${ARM} g=vec2(atan(k.z,k.x*sign(r.x))*.082/CW,40.-t/CH); }
   else g=vec2(atan(r.x/.19,(r.z-.004)/.138)*(42./6.2831853),r.y/CH);
   float row=floor(g.y), f=g.y-row, gx=g.x+.5*mod(row,2.), dx=fract(gx)-.5, arc=(1.-sqrt(max(1.-3.7*dx*dx,0.)))*.72, up=f;
   if(f>arc) edge=(f-arc)*CH; else { edge=(arc-f)*CH; row-=1.; gx=g.x+.5*mod(row,2.); dx=fract(gx)-.5; up=f+1.; }
   id=vec2(floor(gx),row); pin=0.; lace=smoothstep(.0022,.0014,length(vec2(dx*CW,max(abs(up-.62)-.12,0.)*CH)));
   return .0021*(1.-up*.55)-1.6*dx*dx*CW*.055+lace*.0006;
   #else
-  float v,cw,ch,u,dir=1.;
+  const float WAIST=${n4(PLATE.waist)}; float v,cw,ch,u,dir=1.;
   if(arm>.5){
-    vec3 s=vec3(sign(r.x)*.188,1.425,-.012), ax=normalize(vec3(sign(r.x)*.064,-.285,-.018)), q=r-s; float t=dot(q,ax); vec3 k=q-ax*t;
-    ch=.046; cw=.058; v=1.-fract((t+.08)/ch); id.y=floor((t+.08)/ch)+20.; u=atan(k.z,k.x*sign(r.x))*.082/cw+.5;
+    ${ARM}
+    ch=${n4(PLATE.arm)}; cw=.058; v=1.-fract((t+.08)/ch); id.y=floor((t+.08)/ch)+20.; u=atan(k.z,k.x*sign(r.x))*.082/cw+.5;
   } else {
-    float a=atan(r.x/.19,(r.z-.004)/.138); cw=.0535; u=a*(20./6.2831853)+.5;
-    if(r.y>1.02){ ch=.058; float t=(r.y-1.02)/ch; v=fract(t); id.y=floor(t); } else { ch=.052; float t=(1.02-r.y)/ch; v=fract(t); id.y=-1.-floor(t); dir=-1.; }
+    float a=atan(r.x/.19,(r.z-.004)/.138); cw=.0535; u=a*(${n4(PLATE.cols)}/6.2831853)+.5;
+    if(r.y>WAIST){ ch=${n4(PLATE.up)}; float t=(r.y-WAIST)/ch; v=fract(t); id.y=floor(t); } else { ch=${n4(PLATE.down)}; float t=(WAIST-r.y)/ch; v=fract(t); id.y=-1.-floor(t); dir=-1.; }
   }
   id.x=floor(u); float x=fract(u)-.5; vec2 q=vec2(x*cw,(v-.5)*ch);
   // 片面略拱，下缘圆角
@@ -583,7 +577,7 @@ void tackLeather(vec3 rest, vec4 paint, FigureTint t, float detail, bool near, v
       float e=min(u,1.-u), run=(rest.x*.6+rest.y+rest.z)*150., st=smoothstep(.045,.02,abs(e-.17))*smoothstep(.12,.2,abs(fract(run)-.5))*finer(vec2(run*1.4));
       c=mix(c,vec3(.27,.2,.115),st*.75); c*=1.-.45*smoothstep(.07,.02,abs(e-.17))*(1.-st); c=mix(c,c*1.5+.01,smoothstep(.1,.02,e)*.6); s.rough-=.1*smoothstep(.12,.0,e); }
     else if(kind<.5){ // 弁：褐地朱色梅花点，缘口一道黑边
-      vec3 q=rest-LIFTED-vec3(0.,HEAD_Y+.02,-.015); vec2 g=vec2(atan(q.x,q.z)*4.7*(1.-.45*smoothstep(.02,.1,q.y)),q.y/.0235); g.x+=.5*mod(floor(g.y),2.); vec2 k=fract(g)-.5; float d=length(k), a5=atan(k.y,k.x), m=smoothstep(.05,-.05,d-.19-.05*cos(a5*5.))*smoothstep(.05,.1,d);
+      vec3 q=rest-LIFT-vec3(0.,HEAD_Y+.02,-.015); vec2 g=vec2(atan(q.x,q.z)*4.7*(1.-.45*smoothstep(.02,.1,q.y)),q.y/.0235); g.x+=.5*mod(floor(g.y),2.); vec2 k=fract(g)-.5; float d=length(k), a5=atan(k.y,k.x), m=smoothstep(.05,-.05,d-.19-.05*cos(a5*5.))*smoothstep(.05,.1,d);
       c=mix(vec3(.075,.034,.02),vec3(.05,.024,.017),r)*(.75+.4*a); c=mix(c,vec3(.21,.04,.022)*(.7+.5*b),.85*m*finer(g*2.)*(1.-smoothstep(.085,.1,q.y))); c=mix(c,vec3(.018,.014,.012),smoothstep(.44,.4,u)); s.rough=.62; }
     else if(kind<.7){ // 鞍面：坐处磨亮，缘口包边
       float w=smoothstep(.75,.2,abs(rest.z+.02)*4.)*smoothstep(1.1,1.3,rest.y); c=mix(c,c*1.45+.008,w*.6*a); s.rough-=.12*w; c*=mix(1.,.6,smoothstep(.41,.44,u)); }
@@ -607,7 +601,7 @@ void horseHair(vec3 rest, vec4 paint, FigureTint t, float detail, bool near, ino
 #endif
 
 void figureSurface(int mat, vec3 rest, vec3 restN, vec4 paint, FigureTint t, float detail, inout Surf s){
-  vec3 N=s.N, at=rest; if(mat!=12&&mat!=13) rest-=LIFTED; float ao=paint.x; bool near=detail>.01; vec3 rx=vec3(0.), ry=vec3(0.);
+  vec3 N=s.N, at=rest; if(mat!=12&&mat!=13) rest-=LIFT; float ao=paint.x; bool near=detail>.01; vec3 rx=vec3(0.), ry=vec3(0.);
   #if FIGURE_LOD < 2
   rx=dFdx(rest); ry=dFdy(rest);
   #else

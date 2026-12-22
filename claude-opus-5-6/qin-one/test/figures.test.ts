@@ -3,7 +3,7 @@ import { test } from 'node:test'
 import { batch, BATCHES } from '../src/figures/catalog.ts'
 import { decode, encode, unpack } from '../src/figures/pack.ts'
 import type { FigureMesh, Sculpt } from '../src/figures/types.ts'
-import { clerk, CLERK_PIECES, outfit, PIECES } from '../src/figures/wardrobe.ts'
+import { costume } from '../src/figures/wardrobe.ts'
 
 /** 一张 n×n 的起伏网格 */
 function sheet(n: number, seed: number): FigureMesh {
@@ -41,7 +41,8 @@ test('人物包：三批互补，缺的级都记在开演那一批的 late 里',
 })
 
 test('穿戴：每个随机数都配得出一身一头，各式都有人穿', () => {
-  for (const [pick, pieces, heads] of [[outfit, PIECES, 'head'], [clerk, CLERK_PIECES, 'sage']] as const) {
+  for (const [kind, heads] of [['soldier', 'head'], ['scribe', 'sage']] as const) {
+    const { pick, pieces } = costume(kind)
     const seen = new Set<number>()
     for (let i = 0; i <= 200; i++) for (let j = 0; j <= 40; j++) {
       const set = pick(i / 200, j / 40)

@@ -9,12 +9,20 @@ export interface Prim { f: F3; cx: number; cy: number; cz: number; r: number; bo
 export const clamp = (x: number, a: number, b: number) => x < a ? a : x > b ? b : x
 export const lerp = (a: number, b: number, t: number) => a + (b - a) * t
 export const smooth = (a: number, b: number, x: number) => { const t = clamp((x - a) / (b - a), 0, 1); return t * t * (3 - 2 * t) }
-const smin = (a: number, b: number, k: number) => { const h = k - Math.abs(a - b); return h > 0 ? Math.min(a, b) - h * h / (4 * k) : Math.min(a, b) }
+export const smin = (a: number, b: number, k: number) => { const h = k - Math.abs(a - b); return h > 0 ? Math.min(a, b) - h * h / (4 * k) : Math.min(a, b) }
 export const smax = (a: number, b: number, k: number) => -smin(-a, -b, k)
+
+export const sub3 = (a: V3, b: V3): V3 => [a[0] - b[0], a[1] - b[1], a[2] - b[2]]
+export const mix3 = (a: V3, b: V3, t: number): V3 => [lerp(a[0], b[0], t), lerp(a[1], b[1], t), lerp(a[2], b[2], t)]
+export const dot3 = (a: V3, b: V3): number => a[0] * b[0] + a[1] * b[1] + a[2] * b[2]
+export const cross = (a: V3, b: V3): V3 => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]]
+export const unit = (a: V3): V3 => { const l = Math.hypot(...a) || 1; return [a[0] / l, a[1] / l, a[2] / l] }
+/** 距离场在 p 处的单位梯度，即曲面法线。e 为差分步长 */
+export const gradient = (f: F3, p: V3, e: number): V3 => { const [x, y, z] = p; return unit([f(x + e, y, z) - f(x - e, y, z), f(x, y + e, z) - f(x, y - e, z), f(x, y, z + e) - f(x, y, z - e)]) }
 
 type M3 = [number, number, number, number, number, number, number, number, number]
 /** 依次绕 x、y、z 旋转的矩阵 */
-function euler(rx = 0, ry = 0, rz = 0): M3 {
+export function euler(rx = 0, ry = 0, rz = 0): M3 {
   const d = Math.PI / 180, a = Math.cos(rx * d), b = Math.sin(rx * d), c = Math.cos(ry * d), e = Math.sin(ry * d), g = Math.cos(rz * d), h = Math.sin(rz * d)
   return [c * g, b * e * g - a * h, a * e * g + b * h, c * h, b * e * h + a * g, a * e * h - b * g, -e, b * c, a * c]
 }

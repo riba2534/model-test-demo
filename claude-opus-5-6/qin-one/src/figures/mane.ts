@@ -3,17 +3,16 @@
  * 鬃与尾各有两种样式同时存在于网格里，着色器按人选用其一：长鬃配散尾，或剪短的立鬃配绾结的尾。
  * paint：[遮蔽, 横过发束 0–1, 自根到梢 0–1, 束号；束号小于一半为样式一，大于一半为样式二]
  */
-import { HEAD, horseBone, HJ, skin } from './horse.ts'
+import { HJ } from './joints.ts'
+import { HEAD, horseBone, skin } from './horse.ts'
 import { emptyRaw, join, rigid, type BoneFn, type Raw } from './part.ts'
-import { clamp, lerp, smooth, type V3 } from './sdf.ts'
+import { clamp, cross, gradient, lerp, smooth, unit, type V3 } from './sdf.ts'
 import { Bone, Mat } from './types.ts'
 
 /** 固定种子的随机数，保证每次雕刻的结果一致 */
 function dice(seed: number): () => number { let s = seed >>> 0; return () => { s = (s + 0x6d2b79f5) >>> 0; let t = Math.imul(s ^ (s >>> 15), 1 | s); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296 } }
 const add = (a: V3, b: V3, k = 1): V3 => [a[0] + b[0] * k, a[1] + b[1] * k, a[2] + b[2] * k]
-const cross = (a: V3, b: V3): V3 => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]]
-const unit = (a: V3): V3 => { const l = Math.hypot(...a) || 1; return [a[0] / l, a[1] / l, a[2] / l] }
-const grad = (p: V3): V3 => { const e = 0.004; return unit([skin(p[0] + e, p[1], p[2]) - skin(p[0] - e, p[1], p[2]), skin(p[0], p[1] + e, p[2]) - skin(p[0], p[1] - e, p[2]), skin(p[0], p[1], p[2] + e) - skin(p[0], p[1], p[2] - e)]) }
+const grad = (p: V3): V3 => gradient(skin, p, 0.004)
 
 /** 样式一：长鬃散尾；样式二：立鬃结尾 */
 const LONG = 0, SHORT = 1

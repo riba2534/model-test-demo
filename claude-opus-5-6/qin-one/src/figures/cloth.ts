@@ -3,7 +3,7 @@
  * 布筒按 rows × cols 的网格排布，行自上而下，列绕一周。
  */
 import type { Tri } from './mesh.ts'
-import { clamp, smooth, type F3, type V3 } from './sdf.ts'
+import { clamp, cross, smooth, sub3, unit, type F3, type V3 } from './sdf.ts'
 
 export interface Cloth { pos: Float64Array; rows: number; cols: number }
 interface Garment {
@@ -159,13 +159,12 @@ export function band(c: Cloth, path: (s: number) => readonly [number, number], n
     for (let j = -blur; j <= blur; j += 2) for (let i = -blur; i <= blur; i += 2) { const k = clamp(Math.round(v + j), 0, rows) * cols + (Math.round(u + i) + cols) % cols, q = Math.exp(-((Math.round(v + j) - v) ** 2 + (Math.round(u + i) - u) ** 2) / (blur * blur * 0.35)); w += q; for (let e = 0; e < 3; e++) o[e]! += pos[k * 3 + e]! * q }
     return [o[0]! / w, o[1]! / w + (t < 0 ? -t : 0), o[2]! / w]
   }
-  const sub = (a: V3, b: V3): V3 => [a[0] - b[0], a[1] - b[1], a[2] - b[2]], cross = (a: V3, b: V3): V3 => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]], unit = (a: V3): V3 => { const l = Math.hypot(...a) || 1; return [a[0] / l, a[1] / l, a[2] / l] }
   const frame = (s: number) => {
-    const [t, a] = path(s), p = at(t, a), T = unit(sub(at(...path(Math.min(1, s + 0.01))), at(...path(Math.max(0, s - 0.01))))), da = 0.05
-    const N = unit(cross(sub(at(Math.max(t, 0) + 0.02, a), at(Math.max(t, 0), a)), sub(at(t, a + da), at(t, a - da)))), S = unit(cross(T, N))
+    const [t, a] = path(s), p = at(t, a), T = unit(sub3(at(...path(Math.min(1, s + 0.01))), at(...path(Math.max(0, s - 0.01))))), da = 0.05
+    const N = unit(cross(sub3(at(Math.max(t, 0) + 0.02, a), at(Math.max(t, 0), a)), sub3(at(t, a + da), at(t, a - da)))), S = unit(cross(T, N))
     return { p, N, S, t, a }
   }
-  const F = Array.from({ length: n + 1 }, (_, i) => frame(i / n)), sign = (() => { const q = F[n >> 1]!, c = at(q.t, q.a + 3.1416), o = sub(q.p, c); return o[0] * q.N[0] + o[1] * q.N[1] + o[2] * q.N[2] < 0 ? -1 : 1 })()
+  const F = Array.from({ length: n + 1 }, (_, i) => frame(i / n)), sign = (() => { const q = F[n >> 1]!, c = at(q.t, q.a + 3.1416), o = sub3(q.p, c); return o[0] * q.N[0] + o[1] * q.N[1] + o[2] * q.N[2] < 0 ? -1 : 1 })()
   const high = F.map(({ p, N, t, a }) => {
     let m = 0
     const v = clamp(t, 0, 1) * rows, u = ((a / 6.283185 % 1) + 1) % 1 * cols

@@ -1,9 +1,7 @@
-import { BufferGeometry, DataTexture, DoubleSide, Frustum, GLSL3, Group, HalfFloatType, InstancedBufferAttribute, InstancedBufferGeometry, Matrix4, Mesh, NearestFilter, OrthographicCamera, PlaneGeometry, RGIntegerFormat, Scene, ShaderMaterial, Sphere, UnsignedByteType, UnsignedShortType, Vector2, Vector3, WebGLRenderTarget, type IUniform, type PerspectiveCamera, type WebGLRenderer } from 'three'
+import { DataTexture, DoubleSide, Frustum, GLSL3, Group, HalfFloatType, InstancedBufferAttribute, InstancedBufferGeometry, Matrix4, Mesh, NearestFilter, OrthographicCamera, PlaneGeometry, RGIntegerFormat, Scene, ShaderMaterial, Sphere, UnsignedByteType, UnsignedShortType, Vector2, Vector3, WebGLRenderTarget, type IUniform, type PerspectiveCamera, type WebGLRenderer } from 'three'
 import { BUMP, surfaceMaterial, type LitMaterial } from '../render/lit.ts'
-import type { CastId } from '../figures/catalog.ts'
-import { reshape, toGeometry, type FigureLibrary } from '../figures/index.ts'
-import type { FigureMesh, Sculpt } from '../figures/types.ts'
-import { clerk, CLERK_PIECES, DRESS_GLSL, outfit, PIECES } from '../figures/wardrobe.ts'
+import type { FigureLibrary } from '../figures/index.ts'
+import { costume, DRESS_GLSL, type Costume } from '../figures/wardrobe.ts'
 import { FORMATION, type Formation } from './formation.ts'
 import { BOARD_Z0, CELLS, DISK, S, worldU, worldV } from './board.ts'
 
@@ -20,7 +18,7 @@ interface Batch { mesh: Mesh; geometry: InstancedBufferGeometry; tiles: Float32A
 /** 近处：一件造型的一级精度，逐人列出 */
 interface Rail { mesh: Mesh; geometry: InstancedBufferGeometry; men: InstancedBufferAttribute; n: number }
 /** 一群可逐人挑选的造型：rails[级][件]，级 0 为特写 */
-interface Rack { rails: Rail[][]; scribe: boolean }
+interface Rack { rails: Rail[][]; costume: Costume }
 
 /** 与 GLSL 的 cellHash 逐位一致 */
 function cellHash(x: number, y: number): number {
@@ -98,6 +96,8 @@ const MID_Z = BOARD_Z0 - (CELLS / 2) * S
 
 /** 特写级用到第 0 级距离的几成：最高画质下约 6 米，画质越低越近 */
 const CLOSE = 0.4
+/** 决定衣着的散列所用的站位偏移，处理器与着色器共用 */
+const DRESS_AT = [61, 29] as const
 
 /** 实体士兵。近处逐人挑选衣着、头与精度，中远处按 n×n 个站位一块成批绘制；站位的一切由 manAt 决定 */
 export class Crowd {
@@ -123,34 +123,23 @@ export class Crowd {
   private readonly formation: Formation
   private readonly materials = new Map<string, LitMaterial>()
   private readonly tiles = new Float32Array(MAX_TILES[0] * 2)
-  /** 特写级还没到货的件；到齐之前近看也用第 0 级 */
-  private readonly awaited: Set<CastId>
+  private readonly lib: FigureLibrary
   /** 成阵后每 4×4 个站位里哪些有人（16 位），及 4、8、16、32 各级块边长下哪些块里有人 */
   private masks: Uint16Array | null = null
   private occupied: Uint8Array[] = []
   private surveyIn = 3
 
   constructor(renderer: WebGLRenderer, formation: Formation, lib: FigureLibrary, glsl: Glsl) {
-    this.renderer = renderer; this.formation = formation
+    this.renderer = renderer; this.formation = formation; this.lib = lib
     this.roll = new Roll(formation, 2048, 12000); this.shadowRoll = new Roll(formation, 1024, 4000)
-    const men = PIECES.map(id => lib[id]), clerks = CLERK_PIECES.map(id => lib[id]), geo = new Map<Sculpt, BufferGeometry[]>()
-    const at = (s: Sculpt, l: number) => { let g = geo.get(s); if (!g) { g = [s.fine, ...s.lods].map((m, i) => m?.index.length ? toGeometry(m) : i ? new BufferGeometry() : null!); g[0] ??= g[1]!; geo.set(s, g) } return g[l]! }
-    const rack = (list: Sculpt[], scribe: boolean, shadow: boolean): Rack => ({ scribe, rails: [0, 1, 2].map(l => shadow && l === 0 ? [] : list.map(s => this.rail(at(s, l), glsl, l, scribe, shadow, [200, 1100, 6000][l]!))) })
-    this.awaited = new Set([...PIECES, ...CLERK_PIECES].filter(id => lib[id].late?.includes(-1)))
-    this.near = [rack(men, false, false), rack(clerks, true, false)]
-    this.shadowNear = [rack(men, false, true), rack(clerks, true, true)]
+    const rack = (kind: 'soldier' | 'scribe', shadow: boolean): Rack => { const c = costume(kind); return { costume: c, rails: [0, 1, 2].map(l => shadow && l === 0 ? [] : c.pieces.map(id => this.rail(lib.instance(id, l - 1), glsl, l, kind === 'scribe', shadow, [200, 1100, 6000][l]!))) } }
+    this.near = [rack('soldier', false), rack('scribe', false)]
+    this.shadowNear = [rack('soldier', true), rack('scribe', true)]
     for (const l of [2, 3] as const) {
-      const pair = (shadow: boolean) => ({ men: this.batch(at(lib.soldier, l + 1), glsl, l, false, shadow, shadow ? 900 : MAX_TILES[l]), scribes: this.batch(at(lib.scribe, l + 1), glsl, l, true, shadow, shadow ? 900 : MAX_TILES[l]) })
+      const pair = (shadow: boolean) => ({ men: this.batch(lib.instance('soldier', l), glsl, l, false, shadow, shadow ? 900 : MAX_TILES[l]), scribes: this.batch(lib.instance('scribe', l), glsl, l, true, shadow, shadow ? 900 : MAX_TILES[l]) })
       this.far.push(pair(false)); this.shadowFar.push(pair(true))
     }
     this.endShadow()
-  }
-
-  /** 特写级到货，换下顶替的第 0 级 */
-  refine(id: CastId, mesh: FigureMesh): void {
-    if (!this.awaited.delete(id)) return
-    const k = (PIECES as readonly CastId[]).indexOf(id), rail = k < 0 ? this.near[1]!.rails[0]![(CLERK_PIECES as readonly CastId[]).indexOf(id)]! : this.near[0]!.rails[0]![k]!
-    reshape(rail.geometry, toGeometry(mesh))
   }
 
   /** 量出哪些块是空地：每 4×4 个站位一个像素，读回后逐级合并 */
@@ -180,19 +169,19 @@ void main(){ ivec2 b=ivec2(gl_FragCoord.xy)*4; int n=0; for(int i=0;i<16;i++) if
     t.dispose(); (m.material as ShaderMaterial).dispose()
   }
 
-  private batch(src: BufferGeometry, glsl: Glsl, lod: number, scribe: boolean, shadow: boolean, max: number): Batch {
-    const base = { value: new Vector2() }, mat = this.material(this.formation, glsl, lod, false, scribe, shadow, base), g = instanced(src)
+  private batch(g: InstancedBufferGeometry, glsl: Glsl, lod: number, scribe: boolean, shadow: boolean, max: number): Batch {
+    const base = { value: new Vector2() }, mat = this.material(this.formation, glsl, lod, false, scribe, shadow, base)
     const mesh = new Mesh(g, shadow ? mat.depth : mat)
     mesh.frustumCulled = false
     this.group.add(mesh)
     return { mesh, geometry: g, tiles: new Float32Array(max * 2), n: TILE[lod]!, lod, count: 0, base }
   }
   /** level 0 为特写级，1、2 对应第 0、1 级。材质按级共用 */
-  private rail(src: BufferGeometry, glsl: Glsl, level: number, scribe: boolean, shadow: boolean, max: number): Rail {
+  private rail(g: InstancedBufferGeometry, glsl: Glsl, level: number, scribe: boolean, shadow: boolean, max: number): Rail {
     const key = `${level}${scribe}${shadow}`
     let mat = this.materials.get(key)
     if (!mat) { mat = this.material(this.formation, glsl, Math.max(0, level - 1), level === 0, scribe, shadow, null); this.materials.set(key, mat) }
-    const g = instanced(src), men = new InstancedBufferAttribute(new Uint16Array(max * 4), 4)
+    const men = new InstancedBufferAttribute(new Uint16Array(max * 4), 4)
     men.gpuType = 1013 as never // IntType：以整数属性上传
     men.setUsage(35048); g.setAttribute('aMan', men)
     const mesh = new Mesh(g, shadow ? mat.depth : mat)
@@ -207,7 +196,7 @@ void main(){ ivec2 b=ivec2(gl_FragCoord.xy)*4; int n=0; for(int i=0;i<16;i++) if
       name: `crowd${fine ? 'F' : lod}${scribe ? 's' : ''}`, side: DoubleSide,
       uniforms: { ...f.uniforms, ...this.uniforms, ...(base ? { rBase: base } : {}), rA: { value: roll[0] }, rB: { value: roll[1] }, rTile: { value: book.blocks } },
       defines: { FIGURE_LOD: lod, FIGURE_KIND: scribe ? 1 : 0, TILE: TILE[lod]!, ...(fine ? { FINE: 1 } : {}), ...(base ? {} : { SINGLE: 1 }), ...(scribe ? { SCRIBE: 1 } : {}), ...(shadow ? { SHADOW_BATCH: 1 } : lod < 2 ? { FLUX: '(fForm>0.&&fForm<1.)||fLift.y>0.?.6:0.' } : {}) }, // 成阵与升空时近处的人都在走动，少用历史画面，脸才不糊
-      varyings: `VARY vec3 vRest; VARY vec3 vRestN; VARY vec4 vPaint; flat VARY int vMat; flat VARY ivec2 vCell; flat VARY vec4 vFlagW; flat VARY vec4 vFlagB; flat VARY vec4 vInfo; VARY float vHigh;`,
+      varyings: `VARY vec3 vRest; VARY vec3 vRestN; VARY vec4 vPaint; flat VARY int vMat; flat VARY ivec2 vCell; flat VARY vec4 vFlagW; flat VARY vec4 vFlagB; flat VARY vec2 vInfo; VARY float vHigh;`,
       vertexHead: `in uvec4 aRig; in vec4 aPaint;
 #ifdef SINGLE
 in uvec4 aMan;
@@ -237,7 +226,7 @@ ${fig.pose}`,
   Man man; man.kind=K_NONE; vec2 shift=vec2(0); float moving=0.;
   if(ok){ vec4 a=texelFetch(rA,at,0); int code=int(a.x+.5); man.kind=code&7; ok=man.kind!=K_NONE&&(man.kind==K_SCRIBE)==(FIGURE_KIND==1);
     if(ok){ vec4 b=texelFetch(rB,at,0); man.block=(code>>3)&7; man.color=fPalette[(code>>6)&15]; man.white=man.kind==K_LEAVING?0.:a.y; man.black=a.z; man.yaw=a.w; man.form=man.kind==K_LEAVING?a.y:1.; shift=b.xy; moving=b.z; man.busy=b.w; } }
-  if(!ok){ gl_Position=vec4(0.,0.,0.,-1.); vP=vec3(0); vO=vec3(0); vN=vec3(0,1,0); vRest=vec3(0); vRestN=vec3(0,1,0); vPaint=vec4(0); vMat=0; vCell=cell; vFlagW=vec4(0); vFlagB=vec4(0); vInfo=vec4(0); vHigh=0.; return; }
+  if(!ok){ gl_Position=vec4(0.,0.,0.,-1.); vP=vec3(0); vO=vec3(0); vN=vec3(0,1,0); vRest=vec3(0); vRestN=vec3(0,1,0); vPaint=vec4(0); vMat=0; vCell=cell; vFlagW=vec4(0); vFlagB=vec4(0); vInfo=vec2(0); vHigh=0.; return; }
   vec3 p=position, n=normal;
   Pose q; q.swayR=sin(uTime*1.7+h0*40.)*.05; q.swayL=sin(uTime*1.5+h1*40.)*.05;
   q.raiseR=man.white*(.93+.07*h1); q.raiseL=man.black*(.93+.07*h2);
@@ -255,18 +244,13 @@ ${fig.pose}`,
   float cy=cos(yaw),sy=sin(yaw); p.xz=mat2(cy,-sy,sy,cy)*p.xz; n.xz=mat2(cy,-sy,sy,cy)*n.xz; p*=sc;
   vec3 off=rel+p+vec3((h0-.5)*.16+shift.x*CS,lift,(h1-.5)*.16-shift.y*CS)+fly;
   vHigh=position.y; vRest=position; vRestN=normal; vPaint=aPaint; vMat=int(aRig.w); vCell=cell;
-  float dress=2.;
-  #if FIGURE_KIND == 0
-  // 中远处的整人简模按衣着把甲换成袍
-  dress=float(dressOf(cellHash(cell+ivec2(61,29))));
-  #ifndef SINGLE
-  if(vMat==3&&(dress>1.5||(dress>.5&&aPaint.y>.5))) vMat=2;
-  #endif
+  #if FIGURE_KIND == 0 && !defined(SINGLE)
+  vMat=worn(vMat,aPaint.y,dressOf(cellHash(cell+ivec2(${DRESS_AT}))));
   #endif
   bool dual=man.kind==K_CHIP||man.kind==K_TRACE;
   vFlagW=vec4(dual?vec3(.82,.79,.72):man.color,1.); vFlagB=vec4(dual?vec3(.012,.012,.014):man.color,1.);
   if(man.kind==K_RESERVE||man.kind==K_LEAVING||man.kind==K_SCRIBE){ vFlagW.rgb=vec3(.7,.66,.58); vFlagB.rgb=vec3(.015); }
-  vInfo=vec4(float(man.kind)+.125*float(man.block),dist,dress,0.);
+  vInfo=vec2(float(man.kind)+.125*float(man.block),dist);
   P=off+uCam; N=normalize(n);
   vP=P; vN=N; vO=off; mat4 vr=viewMatrix; vr[3]=vec4(0,0,0,1);
   #ifdef DEPTH_PASS
@@ -307,7 +291,7 @@ ${fig.pose}`,
     this.frustum.setFromProjectionMatrix(this.m4, camera.coordinateSystem, camera.reversedDepth)
     this.roll.begin()
     // 近处：第 1 级以内逐人挑选
-    this.pick(this.near, this.roll, camera.position, [this.awaited.size ? 0 : CLOSE * lod[0]!, lod[0]!, lod[1]!], 0)
+    this.pick(this.near, this.roll, camera.position, [this.near.every(r => this.lib.ready(r.costume.pieces, -1)) ? CLOSE * lod[0]! : 0, lod[0]!, lod[1]!], 0)
     for (const [i, f] of this.far.entries()) for (const [b, scribe] of [[f.men, false], [f.scribes, true]] as const) this.fill(b, camera.position, lod[i + 1]!, lod[i + 2]!, scribe)
     this.roll.draw(this.renderer)
   }
@@ -342,8 +326,8 @@ ${fig.pose}`,
           const u = a * 4 + (i & 3), v = b * 4 + (i >> 2), x = (u - cx + 0.5) * S - fr.x, z = -((v - cy + 0.5) * S) - fr.z, d = Math.sqrt(x * x + z * z + fr.y * fr.y)
           if (d >= max) continue
           if (!lift) { s.center.set((u + 0.5) * S - 3000, 1.35, BOARD_Z0 - (v + 0.5) * S); s.radius = 1.75; if (!F.intersectsSphere(s)) continue }
-          const scribe = v >= DISK.v, level = Math.max(from, d < far[0] ? 0 : d < far[1] ? 1 : 2), rails = racks[scribe ? 1 : 0]!.rails[level]!
-          for (const p of (scribe ? clerk : outfit)(cellHash(u + 61, v + 29), cellHash(u + 17, v + 71))) { const r = rails[p]!, o = r.n * 4, q = r.men.array as Uint16Array; if (o >= q.length) continue; q[o] = u; q[o + 1] = v; q[o + 2] = rx + (i & 3); q[o + 3] = ry + (i >> 2); r.n++ }
+          const scribe = v >= DISK.v, level = Math.max(from, d < far[0] ? 0 : d < far[1] ? 1 : 2), { costume, rails: { [level]: rails } } = racks[scribe ? 1 : 0]!
+          for (const p of costume.pick(cellHash(u + DRESS_AT[0], v + DRESS_AT[1]), cellHash(u + 17, v + 71))) { const r = rails![p]!, o = r.n * 4, q = r.men.array as Uint16Array; if (o >= q.length) continue; q[o] = u; q[o + 1] = v; q[o + 2] = rx + (i & 3); q[o + 3] = ry + (i >> 2); r.n++ }
         }
       }
     }
@@ -406,9 +390,4 @@ ${fig.pose}`,
     for (const f of this.shadowFar) f.men.mesh.visible = f.scribes.mesh.visible = false
     for (const r of this.shadowNear) for (const l of r.rails) for (const q of l) q.mesh.visible = false
   }
-}
-function instanced(src: BufferGeometry): InstancedBufferGeometry {
-  const g = new InstancedBufferGeometry()
-  reshape(g, src); g.instanceCount = 0
-  return g
 }

@@ -2,36 +2,17 @@
  * 坐骑：蒙古马体型，肩高 1.38 米，头大颈短、胸深腹圆、四肢粗壮。
  * 全身是一个连续的距离场，按部位分块网格化，块与块在同一曲面上搭接，没有接缝。
  */
+import { HJ } from './joints.ts'
 import { join, mirrored, rigid, shard, type BoneFn, type Part, type Raw } from './part.ts'
-import { ball, cap, Clay, clamp, ell, fn, smooth, tube, type Box, type F3, type Prim, type V3 } from './sdf.ts'
+import { ball, cap, clamp, Clay, curve, ell, euler, fn, smin, smooth, tube, type Box, type F3, type Prim, type V3 } from './sdf.ts'
 import { Bone, Mat } from './types.ts'
-
-/** 关节（左侧），与着色器中的常量一致 */
-export const HJ = {
-  neck: [0, 1.2, 0.42] as V3,
-  fore: { root: [0.13, 1.06, 0.43] as V3, elbow: [0.145, 0.8, 0.37] as V3, mid: [0.133, 0.42, 0.4] as V3, low: [0.129, 0.152, 0.394] as V3 },
-  hind: { root: [0.12, 1.1, -0.53] as V3, stifle: [0.135, 0.84, -0.41] as V3, mid: [0.126, 0.5, -0.638] as V3, low: [0.125, 0.152, -0.638] as V3 },
-}
-
-/** 过键值的平滑曲线（Fritsch–Carlson 单调三次） */
-function curve(X: number[], Y: number[]): (t: number) => number {
-  const n = X.length, D = X.slice(1).map((x, i) => (Y[i + 1]! - Y[i]!) / (x - X[i]!)), M = Y.map((_, i) => i === 0 ? D[0]! : i === n - 1 ? D[n - 2]! : D[i - 1]! * D[i]! <= 0 ? 0 : 2 * D[i - 1]! * D[i]! / (D[i - 1]! + D[i]!))
-  return t => {
-    if (t <= X[0]!) return Y[0]!
-    if (t >= X[n - 1]!) return Y[n - 1]!
-    let i = 0
-    while (t > X[i + 1]!) i++
-    const h = X[i + 1]! - X[i]!, s = (t - X[i]!) / h, q = s * s, c = q * s
-    return (2 * c - 3 * q + 1) * Y[i]! + (c - 2 * q + s) * h * M[i]! + (3 * q - 2 * c) * Y[i + 1]! + (c - q) * h * M[i + 1]!
-  }
-}
 
 /** 截面体的一站：[轴向位置, 上缘, 下缘, 半宽, 最宽处, 中心 x] */
 type Station = readonly [number, number, number, number, number?, number?]
 /** 沿 z 或 y 放样的蛋形截面体。沿 z 时上下缘为 y，沿 y 时为 z；power 大于 2 时截面更饱满 */
 function hull(axis: 'y' | 'z', keys: readonly Station[], power = 2, round = 0.01): Prim {
   const X = keys.map(k => k[0]), t0 = X[0]!, t1 = X[X.length - 1]!, N = 192, dt = (t1 - t0) / N
-  const cols = [keys.map(k => k[1]), keys.map(k => k[2]), keys.map(k => k[3]), keys.map(k => k[4] ?? (k[1] + k[2]) / 2), keys.map(k => k[5] ?? 0)].map(Y => { const c = curve(X, Y); return Float64Array.from({ length: N + 2 }, (_, i) => c(t0 + i * dt)) })
+  const cols = [keys.map(k => k[1]), keys.map(k => k[2]), keys.map(k => k[3]), keys.map(k => k[4] ?? (k[1] + k[2]) / 2), keys.map(k => k[5] ?? 0)].map(Y => { const c = curve(X.map((x, i) => [x, Y[i]!]), 1); return Float64Array.from({ length: N + 2 }, (_, i) => c(t0 + i * dt)) })
   const [hi, lo, wd, md, xc] = cols as [Float64Array, Float64Array, Float64Array, Float64Array, Float64Array]
   // 轮廓斜处按斜率把截面内的距离折成真实距离
   const S = Float64Array.from({ length: N + 2 }, (_, i) => { const p = Math.max(i - 1, 0), q = Math.min(i + 1, N), w = (q - p) * dt || 1; return 1 / Math.hypot(1, Math.max(...[hi, lo, wd].map(c => Math.abs(c[q]! - c[p]!))) / w) })
@@ -53,8 +34,7 @@ function hull(axis: 'y' | 'z', keys: readonly Station[], power = 2, round = 0.01
 /** 局部坐标系：先依次绕 x、y、z 转（度），再平移 */
 interface Frame { into: (p: V3) => V3; out: (p: V3) => V3; turn: (d: V3) => V3 }
 export function frame(at: V3, rot: V3): Frame {
-  const r = Math.PI / 180, [a, b, c, e, g, h] = [Math.cos(rot[0] * r), Math.sin(rot[0] * r), Math.cos(rot[1] * r), Math.sin(rot[1] * r), Math.cos(rot[2] * r), Math.sin(rot[2] * r)] as const
-  const m = [c * g, b * e * g - a * h, a * e * g + b * h, c * h, b * e * h + a * g, a * e * h - b * g, -e, b * c, a * c] as const
+  const m = euler(...rot)
   const turn = (d: V3): V3 => [m[0] * d[0] + m[1] * d[1] + m[2] * d[2], m[3] * d[0] + m[4] * d[1] + m[5] * d[2], m[6] * d[0] + m[7] * d[1] + m[8] * d[2]]
   return {
     turn, out: p => { const q = turn(p); return [q[0] + at[0], q[1] + at[1], q[2] + at[2]] },
@@ -230,7 +210,6 @@ export function ear(): Clay {
   return c
 }
 
-const smin = (a: number, b: number, k: number) => { const h = k - Math.abs(a - b); return Math.min(a, b) - (h > 0 ? h * h / (4 * k) : 0) }
 
 /** 全身距离场（不含耳、蹄壳与眼球） */
 export const { skin, skull } = (() => {

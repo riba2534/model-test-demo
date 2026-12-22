@@ -2,7 +2,7 @@
 import { FACE, hairline, headParts, HEAD_Y, onHead, scalp, type Face } from './human.ts'
 import { lifted, type FigureDef, type Part, type Raw } from './part.ts'
 import { SIT } from './poses.ts'
-import { ball, box, cap, Clay, clamp, ell, ring, smax, smooth, tube, type F3, type V3 } from './sdf.ts'
+import { ball, box, cap, clamp, Clay, ell, gradient, ring, smax, smooth, tube, type F3, type V3 } from './sdf.ts'
 import { grow, type Tuft } from './strands.ts'
 import { chinCord } from './tailor.ts'
 import { Mat } from './types.ts'
@@ -30,11 +30,7 @@ const tie = (at: V3): Clay => {
 /** 自鬓角与枕后收向髻的细辫 */
 function braids(sk: F3, at: V3): Clay {
   const c = new Clay()
-  const snug = (p: V3): V3 => {
-    let [x, y, z] = p
-    for (let i = 0; i < 6; i++) { const e = 0.002, d = sk(x, y, z) - 0.0025, gx = sk(x + e, y, z) - sk(x - e, y, z), gy = sk(x, y + e, z) - sk(x, y - e, z), gz = sk(x, y, z + e) - sk(x, y, z - e), l = Math.hypot(gx, gy, gz) || 1; x -= gx / l * d; y -= gy / l * d; z -= gz / l * d }
-    return [x, y, z]
-  }
+  const snug = (p: V3): V3 => { for (let i = 0; i < 6; i++) { const d = sk(...p) - 0.0025, n = gradient(sk, p, 0.002); p = [p[0] - n[0] * d, p[1] - n[1] * d, p[2] - n[2] * d] } return p }
   const path = (pts: V3[]) => {
     const N = 26
     let last: V3 | null = null

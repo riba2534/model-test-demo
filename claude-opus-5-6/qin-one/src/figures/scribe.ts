@@ -1,10 +1,10 @@
 /** 文吏：跪坐，宽袖深衣，小冠，竹简摊在膝上，右手执笔。近处分手袖、衣身、头三件雕（头见 heads.ts），远处用整人简模 */
 import { broadSkin, kneeling, lapSkin, tray, TRAY } from './gowns.ts'
-import { armParts, hairline, limbBone, mix3, onHead, plainHead, scalp } from './human.ts'
+import { armParts, hairline, limbBone, onHead, plainHead, scalp } from './human.ts'
 import { bodicePart, collars } from './infantry.ts'
 import { emptyRaw, faced, facets, join, lifted, rigid, rod, shard, type BoneFn, type FigureDef, type Part, type Raw } from './part.ts'
 import { POSES, SIT, type ArmPose } from './poses.ts'
-import { box, cap, Clay, ell, smax, smooth, type F3, type V3 } from './sdf.ts'
+import { box, cap, Clay, ell, mix3, smax, smooth, type F3, type V3 } from './sdf.ts'
 import { farHead } from './soldier.ts'
 import { gownBody, headAt, onTorso, sash, TORSO, wider, wideSleeve } from './tailor.ts'
 import { Bone, Mat } from './types.ts'

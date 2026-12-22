@@ -1,7 +1,5 @@
-import { Color, MathUtils, Vector3, type Mesh, type ShaderMaterial } from 'three'
-import type { CastId } from '../figures/catalog.ts'
+import { Color, MathUtils, Vector3 } from 'three'
 import type { FigureLibrary } from '../figures/index.ts'
-import type { FigureMesh } from '../figures/types.ts'
 import { FIGURE_POSE, FIGURE_SURFACE } from '../figures/glsl.ts'
 import type { Monument } from '../monument/types.ts'
 import type { PipelineQuality } from '../render/pipeline.ts'
@@ -80,9 +78,7 @@ export class World {
     this.crowd = new Crowd(this.stage.renderer, this.formation, lib, { pose: FIGURE_POSE, surface: FIGURE_SURFACE })
     this.ground = new Ground(this.stage.renderer, this.formation, q.board)
     this.court = new Court(lib, monument, f)
-    const riders = new Troupe('rider', { whole: lib.rider }, { pose: FIGURE_POSE, surface: FIGURE_SURFACE }, 2600, [16, 70, 260, 3200], f)
-    // 奔马的四肢一帧能移开好几个像素，按步态少用历史画面
-    for (const m of riders.group.children as Mesh[]) (m.material as ShaderMaterial).defines.FLUX = 'min(iPose.w*.25,.7)'
+    const riders = new Troupe('rider', lib, { pose: FIGURE_POSE, surface: FIGURE_SURFACE }, 2600, [16, 70, 260, 3200], f)
     this.cavalry = new Cavalry(riders, this.dust)
     this.stage.scene.add(this.ground.mesh, this.crowd.group, this.court.group, riders.group, this.dust.mesh, new Torches(f).group, monument.group)
     this.riders = riders
@@ -170,12 +166,6 @@ export class World {
       else return
       p.scale = this.scale; this.stage.resize()
     } else if (this.good > 9000 && this.scale < 1) { this.good = 0; this.scale = Math.min(1, this.scale * 1.12); p.scale = this.scale; this.stage.resize() }
-  }
-
-  /** 后到的精细级 */
-  refine(id: CastId, lod: number, mesh: FigureMesh): void {
-    if (lod < 0) this.crowd.refine(id, mesh)
-    if (id === 'rider') this.riders.refine(lod, mesh); else this.court.refine(id, lod, mesh)
   }
 
   /** 重建渲染目标之外的预热：把各材质都编译一遍 */
