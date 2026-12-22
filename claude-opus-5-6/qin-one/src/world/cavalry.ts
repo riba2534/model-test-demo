@@ -1,0 +1,108 @@
+import type { Dust } from './dust.ts'
+import { person, type Person, type Troupe } from './people.ts'
+import { routeTo, sample, SPINE_HALF_M, type Route } from './routes.ts'
+import { cellZ, CPU, DISK, DISPLAY } from './board.ts'
+
+interface Squad { route: Route; start: number; duration: number; back: boolean; color: number; riders: Person[]; cols: number; done: boolean }
+
+/** 系统总线上的轻骑兵：驰道两侧列队待命，奉令成队出发 */
+export class Cavalry {
+  private squads: Squad[] = []
+  private idle: Person[] = []
+  private river: { p: Person; route: Route; s: number; speed: number; lane: number; back: boolean }[] = []
+  /** 急流强度 0–1：快速执行时驰道上的骑兵密度 */
+  flow = 0
+  private readonly o = { x: 0, z: 0, dx: 0, dz: 0 }
+  private readonly troupe: Troupe
+  private readonly dust: Dust
+  /** 最近出发的一队，供镜头跟随 */
+  lead: { x: number; z: number; dx: number; dz: number; active: boolean; speed: number } = { x: 0, z: 0, dx: 0, dz: -1, active: false, speed: 0 }
+
+  constructor(troupe: Troupe, dust: Dust) {
+    this.troupe = troupe; this.dust = dust
+    // 驰道两侧待命的骑兵，面朝道中
+    const spans: [number, number][] = [[cellZ(DISPLAY.v + DISPLAY.h + 90), cellZ(CPU.v - 30)], [cellZ(CPU.v + CPU.h + 30), cellZ(DISK.v - 60)]]
+    for (const [a, b] of spans) for (let z = a, i = 0; z > b; z -= 3.4, i++) for (const side of [-1, 1]) {
+      if (i % 9 === 8) continue
+      this.idle.push(person({ x: side * (SPINE_HALF_M - 3.2), z: z + Math.random() * 0.5, yaw: side > 0 ? -Math.PI / 2 : Math.PI / 2, tint: 3, flagR: side > 0 ? 3 : 1, flagL: 2, headYaw: Math.random() * 0.6 - 0.3 }))
+    }
+  }
+
+  /** 派出一队骑兵传送一个字。back 为真时自目的地返回中军。返回里程（米） */
+  dispatch(addr: number, start: number, duration: number, back: boolean, color: number, size = 32): number {
+    const route = routeTo(addr), cols = 8, riders: Person[] = []
+    for (let i = 0; i < size; i++) riders.push(person({ tint: 3, flagR: color, flagL: 2, stride: 3, scale: 0.97 + Math.random() * 0.06 }))
+    this.squads.push({ route, start, duration, back, color, riders, cols, done: false })
+    return route.length
+  }
+
+  /** 行程随时间的分配：起步与到达按真实马速，中段快进 */
+  private pace(k: number, length: number, duration: number): number {
+    const real = 13 * duration * 0.32
+    if (k <= 0) return k * 13 * duration
+    if (duration < 2 || length < real * 3) return k * length
+    if (k < 0.32) return (k / 0.32) * real
+    if (k > 0.68) return length - Math.max(0, (1 - k) / 0.32) * real + Math.max(0, k - 1) * 13 * duration
+    const m = (k - 0.32) / 0.36, e = m * m * m * (m * (m * 6 - 15) + 10), a = 13 * duration * 0.36
+    // 首尾速度与两端衔接
+    return real + a * m * (1 - m) * (1 - 2 * m) + (length - 2 * real) * e
+  }
+
+  clear(): void { this.squads = []; this.river = [] }
+
+  update(time: number, clock: number, dt: number): void {
+    const out: Person[] = [...this.idle]
+    this.lead.active = false
+    for (const s of this.squads) {
+      const k = (clock - s.start) / s.duration
+      if (k < 0) continue
+      const e = this.pace(k, s.route.length, s.duration), speed = Math.abs(this.pace(k + 0.004, s.route.length, s.duration) - e) / (0.004 * s.duration)
+      if (k > 1.02 && e > s.route.length + 34) { s.done = true; continue }
+      s.riders.forEach((p, i) => {
+        const row = Math.floor(i / s.cols), col = i % s.cols - (s.cols - 1) / 2
+        const d = e - row * 4.6 - Math.abs(col) * 0.5 - p.seed * 1.4
+        this.place(p, s.route, s.back ? s.route.length - d : d, col * 2.1 + Math.sin(p.seed * 40) * 0.4, s.back)
+        p.walk = (d / 4.4 + p.seed) * Math.PI * 2 * Math.min(1, 26 / Math.max(speed, 1)) + (speed > 26 ? time * 14 : 0)
+        p.stride = d <= 0 || d >= s.route.length ? 0.3 : 3; p.lean = 0.2
+        if (d > 0 && d < s.route.length && Math.random() < (dt * 9) / (1 + speed / 30)) this.dust.emit(p.x, 0.15, p.z, 0.7 + Math.random() * 1.3, 1.8 + Math.random(), 0.26)
+        out.push(p)
+      })
+      sample(s.route, s.back ? s.route.length - e : e, this.o)
+      Object.assign(this.lead, { x: this.o.x, z: this.o.z, dx: s.back ? -this.o.dx : this.o.dx, dz: s.back ? -this.o.dz : this.o.dz, active: k < 1, speed })
+    }
+    this.squads = this.squads.filter(s => !s.done)
+    // 急流：随机地址间往来的骑兵
+    const want = Math.floor(this.flow * 900)
+    while (this.river.length < want && this.river.length < 900) {
+      const r = Math.random(), addr = r < 0.5 ? Math.floor(Math.random() * 0xf000) : r < 0.86 ? 0xf000 + Math.floor(Math.random() * 3072) : 0xff00
+      const route = routeTo(addr)
+      this.river.push({ p: person({ tint: 3, flagR: [1, 3, 6, 11, 8][Math.floor(Math.random() * 5)]!, stride: 3 }), route, s: Math.random() * route.length, speed: 60 + Math.random() * 50, lane: (Math.random() - 0.5) * 2, back: Math.random() < 0.5 })
+    }
+    for (let i = this.river.length - 1; i >= 0; i--) {
+      const q = this.river[i]!
+      q.s += q.speed * dt
+      if (q.s > q.route.length) { if (this.river.length > want) { this.river.splice(i, 1); continue } q.route = routeTo(Math.random() < 0.55 ? Math.floor(Math.random() * 0xf000) : 0xf000 + Math.floor(Math.random() * 3072)); q.s = 0; q.back = Math.random() < 0.5 }
+      const half = q.route.length > 800 ? 26 : 10
+      this.place(q.p, q.route, q.back ? q.route.length - q.s : q.s, (Math.abs(q.lane) * half * 0.8 + 3) * (q.back ? -1 : 1), q.back)
+      q.p.walk = time * 15 + q.p.seed * 6.28; q.p.lean = 0.25
+      if (Math.random() < dt * 2.4) this.dust.emit(q.p.x, 0.3, q.p.z, 3 + Math.random() * 4, 3.4)
+      out.push(q.p)
+    }
+    this.troupe.people = out
+  }
+
+  private place(p: Person, r: Route, s: number, lateral: number, back: boolean): void {
+    const o = this.o
+    sample(r, s, o)
+    // 转弯处内切
+    const ax = o.x, az = o.z, dx0 = o.dx, dz0 = o.dz
+    sample(r, s + (back ? -7 : 7), o)
+    let dx = dx0 + o.dx, dz = dz0 + o.dz
+    const l = Math.hypot(dx, dz) || 1; dx /= l; dz /= l
+    const g = back ? -1 : 1
+    p.x = ax - dz * lateral * g; p.z = az + dx * lateral * g
+    const yaw = Math.atan2(dx * g, dz * g)
+    let d = yaw - p.yaw; d = Math.atan2(Math.sin(d), Math.cos(d))
+    p.yaw += Math.abs(d) > 2.4 ? d : d * 0.25
+  }
+}
