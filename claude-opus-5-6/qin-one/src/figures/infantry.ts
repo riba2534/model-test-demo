@@ -33,7 +33,7 @@ function gusset(): Part {
   return { name: 'gusset', mat: Mat.ROBE, f: c.build(), box: c.box, h: 0.007, tris: [130, 24], fine: { h: 0.0045, tris: 520 }, bone: rigid(Bone.TORSO), pair: true, solid: false, margin: 1, ao: 0.5, paint: (_x, _y, _z, p) => { p[1] = 0.45 } }
 }
 /** 交领与中衣；open 时衣领敞成 V 形，中衣只留领口以上的一块 */
-function collars(open = false): Part[] {
+export function collars(open = false): Part[] {
   const list: Part[] = [], fine = { h: 0.0026, tris: 620 }
   for (const [n, s, o, w, lift, linen] of [['lapelL', 1, 0.007, 0.037, 0, 0], ['lapelR', -1, 0.0005, 0.037, 0, 0], ['innerL', 1, -0.0035, 0.03, 0.017, 1], ['innerR', -1, -0.005, 0.03, 0.017, 1]] as const) {
     const c = lapel(s, o, w, YOKE, lift)
@@ -54,16 +54,21 @@ export function underRobe(seed: number): FigureDef {
     ...collars(),
   ]) }
 }
+/** 不披甲的衣身：交领处敞成 V 形，下端束进腰带 */
+export function bodicePart(seed: number): Part {
+  const up = new Clay().add(loft([[1.0, 0.15, 0.116, 0.004], [1.25, 0.172, 0.126, 0.004], [1.34, 0.17, 0.12, 0], [1.42, 0.14, 0.094, -0.008], [1.49, 0.066, 0.066, -0.018]], 0.01)), bone: BoneFn = (x, y, z, o) => { torsoBone(x, y, z, o); const w = 0.4 * smooth(0.125, 0.21, Math.abs(x)) * smooth(1.33, 1.42, y); if (w > 0) { o[1] = x > 0 ? Bone.ARM_L : Bone.ARM_R; o[2] = w } }
+  return { name: 'bodice', mat: Mat.ROBE, f: up.build(), box: up.box, h: 0.01, tris: [2400, 300], fine: { h: 0, tris: 10500 }, bone, drop: (_x, y) => y - 1.003, shell: () => bodiceSkin(seed) }
+}
 /** 不披甲的战袍：交领右衽，革带束腰 */
 export function robe(seed: number): FigureDef {
-  const sk = skirtHull(), up = new Clay().add(loft([[1.0, 0.15, 0.116, 0.004], [1.25, 0.172, 0.126, 0.004], [1.34, 0.17, 0.12, 0], [1.42, 0.14, 0.094, -0.008], [1.49, 0.066, 0.066, -0.018]], 0.01)), bone: BoneFn = (x, y, z, o) => { torsoBone(x, y, z, o); const w = 0.4 * smooth(0.125, 0.21, Math.abs(x)) * smooth(1.33, 1.42, y); if (w > 0) { o[1] = x > 0 ? Bone.ARM_L : Bone.ARM_R; o[2] = w } }
+  const sk = skirtHull()
   const bt = new Clay().add(loft([[0.996, 0.171, 0.1375, 0.004], [1.02, 0.1735, 0.14, 0.004], [1.044, 0.171, 0.1375, 0.004]], 0.004, (y, a) => 0.0006 * Math.sin(a * 23 + y * 90))).sub(loft([[0.97, 0.155, 0.122, 0.004], [1.07, 0.155, 0.122, 0.004]], 0))
   const hk = new Clay().add(box([0.004, 1.02, 0.146], [0.03, 0.0085, 0.0045], 0.004)).add(ell([-0.026, 1.02, 0.1495], [0.009, 0.0135, 0.007]), 0.006).add(cap([0.03, 1.02, 0.1475], [0.047, 1.022, 0.151], 0.0055, 0.004), 0.004).add(ell([0.008, 1.02, 0.151], [0.013, 0.0045, 0.0028]), 0.003)
   // 革带余下的一截垂在身侧
   const tail = new Clay().add(box([-0.075, 0.965, 0.142], [0.0155, 0.075, 0.0032], 0.0028, [-3, -24, 5]))
   const list: Part[] = [
     { name: 'skirt', mat: Mat.ROBE, f: sk.build(), box: sk.box, h: 0.01, tris: [2600, 280], fine: { h: 0, tris: 11000 }, bone: skirtBone, shell: () => skirtSkin(seed, null) },
-    { name: 'bodice', mat: Mat.ROBE, f: up.build(), box: up.box, h: 0.01, tris: [2400, 300], fine: { h: 0, tris: 10500 }, bone, drop: (_x, y) => y - 1.003, shell: () => bodiceSkin(seed + 5) },
+    bodicePart(seed + 5),
     sleeves(seed + 10, [7600, 1500, 190], x => Math.abs(x) < 0.095 ? -1 : 1), gusset(),
     { name: 'belt', mat: Mat.LEATHER, f: bt.build(), box: bt.box, h: 0.006, tris: [260, 48], fine: { h: 0.0042, tris: 900 }, bone: torsoBone, margin: 0.003 },
     { name: 'hook', mat: Mat.BRONZE, f: hk.build(), box: hk.box, h: 0.003, tris: [110, 0], fine: { h: 0.0018, tris: 620 }, bone: torsoBone },

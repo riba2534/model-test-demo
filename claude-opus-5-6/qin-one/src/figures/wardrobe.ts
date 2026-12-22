@@ -1,4 +1,4 @@
-/** 步卒的穿戴：每人由几件造型拼成。衣着与头各由一个 0–1 的随机数决定，近处与远处、处理器与着色器共用同一套规则 */
+/** 步卒与文吏的穿戴：每人由几件造型拼成。衣着与头各由一个 0–1 的随机数决定，近处与远处、处理器与着色器共用同一套规则 */
 import type { CastId } from './catalog.ts'
 
 export const PIECES = ['limbs', 'tunicA', 'tunicB', 'robeA', 'robeB', 'cuirass', 'pauldrons', 'head0', 'head1', 'head2', 'head3', 'head4', 'head5', 'head6', 'head7'] as const satisfies readonly CastId[]
@@ -17,3 +17,8 @@ export function outfit(dress: number, head: number): readonly number[] {
   const kind = dress < FULL ? 0 : dress < ARMED ? 1 : 2, alt = Math.floor(dress * 1024) & 1
   return OUTFITS[(kind * 2 + alt) * HEADS + Math.min(HEADS - 1, Math.floor(head * HEADS))]!
 }
+
+/** 文吏：手与宽袖人人相同，衣身两种，头四种 */
+export const CLERK_PIECES = ['scroll', 'gownA', 'gownB', 'sage0', 'sage1', 'sage2', 'sage3'] as const satisfies readonly CastId[]
+const CLERKS: number[][] = [1, 2].flatMap(g => [3, 4, 5, 6].map(h => [0, g, h]))
+export const clerk = (dress: number, head: number): readonly number[] => CLERKS[(dress < 0.5 ? 0 : 4) + Math.min(3, Math.floor(head * 4))]!

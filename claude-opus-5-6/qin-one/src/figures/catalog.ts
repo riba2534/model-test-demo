@@ -5,8 +5,8 @@ import { neumann } from './neumann.ts'
 import { newton } from './newton.ts'
 import { officer } from './officer.ts'
 import { rider } from './rider.ts'
-import { scribe } from './scribe.ts'
-import { head } from './heads.ts'
+import { gown, scribe, scroll } from './scribe.ts'
+import { head, HEADS, sage } from './heads.ts'
 import { cuirassDef, limbs, pauldronDef, robe, underRobe } from './infantry.ts'
 import { soldier } from './soldier.ts'
 import type { Sculpt } from './types.ts'
@@ -14,11 +14,15 @@ import type { Sculpt } from './types.ts'
 /** 造型表。一个人物可以由几个造型拼成（如身与头分开雕），各自独立换用 */
 const MAKERS = {
   limbs, tunicA: () => underRobe(3), tunicB: () => underRobe(8), robeA: () => robe(5), robeB: () => robe(17), cuirass: cuirassDef, pauldrons: pauldronDef,
-  head0: () => head(0), head1: () => head(1), head2: () => head(2), head3: () => head(3), head4: () => head(4), head5: () => head(5), head6: () => head(6), head7: () => head(7),
+  head0: () => head(HEADS[0]!), head1: () => head(HEADS[1]!), head2: () => head(HEADS[2]!), head3: () => head(HEADS[3]!), head4: () => head(HEADS[4]!), head5: () => head(HEADS[5]!), head6: () => head(HEADS[6]!), head7: () => head(HEADS[7]!),
+  scroll, gownA: () => gown(3), gownB: () => gown(12), sage0: () => sage(0), sage1: () => sage(1), sage2: () => sage(2), sage3: () => sage(3),
   soldier, rider, scribe, emperor, officer, drummer, neumann, newton,
 } satisfies Record<string, () => FigureDef>
 export type CastId = keyof typeof MAKERS
 export const CAST = Object.keys(MAKERS) as CastId[]
+/** 特写级，以及只在高台上近看得到的几人与骑兵的最近一级，另包后到 */
+const LATE: readonly string[] = ['rider', 'emperor', 'officer', 'drummer', 'neumann', 'newton'] satisfies CastId[]
+export const early = (id: string, lod: number): boolean => lod > 0 || (lod === 0 && !LATE.includes(id))
 const cache = new Map<CastId, FigureDef>()
 export function figure(id: CastId): FigureDef {
   let d = cache.get(id)

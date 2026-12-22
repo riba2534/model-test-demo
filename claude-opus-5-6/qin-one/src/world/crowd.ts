@@ -1,8 +1,9 @@
 import { BufferGeometry, DataTexture, DoubleSide, Frustum, GLSL3, Group, HalfFloatType, InstancedBufferAttribute, InstancedBufferGeometry, Matrix4, Mesh, NearestFilter, OrthographicCamera, PlaneGeometry, RGIntegerFormat, Scene, ShaderMaterial, Sphere, UnsignedByteType, UnsignedShortType, Vector2, Vector3, WebGLRenderTarget, type IUniform, type PerspectiveCamera, type WebGLRenderer } from 'three'
 import { BUMP, surfaceMaterial, type LitMaterial } from '../render/lit.ts'
-import { toGeometry, type FigureLibrary } from '../figures/index.ts'
-import type { Sculpt } from '../figures/types.ts'
-import { DRESS_GLSL, outfit, PIECES } from '../figures/wardrobe.ts'
+import type { CastId } from '../figures/catalog.ts'
+import { reshape, toGeometry, type FigureLibrary } from '../figures/index.ts'
+import type { FigureMesh, Sculpt } from '../figures/types.ts'
+import { clerk, CLERK_PIECES, DRESS_GLSL, outfit, PIECES } from '../figures/wardrobe.ts'
 import { FORMATION, type Formation } from './formation.ts'
 import { BOARD_Z0, CELLS, DISK, S, worldU, worldV } from './board.ts'
 
@@ -95,8 +96,8 @@ void main(){ ivec2 c=ivec2(gl_FragCoord.xy)+vOrg; Man m=manAt(c,true); float mov
 /** 方阵中心的 z 坐标 */
 const MID_Z = BOARD_Z0 - (CELLS / 2) * S
 
-/** 特写级的最远距离（米） */
-const CLOSE = 6
+/** 特写级用到第 0 级距离的几成：最高画质下约 6 米，画质越低越近 */
+const CLOSE = 0.4
 
 /** 实体士兵。近处逐人挑选衣着、头与精度，中远处按 n×n 个站位一块成批绘制；站位的一切由 manAt 决定 */
 export class Crowd {
@@ -122,6 +123,8 @@ export class Crowd {
   private readonly formation: Formation
   private readonly materials = new Map<string, LitMaterial>()
   private readonly tiles = new Float32Array(MAX_TILES[0] * 2)
+  /** 特写级还没到货的件；到齐之前近看也用第 0 级 */
+  private readonly awaited: Set<CastId>
   /** 成阵后每 4×4 个站位里哪些有人（16 位），及 4、8、16、32 各级块边长下哪些块里有人 */
   private masks: Uint16Array | null = null
   private occupied: Uint8Array[] = []
@@ -130,16 +133,24 @@ export class Crowd {
   constructor(renderer: WebGLRenderer, formation: Formation, lib: FigureLibrary, glsl: Glsl) {
     this.renderer = renderer; this.formation = formation
     this.roll = new Roll(formation, 2048, 12000); this.shadowRoll = new Roll(formation, 1024, 4000)
-    const men = PIECES.map(id => lib[id]), geo = new Map<Sculpt, BufferGeometry[]>()
+    const men = PIECES.map(id => lib[id]), clerks = CLERK_PIECES.map(id => lib[id]), geo = new Map<Sculpt, BufferGeometry[]>()
     const at = (s: Sculpt, l: number) => { let g = geo.get(s); if (!g) { g = [s.fine, ...s.lods].map((m, i) => m?.index.length ? toGeometry(m) : i ? new BufferGeometry() : null!); g[0] ??= g[1]!; geo.set(s, g) } return g[l]! }
     const rack = (list: Sculpt[], scribe: boolean, shadow: boolean): Rack => ({ scribe, rails: [0, 1, 2].map(l => shadow && l === 0 ? [] : list.map(s => this.rail(at(s, l), glsl, l, scribe, shadow, [200, 1100, 6000][l]!))) })
-    this.near = [rack(men, false, false), rack([lib.scribe], true, false)]
-    this.shadowNear = [rack(men, false, true), rack([lib.scribe], true, true)]
+    this.awaited = new Set([...PIECES, ...CLERK_PIECES].filter(id => lib[id].late?.includes(-1)))
+    this.near = [rack(men, false, false), rack(clerks, true, false)]
+    this.shadowNear = [rack(men, false, true), rack(clerks, true, true)]
     for (const l of [2, 3] as const) {
       const pair = (shadow: boolean) => ({ men: this.batch(at(lib.soldier, l + 1), glsl, l, false, shadow, shadow ? 900 : MAX_TILES[l]), scribes: this.batch(at(lib.scribe, l + 1), glsl, l, true, shadow, shadow ? 900 : MAX_TILES[l]) })
       this.far.push(pair(false)); this.shadowFar.push(pair(true))
     }
     this.endShadow()
+  }
+
+  /** 特写级到货，换下顶替的第 0 级 */
+  refine(id: CastId, mesh: FigureMesh): void {
+    if (!this.awaited.delete(id)) return
+    const k = (PIECES as readonly CastId[]).indexOf(id), rail = k < 0 ? this.near[1]!.rails[0]![(CLERK_PIECES as readonly CastId[]).indexOf(id)]! : this.near[0]!.rails[0]![k]!
+    reshape(rail.geometry, toGeometry(mesh))
   }
 
   /** 量出哪些块是空地：每 4×4 个站位一个像素，读回后逐级合并 */
@@ -296,7 +307,7 @@ ${fig.pose}`,
     this.frustum.setFromProjectionMatrix(this.m4, camera.coordinateSystem, camera.reversedDepth)
     this.roll.begin()
     // 近处：第 1 级以内逐人挑选
-    this.pick(this.near, this.roll, camera.position, [Math.min(CLOSE * zoom, lod[0]!), lod[0]!, lod[1]!], 0)
+    this.pick(this.near, this.roll, camera.position, [this.awaited.size ? 0 : CLOSE * lod[0]!, lod[0]!, lod[1]!], 0)
     for (const [i, f] of this.far.entries()) for (const [b, scribe] of [[f.men, false], [f.scribes, true]] as const) this.fill(b, camera.position, lod[i + 1]!, lod[i + 2]!, scribe)
     this.roll.draw(this.renderer)
   }
@@ -332,7 +343,7 @@ ${fig.pose}`,
           if (d >= max) continue
           if (!lift) { s.center.set((u + 0.5) * S - 3000, 1.35, BOARD_Z0 - (v + 0.5) * S); s.radius = 1.75; if (!F.intersectsSphere(s)) continue }
           const scribe = v >= DISK.v, level = Math.max(from, d < far[0] ? 0 : d < far[1] ? 1 : 2), rails = racks[scribe ? 1 : 0]!.rails[level]!
-          for (const p of scribe ? ONE : outfit(cellHash(u + 61, v + 29), cellHash(u + 17, v + 71))) { const r = rails[p]!, o = r.n * 4, q = r.men.array as Uint16Array; if (o >= q.length) continue; q[o] = u; q[o + 1] = v; q[o + 2] = rx + (i & 3); q[o + 3] = ry + (i >> 2); r.n++ }
+          for (const p of (scribe ? clerk : outfit)(cellHash(u + 61, v + 29), cellHash(u + 17, v + 71))) { const r = rails[p]!, o = r.n * 4, q = r.men.array as Uint16Array; if (o >= q.length) continue; q[o] = u; q[o + 1] = v; q[o + 2] = rx + (i & 3); q[o + 3] = ry + (i >> 2); r.n++ }
         }
       }
     }
@@ -396,10 +407,8 @@ ${fig.pose}`,
     for (const r of this.shadowNear) for (const l of r.rails) for (const q of l) q.mesh.visible = false
   }
 }
-const ONE = [0] as const
 function instanced(src: BufferGeometry): InstancedBufferGeometry {
   const g = new InstancedBufferGeometry()
-  for (const k of Object.keys(src.attributes)) g.setAttribute(k, src.attributes[k]!)
-  g.setIndex(src.index); g.instanceCount = 0
+  reshape(g, src); g.instanceCount = 0
   return g
 }

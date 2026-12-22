@@ -12,6 +12,8 @@ interface Garment {
   at: (t: number, a: number) => V3
   /** 总长与各高度的周长（米）。比初始形状长、宽出的部分会堆成褶 */
   length: number; girth: (t: number) => number
+  /** 各方位的长度倍率，默认处处等长 */
+  reach?: (a: number) => number
   /** 富余的宽度先均匀折成多少道褶 */
   pleats: number
   body: F3
@@ -19,6 +21,8 @@ interface Garment {
   gap?: number
   /** 下缘也固定，如袖口、束在腰带里的衣身 */
   hold?: boolean
+  /** 上端固定的比例，默认只固定上缘 */
+  pin?: number
   /** 不得越出的外廓，f 负值在内 */
   shell?: { from: number; f: F3 }
   /** 抗弯：越大越软 */
@@ -54,8 +58,8 @@ export function drape(g: Garment): Cloth {
 
 function run(g: Garment, P: Float64Array, rows: number, cols: number, seconds: number, grain: number): void {
   const n = (rows + 1) * cols, V = new Float64Array(n * 3), O = P.slice(), W = new Float64Array(n).fill(1), D = new Float64Array(n), gap = g.gap ?? 0.006, h = 1 / 300, steps = Math.round(seconds / h)
-  const warp = g.length / rows, weft = Float64Array.from({ length: rows + 1 }, (_, j) => g.girth(j / rows) / cols), fixed = Math.max(1, Math.round(rows * 0.02))
-  for (let j = 0; j <= rows; j++) if (j < fixed || (g.hold && j > rows - fixed)) W.fill(0, j * cols, (j + 1) * cols)
+  const warp = Float64Array.from({ length: cols }, (_, i) => g.length / rows * (g.reach?.(i / cols * Math.PI * 2) ?? 1)), weft = Float64Array.from({ length: rows + 1 }, (_, j) => g.girth(j / rows) / cols), fixed = Math.max(1, Math.round(rows * (g.pin ?? 0.02)))
+  for (let j = 0; j <= rows; j++) if (j < fixed || (g.hold && j > rows - Math.max(1, Math.round(rows * 0.02)))) W.fill(0, j * cols, (j + 1) * cols)
   const link = (a: number, b: number, l: number, c: number) => {
     const wa = W[a]!, wb = W[b]!
     if (wa + wb === 0) return
@@ -65,7 +69,7 @@ function run(g: Garment, P: Float64Array, rows: number, cols: number, seconds: n
   }
   /** 与同列固定端的距离不得超过布长，迭代不足时也不会越拉越长 */
   const tether = (row: number) => {
-    for (let j = fixed; j <= rows - (g.hold ? fixed : 0); j++) { const m = Math.abs(j - row) * warp * 1.004, m2 = m * m; for (let i = 0; i < cols; i++) { const o = (j * cols + i) * 3, q = (row * cols + i) * 3, x = P[o]! - P[q]!, y = P[o + 1]! - P[q + 1]!, z = P[o + 2]! - P[q + 2]!, d2 = x * x + y * y + z * z; if (d2 > m2) { const k = m / Math.sqrt(d2); P[o] = P[q]! + x * k; P[o + 1] = P[q + 1]! + y * k; P[o + 2] = P[q + 2]! + z * k } } }
+    for (let j = fixed; j <= rows - (g.hold ? fixed : 0); j++) { const w = Math.abs(j - row) * 1.004; for (let i = 0; i < cols; i++) { const m = w * warp[i]!, m2 = m * m, o = (j * cols + i) * 3, q = (row * cols + i) * 3, x = P[o]! - P[q]!, y = P[o + 1]! - P[q + 1]!, z = P[o + 2]! - P[q + 2]!, d2 = x * x + y * y + z * z; if (d2 > m2) { const k = m / Math.sqrt(d2); P[o] = P[q]! + x * k; P[o + 1] = P[q + 1]! + y * k; P[o + 2] = P[q + 2]! + z * k } } }
   }
   const bend = 2.5 * (g.soft ?? 1) * grain, shear = 0.6, e = 0.0015
   for (let s = 0; s < steps; s++) {
@@ -76,13 +80,13 @@ function run(g: Garment, P: Float64Array, rows: number, cols: number, seconds: n
       for (let jj = 0; jj <= rows; jj++) {
         const j = (s + it) & 1 ? rows - jj : jj, r = j * cols
         for (let i = 0; i < cols; i++) link(r + i, r + (i + 1) % cols, weft[j]!, 0.002)
-        if (j < rows) for (let i = 0; i < cols; i++) link(r + i, r + cols + i, warp, 0.0005)
+        if (j < rows) for (let i = 0; i < cols; i++) link(r + i, r + cols + i, warp[i]!, 0.0005)
       }
       if (it) continue
-      for (let j = 0; j < rows; j++) { const r = j * cols, l = Math.hypot(warp, weft[j]!); for (let i = 0; i < cols; i++) { const i1 = (i + 1) % cols; link(r + i, r + cols + i1, l, shear); link(r + i1, r + cols + i, l, shear) } }
-      for (let j = 0; j <= rows; j++) { const r = j * cols; for (let i = 0; i < cols; i++) link(r + i, r + (i + 2) % cols, weft[j]! * 2, bend); if (j < rows - 1) for (let i = 0; i < cols; i++) link(r + i, r + 2 * cols + i, warp * 2, bend) }
+      for (let j = 0; j < rows; j++) { const r = j * cols; for (let i = 0; i < cols; i++) { const i1 = (i + 1) % cols, l = Math.hypot(warp[i]!, weft[j]!); link(r + i, r + cols + i1, l, shear); link(r + i1, r + cols + i, l, shear) } }
+      for (let j = 0; j <= rows; j++) { const r = j * cols; for (let i = 0; i < cols; i++) link(r + i, r + (i + 2) % cols, weft[j]! * 2, bend); if (j < rows - 1) for (let i = 0; i < cols; i++) link(r + i, r + 2 * cols + i, warp[i]! * 2, bend) }
     }
-    tether(0)
+    tether(g.pin ? fixed - 1 : 0)
     if (g.hold) tether(rows)
     for (let i = 0; i < n; i++) {
       if (!W[i]) continue

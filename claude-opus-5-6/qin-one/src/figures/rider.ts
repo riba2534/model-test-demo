@@ -1,5 +1,5 @@
 /** 秦军轻骑：蒙古马与骑手合为一个网格。骑手短甲、皮弁、窄袖袍、合裆裤、短靴，佩剑，背负令旗；无镫，两腿夹住马腹 */
-import { head } from './heads.ts'
+import { head, HEADS } from './heads.ts'
 import { earTips, horseParts, skin } from './horse.ts'
 import { fist, hairline, HEAD_Y, limbBone, onHead, plainHead, scalp } from './human.ts'
 import { cuirassPlates } from './lamellar.ts'
@@ -78,8 +78,6 @@ function short(r: Raw): Raw {
   for (const v of r.idx) if (keep[v]) o.idx.push(to[v]!)
   return o
 }
-/** 随骑手抬到马背上 */
-const seated = (r: Raw): Raw => { for (let i = 0; i < r.pos.length; i++) r.pos[i]! += SEAT[i % 3]!; return r }
 
 /** 窄袖：肘弯处的堆褶、上臂与前臂的斜褶、袖口微敞 */
 function sleeve(): { clay: Clay; cuff: V3; dir: V3 } {
@@ -118,7 +116,7 @@ function robe(): { f: F3; hem: F3 } {
   return { f: c.build(), hem }
 }
 
-const GUISE = head(3)
+const GUISE = head(HEADS[3]!)
 function riderParts(): Part[] {
   const list: Part[] = [], add = (p: Part) => list.push(p), base: V3 = [0, HEAD_Y, 0]
   // 脸与眉须取自步卒的第四张脸；鼻梁高，根部用一条芯填实
@@ -228,6 +226,5 @@ const HAND: V3 = [ARM.H[0] - 0.004, ARM.H[1] + SEAT[1] - 0.012, ARM.H[2] + SEAT[
 /** 面部的不对称只作用于骑手的头 */
 const warp = ([x, y, z]: V3): V3 => { const [sx, sy, sz] = SEAT; if (y - sy < 1.5 || z < -0.17) return [x, y, z]; const q = GUISE.warp!([x - sx, y - sy, z - sz]); return [q[0] + sx, q[1] + sy, q[2] + sz] }
 export function rider(): FigureDef {
-  const seat = lifted(riderParts(), SEAT).map((p): Part => p.raw ? { ...p, raw: lod => { const r = p.raw!(lod); return r && seated(r) } } : p)
-  return { kind: 'rider', lods: 4, warp, parts: [...horseParts(), ...tackParts(), ...seat], raws: [{ name: 'hair', raw: hair }, { name: 'eartips', raw: earTips }, { name: 'straps', raw: straps }, { name: 'trimmings', raw: trimmings }, { name: 'reins', raw: lod => reins(lod, HAND) }, { name: 'banner', raw: banner }], far, radius: 2.2 }
+  return { kind: 'rider', lods: 4, warp, parts: [...horseParts(), ...tackParts(), ...lifted(riderParts(), SEAT)], raws: [{ name: 'hair', raw: hair }, { name: 'eartips', raw: earTips }, { name: 'straps', raw: straps }, { name: 'trimmings', raw: trimmings }, { name: 'reins', raw: lod => reins(lod, HAND) }, { name: 'banner', raw: banner }], far, radius: 2.2 }
 }

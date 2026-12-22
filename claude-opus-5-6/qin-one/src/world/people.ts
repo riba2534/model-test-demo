@@ -1,8 +1,8 @@
 import { Color, DoubleSide, Group, InstancedBufferAttribute, InstancedBufferGeometry, Mesh, Vector3, type IUniform, type PerspectiveCamera } from 'three'
 import { BUMP, surfaceMaterial } from '../render/lit.ts'
 import { FIGURE_KIND, TINTS } from '../figures/tint.ts'
-import { toGeometry } from '../figures/index.ts'
-import type { FigureKind, Sculpt } from '../figures/types.ts'
+import { reshape, toGeometry } from '../figures/index.ts'
+import type { FigureKind, FigureMesh, Sculpt } from '../figures/types.ts'
 import { outfit } from '../figures/wardrobe.ts'
 import { TOWER_GLSL, TOWER_UNIFORMS } from '../monument/index.ts'
 
@@ -34,24 +34,28 @@ export interface Model { whole: Sculpt; pieces?: Sculpt[] }
 /** 成群人物：每帧按距离分配到各级 LOD */
 export class Troupe {
   readonly group = new Group()
+  readonly kind: FigureKind
   people: Person[] = []
   /** 各级 LOD 的最远距离，长度与网格级数一致。特写级另算，不在其中 */
   ranges: number[]
   /** [级][件]，第 0 级为特写 */
   private readonly racks: Bucket[][]
   private readonly pieced: boolean
+  /** 特写级还缺几件没到货；到齐之前近看也用第 0 级 */
+  private awaited = 0
 
   constructor(kind: FigureKind, model: Model, glsl: { pose: string; surface: string }, capacity: number, ranges: number[], shared: Record<string, IUniform>) {
     const { whole, pieces } = model, levels = whole.lods.length
-    this.ranges = ranges; this.pieced = !!pieces
+    this.kind = kind; this.ranges = ranges; this.pieced = !!pieces
     this.racks = Array.from({ length: levels + 1 }, (_, i) => {
-      const l = i - 1, fine = l < 0, near = pieces && l < 2, list = near ? pieces.map(p => fine ? p.fine ?? p.lods[0]! : p.lods[l]!) : fine ? whole.fine ? [whole.fine] : [] : [whole.lods[l]!]
+      // 没到货的级先用已有的最近一级顶替
+      const l = i - 1, fine = l < 0, near = pieces && l < 2, best = (s: Sculpt) => (fine ? s.fine : s.lods[l]) ?? s.lods.find(Boolean)!, list = near ? pieces.map(best) : fine && !whole.fine && !whole.late?.includes(-1) ? [] : [best(whole)]
       if (!list.length) return []
+      if (fine) this.awaited = (near ? pieces : [whole]).filter(s => s.late?.includes(-1)).length
       const mat = this.material(kind, fine ? 0 : levels > 2 ? l : l * 2, fine, `${kind}${l}`, glsl, shared)
       return list.map(m => {
-        const src = toGeometry(m), g = new InstancedBufferGeometry()
-        for (const k of Object.keys(src.attributes)) g.setAttribute(k, src.attributes[k]!)
-        g.setIndex(src.index)
+        const g = new InstancedBufferGeometry()
+        reshape(g, toGeometry(m))
         const make = (name: string, size: number) => { const a = new InstancedBufferAttribute(new Float32Array(capacity * size), size); a.setUsage(35048); g.setAttribute(name, a); return a }
         const b: Bucket = { geometry: g, pos: make('iPos', 4), pose: make('iPose', 4), poseB: make('iPoseB', 4), misc: make('iMisc', 4), count: 0, mesh: new Mesh(g, mat) }
         b.mesh.frustumCulled = false; b.mesh.castShadow = l <= 2
@@ -60,6 +64,14 @@ export class Troupe {
         return b
       })
     })
+  }
+
+  /** 后到的一级，换下顶替的网格。piece 为拼装件的序号 */
+  refine(lod: number, mesh: FigureMesh, piece = 0): void {
+    const b = this.racks[lod + 1]?.[piece]
+    if (!b) return
+    b.geometry.dispose(); reshape(b.geometry, toGeometry(mesh))
+    if (lod < 0) this.awaited--
   }
 
   private material(kind: FigureKind, lod: number, fine: boolean, name: string, glsl: { pose: string; surface: string }, shared: Record<string, IUniform>) {
@@ -93,7 +105,7 @@ export class Troupe {
       if (r > last || dx * d.x + dy * d.y + dz * d.z < -25) continue
       let l = 0
       while (l < n - 1 && r > this.ranges[l]!) l++
-      const rack = r < CLOSE && this.racks[0]!.length ? this.racks[0]! : this.racks[l + 1]!, seed = Math.min(p.seed, 0.999)
+      const rack = r < CLOSE && !this.awaited && this.racks[0]!.length ? this.racks[0]! : this.racks[l + 1]!, seed = Math.min(p.seed, 0.999)
       for (const k of this.pieced && rack.length > 1 ? outfit((seed * 57.31) % 1, (seed * 23.17) % 1) : ONE) {
         const b = rack[k]!, i = b.count
         if (i >= b.pos.count) continue
