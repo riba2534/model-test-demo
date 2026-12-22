@@ -11,13 +11,10 @@ export const Op = {
   JMP: 24, BEQ: 25, BNE: 26, BLT: 27, BGE: 28, BLTU: 29, BGEU: 30,
 } as const
 export type Op = (typeof Op)[keyof typeof Op]
-export type OpName = keyof typeof Op
+type OpName = keyof typeof Op
 
-export const OP_NAMES: (OpName | undefined)[] = []
+const OP_NAMES: (OpName | undefined)[] = []
 for (const [k, v] of Object.entries(Op)) OP_NAMES[v] = k as OpName
-
-export const REG_COUNT = 8
-export const STACK_DEPTH = 16
 
 /** useImm 为真时第二操作数取立即数；转移类指令的 imm 是去处，第二操作数仍取乙号 */
 export function encode(op: Op, rd: number, ra: number, rb: number, imm: number, useImm: boolean): number {
@@ -25,7 +22,7 @@ export function encode(op: Op, rd: number, ra: number, rb: number, imm: number, 
 }
 
 /** TRAP 的事由 */
-export const TRAPS: Record<number, string> = {
+const TRAPS: Record<number, string> = {
   1: '除数为零',
   2: '自检不符：寄存器读回的旗与写入的不同',
   3: '自检不符：演算军算错了',

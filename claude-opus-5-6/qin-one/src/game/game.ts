@@ -2,9 +2,10 @@ import { MathUtils, Raycaster, Vector2, Vector3 } from 'three'
 import type { MusicState, Sound } from '../audio/types.ts'
 import { G } from '../render/shared.ts'
 import { compileEdict } from '../sim/index.ts'
+import { hex } from '../sim/isa.ts'
 import { FB_ADDR, FB_WORDS, type Beat, type InstrInfo, type Job, type Machine, type Rasterize } from '../sim/types.ts'
 import type { UI, Handlers, Report } from '../ui/ui.ts'
-import { CPU, DISPLAY, cellX, cellZ } from '../world/board.ts'
+import { CPU, DISPLAY, FB_H, FB_W, cellX, cellZ } from '../world/board.ts'
 import type { Person } from '../world/people.ts'
 import { Conductor, type Pace } from './conductor.ts'
 import { Director, dolly, drift, shot, type Shot, type ShotFn, type View } from './director.ts'
@@ -95,7 +96,7 @@ export class Game {
         [shot(40, 3.2, -1180, -20, 30, -600, 40), shot(-60, 9, -1150, 0, 60, -600, 40)],
         [shot(900, 1050, -2300, 0, 0, -3400, 40), shot(300, 900, -2300, -80, 0, -3500, 40)],
       ] as const
-      for (let i = 0; ; i = (i + 1) % path.length) { void this.director.play(drift(path[i]![0], path[i]![1]), 15, i ? 0 : 0); await this.fadeIn(s, 0.9); await s.wait(12.6, false); await this.fadeOut(s, 0.9) }
+      for (let i = 0; ; i = (i + 1) % path.length) { void this.director.play(drift(path[i]![0], path[i]![1]), 15, 0); await this.fadeIn(s, 0.9); await s.wait(12.6, false); await this.fadeOut(s, 0.9) }
     })
   }
 
@@ -114,7 +115,7 @@ export class Game {
   reset(built: boolean): void {
     const w = this.world, f = w.formation.uniforms
     this.conductor.stop(); this.machine.setStuck(null)
-    f.fForm.value = built ? 1 : 0; f.fLive.value = 1; f.fLift.value.set(0, 0); f.fMark.value.set(0, 0, 0, 0); f.fTrace.value = 0
+    f.fForm.value = built ? 1 : 0; f.fLive.value = 1; f.fLift.value.set(0, 0)
     w.crack = 0; w.extra = []; w.sunSize = 0.012; w.ground.uniforms.gImprint.value = 0
     w.formation.setAllWords(new Uint32Array(65536), this.conductor.clock)
     w.court.rest()
@@ -133,11 +134,11 @@ export class Game {
   fadeOut(s: Scope, d = 0.6): Promise<void> { const p = this.world.stage.pipeline, a = p.fade; return this.tween(s, d, k => { p.fade = a + (1 - a) * k }, false) }
   fadeIn(s: Scope, d = 0.8): Promise<void> { const p = this.world.stage.pipeline; return this.tween(s, d, k => { p.fade = 1 - k }, false) }
   /** 说一句话并等玩家读完 */
-  async line(s: Scope, who: string, text: string, cam?: ShotFn | Shot, blend = 0): Promise<void> {
+  async line(s: Scope, who: string, text: string, cam?: ShotFn | Shot): Promise<void> {
     if (this.flow.fast) return
     this.ui.say(who, text)
     const secs = 1.5 + text.length * 0.165
-    if (cam) this.shoot(cam, secs + 4, blend)
+    if (cam) this.shoot(cam, secs + 4)
     await s.wait(secs)
   }
   shoot(cam: ShotFn | Shot, dur = 8, blend = 0): void {
@@ -245,7 +246,7 @@ export class Game {
     let closed = false
     this.ui.on.close = () => { closed = true }
     this.ui.views(true)
-    this.ui.report(r, this.issued >= 1 ? { name: '推演三日', run: () => { this.open = true; this.issue('推演三日') } } : undefined)
+    this.ui.report(r, { name: '推演三日', run: () => { this.open = true; this.issue('推演三日') } })
     this.open = true
     await s.until(() => closed)
     this.ui.report(null)
@@ -265,7 +266,7 @@ export class Game {
     this.ui.phase(p); this.world.court.strike()
     const total = this.conductor.shown
     if (total > 1 && this.conductor.pace !== 'beat') return
-    const i = this.conductor.instr!, hex = (n: number) => n.toString(16).toUpperCase().padStart(4, '0')
+    const i = this.conductor.instr!
     const text = [
       `程序计数器指着 ${hex(i.pc)}。轻骑沿驰道奔向内存，取回这一条军令。`,
       `控制军把旗号译开：「${i.text}」，${i.gloss}。`,
@@ -316,9 +317,9 @@ export class Game {
     const from = shot(at.x + Math.cos(a) * r, 7.5, at.z + Math.sin(a) * r, at.x, 1, at.z, 46), to = shot(at.x + Math.cos(a + 0.7) * r * 0.62, 4.2, at.z + Math.sin(a + 0.7) * r * 0.62, at.x, 1.4, at.z, 46)
     void this.director.play(drift(from, to), seconds + 1.5, 0)
   }
-  gateAt(g: number, who: 0 | 1 | 2 = 2, y = 0): Vector3 {
+  gateAt(g: number, who: 0 | 1 | 2 = 2): Vector3 {
     const c = this.world.chip, x = who === 2 ? c.gateX[g]! : c.gateInX[g * 2 + who]!, v = who === 2 ? c.gateY[g]! : c.gateInY[g * 2 + who]!
-    return new Vector3(cellX(CPU.u + x), y, cellZ(CPU.v + v))
+    return new Vector3(cellX(CPU.u + x), 0, cellZ(CPU.v + v))
   }
 
   /** 成批执行时的空镜轮换 */
@@ -476,7 +477,7 @@ export class Game {
 
   /** 显存内容直接写入，供剧情在显示阵列上出字 */
   banner(text: string, color: number): void {
-    const px = this.rasterize(text, 256, 96), words = new Uint32Array(FB_WORDS)
+    const px = this.rasterize(text, FB_W, FB_H), words = new Uint32Array(FB_WORDS)
     for (let i = 0; i < px.length; i++) if (px[i]) words[i >> 3] = (words[i >> 3]! | (color << ((i & 7) * 4))) >>> 0
     for (let a = 0; a < FB_WORDS; a++) this.world.formation.setWord(FB_ADDR + a, words[a]!, this.conductor.clock)
   }

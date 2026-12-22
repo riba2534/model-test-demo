@@ -10,7 +10,7 @@ const H = PYRAMID.height
 /** 极轴仰角：约合长安的纬度 */
 const POLAR = 0.6
 /** 活动部件编号 */
-export const Part = { SAN: 1, SI: 2, GLOBE: 3, SUN0: 4, PLANET: 7, GEAR: 8, GEAR2: 9 } as const
+const Part = { SAN: 1, SI: 2, GLOBE: 3, SUN0: 4, PLANET: 7, GEAR: 8, GEAR2: 9 } as const
 
 /** 浑仪 */
 function armillary(g: Geo, x: number, z: number, head: Sculpt): void {

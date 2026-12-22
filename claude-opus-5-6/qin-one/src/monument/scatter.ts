@@ -15,7 +15,7 @@ const YAW = [Math.PI, Math.PI / 2, 0, -Math.PI / 2] as const
 /** 面局部坐标（u 沿面、r 向外）转世界 */
 const onFace = (f: Face, u: number, r: number): [number, number] => (f === 0 ? [-u, -r] : f === 1 ? [r, -u] : f === 2 ? [u, r] : [-r, u])
 
-export function instances(name: string, g: BufferGeometry, m: LitMaterial, list: Put[]): InstancedMesh {
+function instances(name: string, g: BufferGeometry, m: LitMaterial, list: Put[]): InstancedMesh {
   const o = new InstancedMesh(g, m, list.length), a = new Matrix4(), b = new Matrix4()
   list.forEach(([x, y, z, yaw, s], i) => o.setMatrixAt(i, a.makeTranslation(x, y, z).multiply(b.makeRotationY(yaw)).scale({ x: s, y: s, z: s } as never)))
   o.name = name; o.castShadow = true; o.computeBoundingSphere()
@@ -23,7 +23,7 @@ export function instances(name: string, g: BufferGeometry, m: LitMaterial, list:
 }
 
 /** 长幡：旗杆、横担、幡面。幡面坐标在顶点着色器里随风展开 */
-export function bannerGeometry(nx: number, ny: number, seg: number): BufferGeometry {
+function bannerGeometry(nx: number, ny: number, seg: number): BufferGeometry {
   const g = new Geo(2000), pole = 8.8, hoist = 6.1, fly = 1.35, y1 = pole - 0.55
   g.part = 14; g.mat = C.LACQUER; g.seed = 0.3
   g.lathe([[0.06, 0], [0.04, pole]], seg, { uScale: 0.4 })
@@ -39,7 +39,7 @@ export function bannerGeometry(nx: number, ny: number, seg: number): BufferGeome
   return g.build()
 }
 
-export interface Scatter { fine: InstancedMesh; coarse: InstancedMesh; towers: InstancedMesh; backTowers: InstancedMesh; colossi: InstancedMesh; beasts: InstancedMesh; chis: InstancedMesh; bowls: InstancedMesh; bowlFire: [V3, number][] }
+interface Scatter { fine: InstancedMesh; coarse: InstancedMesh; towers: InstancedMesh; backTowers: InstancedMesh; colossi: InstancedMesh; beasts: InstancedMesh; chis: InstancedMesh; bowls: InstancedMesh; bowlFire: [V3, number][] }
 
 export function buildScatter(kit: LitMaterial, cloth: LitMaterial, beast: Sculpt): Scatter {
   const fine: Put[] = [], coarse: Put[] = [], towers: Put[] = [], backTowers: Put[] = [], colossi: Put[] = [], beasts: Put[] = [], chis: Put[] = [], bowls: Put[] = [], bowlFire: [V3, number][] = []

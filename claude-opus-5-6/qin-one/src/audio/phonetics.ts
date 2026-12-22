@@ -56,10 +56,10 @@ const WHOLE: Record<string, string> = {
   wu: 'u', wa: 'ua', wo: 'uo', wai: 'uai', wei: 'ui', wan: 'uan', wen: 'un', wang: 'uang', weng: 'ueng', m: 'm', n: 'n', ng: 'N',
 }
 
-export interface Syllable { initial: string; path: [Vowel, number][]; tone: number }
+interface Syllable { initial: string; path: [Vowel, number][]; tone: number }
 
 /** 解析一个拼音音节，可带声调数字（cheng2）或调号；认不出的写法按出现的元音字母退化 */
-export function parse(text: string): Syllable {
+function parse(text: string): Syllable {
   let s = text.toLowerCase().replace(/ü|u:/g, 'v'), tone = 0
   const digit = /[1-5]/.exec(s)
   if (digit) tone = Number(digit[0])
@@ -86,7 +86,7 @@ export function parse(text: string): Syllable {
 
 /** 声道传递函数对典型声源的能量增益，用来拉平各元音的响度 */
 const loudness = new Map<string, number>()
-export function vowelGain(f: readonly number[], nasal = 0): number {
+function vowelGain(f: readonly number[], nasal = 0): number {
   const key = f.join(), hit = loudness.get(key)
   if (hit !== undefined && !nasal) return hit
   let e = 0
@@ -104,7 +104,7 @@ export function vowelGain(f: readonly number[], nasal = 0): number {
 }
 
 export type Point = readonly [number, number]
-export interface Chant {
+interface Chant {
   /** 关键帧，每帧 F.SIZE 个数 */
   frames: number[]
   /** 音高曲线：时刻与相对主音的半音数 */

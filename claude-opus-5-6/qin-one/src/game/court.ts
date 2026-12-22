@@ -1,7 +1,6 @@
 import { Group, Vector3, type IUniform, type PerspectiveCamera } from 'three'
-import type { FigureLibrary } from '../figures/index.ts'
+import { toGeometry, type FigureLibrary } from '../figures/index.ts'
 import type { FigureKind } from '../figures/types.ts'
-import { toGeometry } from '../figures/index.ts'
 import { FIGURE_POSE, FIGURE_SURFACE } from '../figures/glsl.ts'
 import type { Monument } from '../monument/types.ts'
 import { person, Troupe, type Person } from '../world/people.ts'
@@ -47,7 +46,7 @@ export class Court {
     this.trio = [tri(-1.35, 0.7, { seed: 0.21 }), tri(1.35, 0.7, { seed: 0.64 }), tri(0, -1.0, { seed: 0.43 })]
     this.signals = a.signals.map((v, i) => at(v, { tint: 7, seed: (i * 0.618) % 1, flagR: 3, flagL: 6, scale: 1.05 }))
     this.choir = a.choir.map((v, i) => at(v, { tint: 1, seed: (i * 0.618) % 1, flagR: 3, flagL: 3 }))
-    this.drummers = a.drums.map((v, i) => { return person({ x: v.x, y: v.y, z: v.z, yaw: Math.PI, tint: 8, seed: i * 0.23 }) })
+    this.drummers = a.drums.map((v, i) => at(v, { tint: 8, seed: i * 0.23 }))
     const heroes = [[make('emperor', 1, [26, 900]), [this.emperor]], [make('neumann', 1, [26, 900]), [this.neumann]], [make('newton', 1, [26, 900]), [this.newton]], [make('officer', 32, [26, 1600]), [this.officer, ...this.signals]], [make('drummer', 8, [26, 900]), this.drummers]] as [Troupe, Person[]][]
     for (const [t, p] of heroes) t.people = p
     this.soldiers = make('soldier', 1000, [16, 60, 200, 1800])
@@ -59,7 +58,6 @@ export class Court {
   private readonly home: { p: Person; v: Person }[] = []
   /** 诸人回到原位，放下旗与剑 */
   rest(): void {
-    if (!this.home.length) return
     for (const { p, v } of this.home) Object.assign(p, v)
     this.goal.clear(); this.signalUntil = 0; this.singing = 0
   }

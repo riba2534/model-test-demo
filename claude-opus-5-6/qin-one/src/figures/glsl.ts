@@ -147,7 +147,7 @@ void poseFigure(inout vec3 p, inout vec3 n, uvec4 rig, vec4 paint, Pose q){
     horseBody(p,n,t,go,trot,gal,min(rest.z,.4)); return;
   }
   // 骑手
-  float wUpper=boneWeight(rig,1u,6u)+boneWeight(rig,11u,12u), wRein=boneWeight(rig,14u,14u);
+  float wUpper=boneWeight(rig,1u,6u)+boneWeight(rig,11u,12u);
   p-=LIFT; vec3 r=p;
   float wR=boneWeight(rig,3u,4u), wL=boneWeight(rig,5u,6u);
   if(wR+wL>0.){

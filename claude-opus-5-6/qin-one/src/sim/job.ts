@@ -7,7 +7,7 @@ import type { Job } from './types.ts'
 
 const FONT_NAMES: Record<Size, string> = { tiny: '微字', small: '小字', medium: '中字', large: '大字' }
 
-export interface Recipe {
+interface Recipe {
   kind: string
   title: string
   edict: string

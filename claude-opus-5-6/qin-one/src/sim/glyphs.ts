@@ -91,7 +91,7 @@ const near = (px: number, py: number, a: Pt, b: Pt): number => {
 }
 
 /** 一个字的点阵，按行存放，每字八像素、每像素一个十六进制位（有笔画为 F） */
-export function glyph(ch: string, size: Size): Uint32Array {
+function glyph(ch: string, size: Size): Uint32Array {
   const { words, rows, span } = SIZES[size]
   const out = new Uint32Array(span)
   const set = (x: number, y: number) => { out[y * words + (x >> 3)] |= (15 << ((x & 7) * 4)) >>> 0 }
@@ -112,7 +112,7 @@ export function glyph(ch: string, size: Size): Uint32Array {
 }
 
 /** 供程序按编号取用的字：0–9、减号、小数点 */
-export const NUMERALS = '0123456789-.'
+const NUMERALS = '0123456789-.'
 
 export function font(size: Size, chars = NUMERALS): Uint32Array {
   const { span } = SIZES[size]

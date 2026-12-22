@@ -1,5 +1,5 @@
 /** 章节脚本的执行环境：等待都由游戏时钟推进，暂停时一并停住；换章时未完成的等待以 Cancelled 结束 */
-export class Cancelled extends Error {}
+class Cancelled extends Error {}
 
 interface Wait { at: number; pred?: () => boolean; skippable: boolean; ok: (skipped: boolean) => void; no: (e: Error) => void; scope: Scope }
 
@@ -27,7 +27,6 @@ export class Flow {
     if (!s) return
     s.dead = true
     for (const w of this.waits.filter(w => w.scope === s)) { this.drop(w); w.no(new Cancelled()) }
-    for (const f of s.cleanups.splice(0).reverse()) f()
   }
 
   /** 玩家跳过：结束当前所有可跳过的等待 */
@@ -43,16 +42,12 @@ export class Flow {
 
 export class Scope {
   dead = false
-  readonly cleanups: (() => void)[] = []
   private readonly flow: Flow
   constructor(flow: Flow) { this.flow = flow }
 
-  /** 换章时执行的清理 */
-  onEnd(f: () => void): void { this.cleanups.push(f) }
-
   /** 等 seconds 秒，返回是否被跳过 */
   wait(seconds: number, skippable = true): Promise<boolean> { return this.make({ at: this.flow.time + seconds, skippable }) }
-  until(pred: () => boolean, timeout = Infinity): Promise<boolean> { return this.make({ at: this.flow.time + timeout, pred, skippable: false }) }
+  until(pred: () => boolean): Promise<boolean> { return this.make({ at: Infinity, pred, skippable: false }) }
   /** 包装外部的 Promise，使其在换章后不再继续 */
   async of<T>(p: Promise<T>): Promise<T> { const v = await p; this.check(); return v }
   check(): void { if (this.dead) throw new Cancelled() }

@@ -1,7 +1,7 @@
 /** 裁缝铺：宽袖、长袍、衣身等各人物共用的服饰 */
 import { limbBone, mix3, sub3, unit } from './human.ts'
 import { emptyRaw, faced, type BoneFn, type Part, type Raw } from './part.ts'
-import { cap, Clay, ell, fn, loft, ring, smax, smooth, tube, type V3 } from './sdf.ts'
+import { cap, Clay, ell, fn, loft, smax, smooth, tube, type V3 } from './sdf.ts'
 import { Bone, Mat } from './types.ts'
 import type { ArmPose } from './poses.ts'
 
@@ -59,7 +59,7 @@ export function leatherShoe(heel = 0.018, toe = 1): Clay {
 }
 type Keys = readonly (readonly [number, number, number, number])[]
 /** 凸多边形的有向距离（顶点逆时针） */
-export function poly2(pts: readonly (readonly [number, number])[]): (x: number, y: number) => number {
+function poly2(pts: readonly (readonly [number, number])[]): (x: number, y: number) => number {
   const E = pts.map((a, i) => { const b = pts[(i + 1) % pts.length]!, dx = b[0] - a[0], dy = b[1] - a[1], l = Math.hypot(dx, dy); return [dy / l, -dx / l, (dy * a[0] - dx * a[1]) / l] as const })
   return (x, y) => { let d = -1; for (const [p, q, r] of E) d = Math.max(d, p * x + q * y - r); return d }
 }
@@ -100,4 +100,3 @@ export function onBody(keys: Keys, x: number, y: number, out = 0): { p: V3; n: V
 }
 export const headAt: V3 = [0, 1.66, 0]
 export const onTorso: BoneFn = (_x, _y, _z, o) => { o[0] = Bone.TORSO; o[1] = Bone.TORSO; o[2] = 0 }
-export const circlet = (y: number, r: number, t: number, sz = 1.25): Clay => new Clay().add(ring([0, y, -0.008], r, t, undefined, 1, sz, 1.6))

@@ -7,8 +7,6 @@
   --cinnabar: #a92318;
   --patina: #5f8574;
   --bone: #f5ead3;
-  --bamboo: #a98a52;
-  --bamboo-dark: #6f5527;
   --shade: 0 1px 2px rgb(0 0 0 / .75), 0 0 14px rgb(0 0 0 / .55);
   --edge: clamp(14px, 2.2vw, 34px);
   --brush: 'Ma Shan Zheng', 'Kaiti SC', KaiTi, serif;
@@ -153,7 +151,6 @@ em { font-style: normal }
 .tag.below::after { bottom: auto; top: -7px; border-color: transparent transparent rgb(18 12 7 / .76) }
 .tag.live { pointer-events: auto; border-bottom: 2px solid #e8b45c }
 .tag.live:hover { background: var(--cinnabar) }
-.tag.hot { background: var(--cinnabar) } .tag.hot::after { border-top-color: var(--cinnabar) }
 
 /* —— 下诏 —— */
 .composer { position: absolute; left: 50%; bottom: clamp(16px, 3.6vh, 36px); translate: -50% 0; width: min(760px, 94vw); display: grid; gap: 14px; animation: rise .7s var(--ease) both }

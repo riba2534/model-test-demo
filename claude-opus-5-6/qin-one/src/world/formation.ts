@@ -1,10 +1,9 @@
 import { DataTexture, FloatType, NearestFilter, RGBAFormat, RGBAIntegerFormat, RGIntegerFormat, UnsignedIntType, UnsignedShortType, Vector2, Vector4, type Texture } from 'three'
-import type { Chip } from '../sim/types.ts'
-import { FB_ADDR } from '../sim/types.ts'
+import { FB_ADDR, type Chip } from '../sim/types.ts'
 import { BANK_CELLS, BANK_PITCH, BOARD_Z0, CELLS, CPU, CPU_H, CPU_W, DISK, DISPLAY, PIXEL_CELLS, FB_H, RAM_U_LEFT, RAM_U_RIGHT, RAM_V, S, SPINE } from './board.ts'
 
 /** 旗色（线性），下标即内存半字节与显存像素值。0 为不举旗 */
-export const PALETTE: readonly [number, number, number][] = [
+const PALETTE: readonly [number, number, number][] = [
   [0.05, 0.045, 0.04], [0.82, 0.79, 0.72], [0.012, 0.012, 0.014], [0.62, 0.028, 0.02], [0.4, 0.02, 0.05], [0.8, 0.2, 0.02], [0.85, 0.5, 0.035], [0.72, 0.6, 0.3],
   [0.06, 0.4, 0.09], [0.02, 0.24, 0.17], [0.1, 0.46, 0.42], [0.03, 0.17, 0.52], [0.035, 0.05, 0.28], [0.24, 0.05, 0.34], [0.33, 0.12, 0.045], [0.27, 0.26, 0.25],
 ]
@@ -32,10 +31,6 @@ export class Formation {
     fBusT: { value: 0 },
     /** 外存书写波：x 为起始时刻，y 为强度，z 为中心 u，w 为宽度 */
     fDisk: { value: new Vector4(-100, 0, 0.5, 0.2) },
-    /** 高亮：x、y 为站位，z 为半径，w 为强度 */
-    fMark: { value: new Vector4(0, 0, 0, 0) },
-    /** 关注的信号编号 + 1，0 为无 */
-    fTrace: { value: 0 },
     fPalette: { value: PALETTE.flatMap(c => c) },
     fSnow: { value: 0 },
   }
@@ -45,8 +40,8 @@ export class Formation {
   private readonly ramTex: DataTexture
   private readonly times: Float32Array
 
-  constructor(chip: Chip | null) {
-    const map = new DataTexture(chip ? chip.map : new Uint16Array(4), chip ? CPU_W : 1, chip ? CPU_H : 1, RGBAIntegerFormat, UnsignedShortType)
+  constructor(chip: Chip) {
+    const map = new DataTexture(chip.map, CPU_W, CPU_H, RGBAIntegerFormat, UnsignedShortType)
     map.internalFormat = 'RGBA16UI'; map.minFilter = map.magFilter = NearestFilter; map.needsUpdate = true
     this.uniforms.fMap.value = map
     this.net = new Float32Array(256 * 256 * 4).fill(-1000)
@@ -104,14 +99,13 @@ const D = DISPLAY, f1 = (n: number) => Number.isInteger(n) ? `${n}.` : `${n}`
 export const FORMATION = /* glsl */ `
 precision highp usampler2D; precision highp int;
 uniform usampler2D fMap; uniform sampler2D fNet; uniform usampler2D fRam;
-uniform float fClock, fStep, fTraceStep, fForm, fLive, fBusT, fSnow; uniform vec2 fLift; uniform uvec4 fBus; uniform vec4 fDisk, fMark; uniform float fTrace; uniform vec3 fPalette[16];
+uniform float fClock, fStep, fTraceStep, fForm, fLive, fBusT, fSnow; uniform vec2 fLift; uniform uvec4 fBus; uniform vec4 fDisk; uniform vec3 fPalette[16];
 #define CS ${S}
 #define BZ0 ${f1(BOARD_Z0)}
 #define CELLS ${CELLS}
 const int K_NONE=0,K_CHIP=1,K_RAM=2,K_SHOW=3,K_SCRIBE=4,K_RESERVE=5,K_TRACE=6,K_LEAVING=7;
-struct Man { int kind; float white; float black; vec3 color; float hue; float yaw; float busy; float form; int block; float glow; };
+struct Man { int kind; float white; float black; vec3 color; float hue; float yaw; float busy; float form; int block; };
 float cellHash(ivec2 c){ uint h=uint(c.x)*374761393u+uint(c.y)*668265263u; h=(h^(h>>13))*1274126177u; return float((h^(h>>16))&0xffffffu)/16777215.; }
-vec2 cellPos(ivec2 c){ return vec2((float(c.x-CELLS/2)+.5)*CS, BZ0-(float(c.y)+.5)*CS); }
 /** 信号沿队列传到第 d 人时的取值，返回举黑旗的程度 0–1 */
 float signalAt(uint net, float d){
   vec4 s=texelFetch(fNet, ivec2(int(net)&255,int(net)>>8),0);
@@ -142,16 +136,14 @@ bool partCell(ivec2 q){
 }
 
 Man manAt(ivec2 c, bool wantState){
-  Man m; m.kind=K_NONE; m.white=0.; m.black=0.; m.color=vec3(0); m.hue=0.; m.yaw=0.; m.busy=0.; m.block=0; m.glow=0.; m.form=1.;
+  Man m; m.kind=K_NONE; m.white=0.; m.black=0.; m.color=vec3(0); m.hue=0.; m.yaw=0.; m.busy=0.; m.block=0; m.form=1.;
   if(c.x<0||c.y<0||c.x>=CELLS||c.y>=CELLS) return m;
   // 成阵的推进：自塔前向远处扩散
   float rr=length(vec2(c-ivec2(CELLS/2,0)))/6870.; float fm=clamp((fForm*1.32-rr)/.32+ (cellHash(c)-.5)*.05,0.,1.); m.form=fForm>=1.?1.:fm;
-  bool standing=false;
   if(inRect(c, ivec4(${CPU.u},${CPU.v},${CPU.w},${CPU.h}))){
     ivec2 l=c-ivec2(${CPU.u},${CPU.v}); uvec4 t=texelFetch(fMap,l,0);
     if(t.x>0u){ m.kind=K_CHIP; m.block=int(t.z>>8u)&15; m.yaw=3.14159265-float((t.z>>4u)&7u)*.78539816; m.hue=float(t.z&15u);
-      if(wantState){ float b=signalAt(t.x-1u,float(t.y)); m.black=b; m.white=1.-b; vec4 s=texelFetch(fNet,ivec2(int(t.x-1u)&255,int(t.x-1u)>>8),0); m.busy=exp(-max(fClock-float(t.y)*fStep-s.y,0.)*3.)*step(s.y,fClock-float(t.y)*fStep);
-        if(fTrace>0.&&float(t.x)==fTrace) m.glow=1.; } }
+      if(wantState){ float b=signalAt(t.x-1u,float(t.y)); m.black=b; m.white=1.-b; vec4 s=texelFetch(fNet,ivec2(int(t.x-1u)&255,int(t.x-1u)>>8),0); m.busy=exp(-max(fClock-float(t.y)*fStep-s.y,0.)*3.)*step(s.y,fClock-float(t.y)*fStep); } }
   } else if(inRect(c, ivec4(${D.u},${D.v},${D.w},${D.h}))){
     m.kind=K_SHOW;
     if(wantState){ ivec2 l=c-ivec2(${D.u},${D.v}); int x=l.x/${PIXEL_CELLS}, y=${FB_H - 1}-l.y/${PIXEL_CELLS}; int a=${FB_ADDR}+(y*256+x)/8; uvec2 w=texelFetch(fRam,ivec2(a&255,a>>8),0).xy;
@@ -181,7 +173,6 @@ Man manAt(ivec2 c, bool wantState){
     m.white*=smoothstep(.8,1.,m.form); m.black*=smoothstep(.8,1.,m.form); if(!uni&&m.kind!=K_LEAVING&&m.form<.04) m.kind=K_NONE;
   }
   m.white*=fLive; m.black*=fLive;
-  if(fMark.w>0.){ float q=length(vec2(c)-fMark.xy); m.glow=max(m.glow,fMark.w*smoothstep(fMark.z+1.,fMark.z,q)); }
   return m;
 }
 /** 成阵途中的位移（站位为单位）与是否在走动 */

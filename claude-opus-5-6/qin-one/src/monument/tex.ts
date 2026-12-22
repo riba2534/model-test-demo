@@ -95,7 +95,7 @@ function thunder(c: Ctx, x0: number, y0: number, x1: number, y1: number, s: numb
 }
 
 /** 鼎腹纹样，一个单元含一张饕餮面与两侧倒置的夔龙；上缘为涡纹带，下缘为垂叶 */
-export const MASK_W = 1024, MASK_H = 512
+const MASK_W = 1024, MASK_H = 512
 function taotie(c: Ctx): void {
   const W = MASK_W, H = MASK_H
   c.fillStyle = grey(0.1); c.fillRect(0, 0, W, H)

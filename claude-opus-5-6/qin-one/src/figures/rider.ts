@@ -6,10 +6,10 @@ import { chest, cloth, CUIRASS, cuirass, farHead, lapel, moustache, torsoBone } 
 import { Bone, Mat } from './types.ts'
 
 /** 骑手相对步卒站姿的位移 */
-export const SEAT: V3 = [0, 0.56, -0.03]
+const SEAT: V3 = [0, 0.56, -0.03]
 
 /** 马腿关节（左侧），与着色器一致 */
-export const HJ = {
+const HJ = {
   fore: { root: [0.145, 1.02, 0.44] as V3, mid: [0.15, 0.5, 0.455] as V3, low: [0.15, 0.165, 0.44] as V3 },
   hind: { root: [0.13, 1.14, -0.46] as V3, stifle: [0.165, 0.9, -0.36] as V3, mid: [0.15, 0.565, -0.655] as V3, low: [0.15, 0.175, -0.605] as V3 },
 }
@@ -152,7 +152,7 @@ function horseParts(): Part[] {
   const skin = tk.build(), shell = (lo: number, hi: number) => (x: number, y: number, z: number) => { const d = skin(x, y, z); return Math.max(d - hi, lo - d) }
   const strap = (name: string, mat: number, d0: number, d1: number, bounds: [number, number, number, number, number, number], limit: (x: number, y: number, z: number) => number, tris: number[], h: number, bone: BoneFn = trunkBone) => { const s = shell(d0, d1); add({ name, mat, f: (x, y, z) => { const a = s(x, y, z), b = limit(x, y, z), k = 0.006, e = k - Math.abs(a - b); return Math.max(a, b) + (e > 0 ? e * e / (4 * k) : 0) }, box: bounds, h, tris, bone, solid: name !== 'girth', margin: 0.004 }) }
   add({ name: 'blanket2', mat: Mat.ROBE, f: (x, y, z) => Math.max(skin(x, y, z) - 0.03, Math.abs(z + 0.02) - 0.27, 1.02 - y), box: [-0.32, 1.0, -0.36, 0.32, 1.45, 0.32], h: 0.022, tris: [0, 0, 16], bone: trunkBone, solid: false })
-  strap('blanket', Mat.ROBE, -0.004, 0.012, [-0.32, 0.9, -0.36, 0.32, 1.45, 0.32], (x, y, z) => Math.max(Math.abs(z + 0.02) - 0.27, 1.0 - y + (Math.abs(x) < 0.05 ? 0 : 0)), [220, 40, 0], 0.012)
+  strap('blanket', Mat.ROBE, -0.004, 0.012, [-0.32, 0.9, -0.36, 0.32, 1.45, 0.32], (_x, y, z) => Math.max(Math.abs(z + 0.02) - 0.27, 1.0 - y), [220, 40, 0], 0.012)
   strap('saddle', Mat.LEATHER, -0.004, 0.034, [-0.34, 1.05, -0.3, 0.34, 1.5, 0.28], (_x, y, z) => Math.max(Math.abs(z + 0.02) - 0.2, 1.13 - y), [150, 24, 0], 0.012)
   strap('girth', Mat.LEATHER, -0.003, 0.009, [-0.3, 0.72, 0.04, 0.3, 1.2, 0.16], (_x, y, z) => Math.max(Math.abs(z - 0.1) - 0.026, y - 1.18), [70, 0, 0], 0.0085)
   strap('breast', Mat.LEATHER, -0.003, 0.009, [-0.34, 1.0, 0.1, 0.34, 1.3, 0.78], (_x, y, z) => Math.max(Math.abs(y - 1.14 + (z - 0.4) * 0.12) - 0.017, 0.16 - z), [110, 18, 0], 0.008)
@@ -166,7 +166,7 @@ function horseParts(): Part[] {
   return list
 }
 
-export const RIDER_ARM = { S: [0.17, 1.408, -0.005] as V3, E: [0.25, 1.165, 0.045] as V3, H: [0.082, 1.075, 0.36] as V3 }
+const RIDER_ARM = { S: [0.17, 1.408, -0.005] as V3, E: [0.25, 1.165, 0.045] as V3, H: [0.082, 1.075, 0.36] as V3 }
 /** 膝、踝：骑手腿紧贴马腹（骑手坐标） */
 const RL = { hip: [0.105, 0.9, 0.02] as V3, knee: [0.305, 0.66, 0.32] as V3, ankle: [0.3, 0.27, 0.17] as V3 }
 
@@ -205,7 +205,7 @@ function riderParts(): Part[] {
 }
 
 /** 令旗杆插在背后；旗面沿 -z 飘 */
-export const BANNER = { x: 0, z: -0.2, y0: 1.72, y1: 3.02, w: 0.62, h: 0.44 }
+const BANNER = { x: 0, z: -0.2, y0: 1.72, y1: 3.02, w: 0.62, h: 0.44 }
 function banner(lod: number): Raw | null {
   const [nu, nv] = [[10, 6], [6, 3], [4, 1]][lod]!, { x, z, y0, y1 } = BANNER, r: Raw[] = []
   r.push(rod([x, y0, z + 0.02], [x, y1, z], () => 0.0095, [6, 4, 3][lod]!, 1, [Bone.FLAG_R, Bone.FLAG_R, 0], Mat.WOOD))

@@ -1,7 +1,7 @@
 /** 主总线末级：隔直、温和压缩、前瞻限幅。输出峰值不超过 CEILING */
 import { db, onePole, TAU } from './dsp.ts'
 
-export const CEILING = db(-1.2)
+const CEILING = db(-1.2)
 const THRESHOLD = -17, RATIO = 2.2, KNEE = 10
 
 export class Master {

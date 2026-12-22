@@ -57,11 +57,6 @@ export class Engine implements Sink {
     return new Engine(ctx)
   }
 
-  /** 音频线程已处理完此前的全部消息。离线渲染开始前用来对齐 */
-  settle(): Promise<void> {
-    return new Promise(done => { this.synth.port.onmessage = () => done(); this.post({ type: 'ping' }) })
-  }
-
   /** 登记一段预先算好的声音 */
   load(name: string, clip: Clip): void {
     if (name in this.rooms) {

@@ -9,12 +9,12 @@ export interface Prim { f: F3; cx: number; cy: number; cz: number; r: number; bo
 export const clamp = (x: number, a: number, b: number) => x < a ? a : x > b ? b : x
 export const lerp = (a: number, b: number, t: number) => a + (b - a) * t
 export const smooth = (a: number, b: number, x: number) => { const t = clamp((x - a) / (b - a), 0, 1); return t * t * (3 - 2 * t) }
-export const smin = (a: number, b: number, k: number) => { const h = k - Math.abs(a - b); return h > 0 ? Math.min(a, b) - h * h / (4 * k) : Math.min(a, b) }
+const smin = (a: number, b: number, k: number) => { const h = k - Math.abs(a - b); return h > 0 ? Math.min(a, b) - h * h / (4 * k) : Math.min(a, b) }
 export const smax = (a: number, b: number, k: number) => -smin(-a, -b, k)
 
 type M3 = [number, number, number, number, number, number, number, number, number]
 /** 依次绕 x、y、z 旋转的矩阵 */
-export function euler(rx = 0, ry = 0, rz = 0): M3 {
+function euler(rx = 0, ry = 0, rz = 0): M3 {
   const d = Math.PI / 180, a = Math.cos(rx * d), b = Math.sin(rx * d), c = Math.cos(ry * d), e = Math.sin(ry * d), g = Math.cos(rz * d), h = Math.sin(rz * d)
   return [c * g, b * e * g - a * h, a * e * g + b * h, c * h, b * e * h + a * g, a * e * h - b * g, -e, b * c, a * c]
 }
@@ -98,7 +98,7 @@ export function tube(pts: V3[], r: number | number[]): Prim[] {
 export const fn = (f: F3, b: Box): Prim => ({ f, cx: (b[0] + b[3]) / 2, cy: (b[1] + b[4]) / 2, cz: (b[2] + b[5]) / 2, r: Math.hypot(b[3] - b[0], b[4] - b[1], b[5] - b[2]) / 2, box: b })
 
 /** 按键值取平滑曲线（单调三次） */
-export function curve(keys: readonly (readonly number[])[], col: number): (t: number) => number {
+function curve(keys: readonly (readonly number[])[], col: number): (t: number) => number {
   const n = keys.length, X = keys.map(k => k[0]!), Y = keys.map(k => k[col]!), D: number[] = [], M: number[] = []
   for (let i = 0; i < n - 1; i++) D.push((Y[i + 1]! - Y[i]!) / (X[i + 1]! - X[i]!))
   for (let i = 0; i < n; i++) M.push(i === 0 ? D[0]! : i === n - 1 ? D[n - 2]! : D[i - 1]! * D[i]! <= 0 ? 0 : 2 * D[i - 1]! * D[i]! / (D[i - 1]! + D[i]!))

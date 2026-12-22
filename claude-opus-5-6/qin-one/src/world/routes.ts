@@ -1,4 +1,4 @@
-import { BANK_CELLS, BANK_PITCH, CELLS, CPU, DISK, DISPLAY, RAM_V, SPINE, cellX, cellZ, wordCell } from './board.ts'
+import { BANK_CELLS, BANK_PITCH, CELLS, CPU, DISK, DISPLAY, RAM_V, S, SPINE, cellX, cellZ, wordCell } from './board.ts'
 import { FB_ADDR, FB_WORDS, IO_DISK } from '../sim/types.ts'
 
 /** 驰道上的一条路线：折线顶点（世界坐标）与累计里程 */
@@ -44,4 +44,4 @@ export function sample(r: Route, s: number, out: { x: number; z: number; dx: num
   out.x = r.x[i - 1]! + dx * t; out.z = r.z[i - 1]! + dz * t; out.dx = dx / l; out.dz = dz / l
 }
 
-export const SPINE_HALF_M = (SPINE.w / 2) * (6000 / CELLS)
+export const SPINE_HALF_M = (SPINE.w / 2) * S

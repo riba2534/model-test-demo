@@ -47,8 +47,8 @@ export function approx(e: Ast): number {
   }
 }
 
-export const DIGITS_INT = 48
-export const DIGITS_FRAC = 16
+const DIGITS_INT = 48
+const DIGITS_FRAC = 16
 
 /** 机器照算也得不出结果的写法，提前说清楚 */
 export function objection(e: Ast): string | null {

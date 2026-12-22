@@ -29,7 +29,7 @@ function slips(): Clay {
   return c.shape((x, _y, _z, d) => d - 0.0012 * Math.abs(Math.cos(x * Math.PI / 0.0115)))
 }
 
-export function headgear(): Clay {
+function headgear(): Clay {
   const c = new Clay().add(ell([0, 0.122, -0.022], [0.034, 0.03, 0.04])).add(box([0, 0.152, -0.03], [0.021, 0.03, 0.046], 0.011, [-14, 0, 0]), 0.012)
   return c.add(box([0, 0.112, -0.012], [0.05, 0.006, 0.05], 0.005), 0.006)
 }

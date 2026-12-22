@@ -569,11 +569,9 @@ function assemble(lines: readonly string[], scope: string, exit: string): Line[]
 /** 运行时库里的一段汇编。uses 为用到的 r4–r7 */
 export interface AsmFunc { params: string[]; uses: number[]; code: string }
 
-export interface Program {
+interface Program {
   entry: number
   segments: JobSegment[]
-  codeWords: number
-  symbols: Map<string, number>
 }
 
 function callsIn(e: Expr | null, out = new Set<string>()): Set<string> {
@@ -622,7 +620,7 @@ function weigh(f: Func): { names: string[]; weight: Map<string, number> } {
   return { names, weight }
 }
 
-export interface CompileOptions {
+interface CompileOptions {
   library: Record<string, AsmFunc>
   prelude: string
   consts?: Record<string, number>
@@ -698,8 +696,7 @@ export function compile(source: string, opt: CompileOptions): Program {
   const symbols = new Map<string, number>()
   let at = 0
   for (const l of code) if (isLabel(l)) symbols.set(l.label, at); else at++
-  const codeWords = at
-  for (const [v, sym] of pool) { symbols.set(sym, at++); void v }
+  for (const sym of pool.values()) symbols.set(sym, at++)
   for (const f of order) {
     for (const [n, h] of homes.get(f.name)!) if (h === 0 || f.params.indexOf(n) >= 3) symbols.set(`v:${f.name}:${n}`, at++)
     for (const r of saves.get(f.name)!) symbols.set(`s:${f.name}:${r}`, at++)
@@ -732,5 +729,5 @@ export function compile(source: string, opt: CompileOptions): Program {
     if (d.length > Math.max(1, size)) throw new Error(`数组「${n}」放不下 ${d.length} 个字`)
     segments.push({ addr, data: Uint32Array.from(d) })
   }
-  return { entry: 0, segments, codeWords, symbols }
+  return { entry: 0, segments }
 }

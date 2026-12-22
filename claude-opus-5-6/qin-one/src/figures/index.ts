@@ -4,15 +4,11 @@ import { assemble, figure } from './catalog.ts'
 import type { Packed } from './part.ts'
 import type { FigureKind, FigureMesh } from './types.ts'
 
-export * from './types.ts'
-export { FIGURE_POSE, FIGURE_SURFACE } from './glsl.ts'
-export { FIGURE_KIND, TINTS, type TintSet } from './tint.ts'
-
 export type FigureLibrary = Record<FigureKind, FigureMesh[]>
-export const KINDS: readonly FigureKind[] = ['soldier', 'scribe', 'rider', 'emperor', 'neumann', 'newton', 'officer', 'drummer']
+const KINDS: readonly FigureKind[] = ['soldier', 'scribe', 'rider', 'emperor', 'neumann', 'newton', 'officer', 'drummer']
 
 /** 用多个 Worker 并行雕刻指定人物 */
-export function sculpt(kinds: readonly FigureKind[], onProgress?: (done: number, total: number) => void): Promise<FigureLibrary> {
+function sculpt(kinds: readonly FigureKind[], onProgress?: (done: number, total: number) => void): Promise<FigureLibrary> {
   // 面数多、步长细的部件先做，避免收尾时单核拖后
   const jobs = kinds.flatMap(kind => figure(kind).parts.map((p, part) => {
     const b = p.box, s = [b[3] - b[0], b[4] - b[1], b[5] - b[2]] as const

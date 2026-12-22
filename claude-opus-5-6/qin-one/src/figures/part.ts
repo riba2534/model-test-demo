@@ -4,7 +4,7 @@ import { clamp, type Box, type F3, type V3 } from './sdf.ts'
 import { Bone, type FigureKind } from './types.ts'
 
 /** [主骨骼, 次骨骼, 次骨骼权重 0–1] */
-export type Rig = [number, number, number]
+type Rig = [number, number, number]
 export type BoneFn = (x: number, y: number, z: number, out: Rig) => void
 
 export interface Part {
@@ -54,7 +54,7 @@ const SWAP = new Map<number, number>([
   [Bone.ARM_L, Bone.ARM_R], [Bone.FORE_L, Bone.FORE_R], [Bone.THIGH_L, Bone.THIGH_R], [Bone.SHIN_L, Bone.SHIN_R], [Bone.FLAG_L, Bone.FLAG_R],
   [Bone.FL_UP, Bone.FR_UP], [Bone.FL_LO, Bone.FR_LO], [Bone.HL_UP, Bone.HR_UP], [Bone.HL_LO, Bone.HR_LO],
 ])
-export const mirrorBone = (b: number) => SWAP.get(b) ?? b
+const mirrorBone = (b: number) => SWAP.get(b) ?? b
 export const rigid = (b: number): BoneFn => (_x, _y, _z, o) => { o[0] = b; o[1] = b; o[2] = 0 }
 
 /** 整组部件平移，骨骼函数仍按原坐标求值 */
@@ -99,8 +99,8 @@ function occlusion(sc: F3, x: number, y: number, z: number, nx: number, ny: numb
 }
 
 /** 雕刻一个部件的全部 LOD */
-export function buildPart(def: FigureDef, part: Part, scene = sceneOf(def)): (Raw | null)[] {
-  const a = part.at ?? [0, 0, 0], mesh = polygonize(part.f, part.box, part.h), kept = cull(def, part, mesh)
+export function buildPart(def: FigureDef, part: Part): (Raw | null)[] {
+  const scene = sceneOf(def), a = part.at ?? [0, 0, 0], mesh = polygonize(part.f, part.box, part.h), kept = cull(def, part, mesh)
   const goals = part.tris.filter(t => t > 0)
   const shots = simplify(kept, goals, part.weight), rig: Rig = [0, 0, 0], ch: [number, number, number] = [0, 0, 0]
   let g = 0

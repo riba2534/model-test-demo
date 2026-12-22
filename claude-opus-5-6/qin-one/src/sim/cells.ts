@@ -29,7 +29,7 @@ function latch(c: Cell, p: string, d: string, dn: string, en: string, q: string,
 // ───────────── 堆栈 ─────────────
 
 export const STACK_W = 23
-export const STACK_PORT_W = 28
+const STACK_PORT_W = 28
 
 /** 堆栈的一格：四名与非锁住一位，一名三态把它送上读线 */
 export function stackCell(): Cell {
@@ -72,7 +72,7 @@ export function stackDecoder(j: number): Cell {
 // ───────────── 寄存器 ─────────────
 
 export const REG_W = 47
-export const REG_PORT_W = 20
+const REG_PORT_W = 20
 const REG_WE = 1, REG_EA = 30, REG_EB = 32
 
 /** 寄存器的一位：一个锁存器、两名三态，分别通往甲乙两路读线 */
@@ -163,7 +163,7 @@ export function operandCell(): Cell {
 }
 
 export const ADD_W = 56
-export const ADD_COL = { sub: 4, carry: 36, nz: 52 } as const
+const ADD_COL = { sub: 4, carry: 36, nz: 52 } as const
 
 /** 加法器一位：进位从下方的低位传来，再传给上方的高位 */
 export function adderCell(top: boolean): Cell {
@@ -207,7 +207,7 @@ export function resultCell(): Cell {
 }
 
 export const SHIFT_CELL_W = 15
-export const SHIFT_COL = { n: 1, r: 3, l: 5 } as const
+const SHIFT_COL = { n: 1, r: 3, l: 5 } as const
 
 /** 移位一级的三选一：不移、右移、左移 */
 export function shiftCell(): Cell {
@@ -258,8 +258,6 @@ export const PAIR = NEAR * 2
 export const PAIR_SHIFT = 3
 /** 近侧右边各信号的总线行号（两位一组，0–31） */
 export const CR = { MDR: 4, IMM: 6, PC: 8, MDR_HI: 20, IR_HI: 22, STK: 24, PC1: 28 } as const
-/** 每组里留给控制线横穿的空行 */
-export const CR_FREE = [10, 12, 26] as const
 
 export const IR_W = 48
 /** 指令寄存器两位：低位兼作立即数，高位去译码 */
@@ -322,7 +320,7 @@ export function termCell(op: number): Cell {
     .finish()
 }
 
-export const OR_W = 10
+const OR_W = 10
 /** 汇令阵列的一格：chain 为已汇总的信号，点到本行时再「或」上一笔 */
 export function orCell(kind: 'pass' | 'first' | 'or', up: boolean): Cell {
   const c = new Cell(OR_W, ROW_H).hrail('is', LINE)
@@ -371,7 +369,7 @@ export function flagGap(bit: number): Cell {
 
 export const SP_W = 72
 export const SP_H = 36
-export const SP_COL = { down: 3, en4: 33, nrst: 66, en5: 47, carry: 24 } as const
+const SP_COL = { down: 3, en4: 33, nrst: 66, en5: 47, carry: 24 } as const
 /** 栈深计数器一位：压栈加一，出栈减一 */
 export function depthCell(): Cell {
   const c = new Cell(SP_W, SP_H)
@@ -400,7 +398,7 @@ export function predecodeCell(): Cell {
   return c.finish()
 }
 
-export const SEL_W = 50
+const SEL_W = 50
 export const SEL_H = 12
 export const SEL_EN = 14
 /** 选号锁存器 */

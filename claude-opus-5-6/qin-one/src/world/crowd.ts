@@ -3,10 +3,10 @@ import { BUMP, surfaceMaterial, type LitMaterial } from '../render/lit.ts'
 import { FORMATION, type Formation } from './formation.ts'
 import { BOARD_Z0, CELLS, DISK, S, worldU, worldV } from './board.ts'
 
-export interface CrowdFigures { soldier: BufferGeometry[]; scribe: BufferGeometry[]; pose: string; surface: string }
+interface CrowdFigures { soldier: BufferGeometry[]; scribe: BufferGeometry[]; pose: string; surface: string }
 
 /** 各级 LOD 的最远距离（米），与每块的站位边长 */
-export interface CrowdRange { lod: [number, number, number, number] }
+interface CrowdRange { lod: [number, number, number, number] }
 const TILE = [4, 8, 16, 32] as const
 const MAX_TILES = [1200, 1600, 2600, 2400] as const
 const ROLL_W = 2048
@@ -47,7 +47,7 @@ class Roll {
       fragmentShader: `precision highp float; precision highp sampler2D; flat in ivec2 vOrg; layout(location=0) out vec4 oA; layout(location=1) out vec4 oB;
 ${FORMATION}
 void main(){ ivec2 c=ivec2(gl_FragCoord.xy)+vOrg; Man m=manAt(c,true); float moving; vec2 sh=formShift(c,m,moving);
-  oA=vec4(float(m.kind+(m.block&7)*8)+(m.kind==K_CHIP?0.:float(int(m.hue)*64)), m.kind==K_LEAVING?m.form:m.white, m.black, m.yaw); oB=vec4(sh,moving,clamp(m.busy,0.,.99)+floor(m.glow*7.+.5)); }`,
+  oA=vec4(float(m.kind+(m.block&7)*8)+(m.kind==K_CHIP?0.:float(int(m.hue)*64)), m.kind==K_LEAVING?m.form:m.white, m.black, m.yaw); oB=vec4(sh,moving,clamp(m.busy,0.,.99)); }`,
     }))
     m.frustumCulled = false
     this.scene.add(m)
@@ -89,8 +89,6 @@ export class Crowd {
     cLod: { value: [14, 60, 240, 800] },
   }
   range: CrowdRange = { lod: [14, 60, 240, 800] }
-  /** 实体士兵的可见总数（估计），供统计 */
-  drawn = 0
   /** 本帧实体士兵的最远距离，地面合成从这里接手 */
   reach = 800
   private main: Batch[] = []
@@ -166,7 +164,7 @@ void main(){ ivec2 b=ivec2(gl_FragCoord.xy)*4; float n=0.; for(int i=0;i<16;i++)
       name: `crowd${lod}${scribe ? 's' : ''}`, side: DoubleSide,
       uniforms: { ...f.uniforms, ...this.uniforms, rBase: base, rA: { value: roll[0] }, rB: { value: roll[1] }, rTile: { value: book.blocks } },
       defines: { FIGURE_LOD: lod, FIGURE_KIND: scribe ? 1 : 0, TILE: TILE[lod]!, ...(scribe ? { SCRIBE: 1 } : {}), ...(shadow ? { SHADOW_BATCH: 1 } : {}) },
-      varyings: `VARY vec3 vRest; VARY vec3 vRestN; VARY vec4 vPaint; flat VARY int vMat; flat VARY ivec2 vCell; flat VARY vec4 vFlagW; flat VARY vec4 vFlagB; flat VARY vec4 vInfo; VARY float vHigh;`,
+      varyings: `VARY vec3 vRest; VARY vec3 vRestN; VARY vec4 vPaint; flat VARY int vMat; flat VARY ivec2 vCell; flat VARY vec4 vFlagW; flat VARY vec4 vFlagB; flat VARY vec2 vInfo; VARY float vHigh;`,
       vertexHead: `in uvec4 aRig; in vec4 aPaint; uniform vec2 cCell; uniform vec3 cFrac; uniform float cLod[4]; uniform highp sampler2D rA,rB; uniform highp usampler2D rTile; uniform vec2 rBase;
 ${FORMATION}
 ${fig.pose}`,
@@ -185,8 +183,8 @@ ${fig.pose}`,
   #endif
   Man man; man.kind=K_NONE; vec2 shift=vec2(0); float moving=0.;
   if(ok){ const int per=${ROLL_W}/TILE; ivec2 at=ivec2(tid%per*TILE,int(rBase.x)+tid/per*TILE)+loc; vec4 a=texelFetch(rA,at,0); int code=int(a.x+.5); man.kind=code&7; ok=man.kind!=K_NONE;
-    if(ok){ vec4 b=texelFetch(rB,at,0); man.block=(code>>3)&7; man.color=fPalette[(code>>6)&15]; man.white=man.kind==K_LEAVING?0.:a.y; man.black=a.z; man.yaw=a.w; man.form=man.kind==K_LEAVING?a.y:1.; shift=b.xy; moving=b.z; man.glow=floor(b.w)/7.; man.busy=fract(b.w); } }
-  if(!ok){ gl_Position=vec4(0.,0.,0.,-1.); vP=vec3(0); vN=vec3(0,1,0); vRest=vec3(0); vRestN=vec3(0,1,0); vPaint=vec4(0); vMat=0; vCell=cell; vFlagW=vec4(0); vFlagB=vec4(0); vInfo=vec4(0); vHigh=0.; return; }
+    if(ok){ vec4 b=texelFetch(rB,at,0); man.block=(code>>3)&7; man.color=fPalette[(code>>6)&15]; man.white=man.kind==K_LEAVING?0.:a.y; man.black=a.z; man.yaw=a.w; man.form=man.kind==K_LEAVING?a.y:1.; shift=b.xy; moving=b.z; man.busy=b.w; } }
+  if(!ok){ gl_Position=vec4(0.,0.,0.,-1.); vP=vec3(0); vN=vec3(0,1,0); vRest=vec3(0); vRestN=vec3(0,1,0); vPaint=vec4(0); vMat=0; vCell=cell; vFlagW=vec4(0); vFlagB=vec4(0); vInfo=vec2(0); vHigh=0.; return; }
   vec3 p=position, n=normal;
   Pose q; q.swayR=sin(uTime*1.7+h0*40.)*.05; q.swayL=sin(uTime*1.5+h1*40.)*.05;
   q.raiseR=man.white*(.93+.07*h1); q.raiseL=man.black*(.93+.07*h2);
@@ -207,7 +205,7 @@ ${fig.pose}`,
   bool dual=man.kind==K_CHIP||man.kind==K_TRACE;
   vFlagW=vec4(dual?vec3(.82,.79,.72):man.color,1.); vFlagB=vec4(dual?vec3(.012,.012,.014):man.color,1.);
   if(man.kind==K_RESERVE||man.kind==K_LEAVING||man.kind==K_SCRIBE){ vFlagW.rgb=vec3(.7,.66,.58); vFlagB.rgb=vec3(.015); }
-  vInfo=vec4(float(man.kind)+.125*float(man.block),man.busy,man.glow,dist);
+  vInfo=vec2(float(man.kind)+.125*float(man.block),dist);
   P=off+uCam; N=normalize(n);
   vP=P; vN=N; mat4 vr=viewMatrix; vr[3]=vec4(0,0,0,1);
   #ifdef DEPTH_PASS
@@ -220,14 +218,12 @@ ${fig.pose}`,
   Man man; man.kind=int(vInfo.x+.01); man.block=int(fract(vInfo.x+.001)*8.+.3); float h=cellHash(vCell+ivec2(13,7));
   FigureTint t; t.robe=robeOf(vCell,man); t.armor=mix(vec3(.040,.030,.024),vec3(.072,.045,.030),h); if(man.kind==K_CHIP) t.armor=mix(vec3(.022,.018,.017),vec3(.04,.028,.022),h);
   t.cord=mix(vec3(.38,.03,.02),vec3(.28,.05,.03),h); t.trouser=mix(vec3(.08,.07,.06),vec3(.05,.07,.09),fract(h*7.)); t.flagR=vFlagW.rgb; t.flagL=vFlagB.rgb; t.skin=fract(h*13.); t.wear=fract(h*29.);
-  const float detail=1.;
-  figureSurface(vMat,vRest,normalize(vRestN),vPaint,t,detail,s);
+  figureSurface(vMat,vRest,normalize(vRestN),vPaint,t,1.,s);
   if(fSnow>0.){ float w=fSnow*smoothstep(.45,.8,s.N.y)*smoothstep(.9,1.5,vHigh)*(vMat==8||vMat==9?0.:1.); s.albedo=mix(s.albedo,vec3(.75,.78,.82),w*.8); }
   // 前后左右的袍泽彼此遮挡：级联阴影之外用解析近似
   float el=max(uSunDir[0].y,.0)/max(length(uSunDir[0].xz),.05); float lit=1.68-CS*1.25*el; float dense=man.kind==K_LEAVING?.6:1.;
-  float self=smoothstep(lit-.22,lit+.16,vP.y); float farMix=smoothstep(70.,125.,vInfo.w); if(fLift.y<=0.) s.sunVis=mix(1.,mix(1.,self,dense),farMix);
-  s.ao*=mix(.32,1.,smoothstep(.0,1.55,vHigh))*mix(1.,.86,dense); 
-  if(vInfo.z>0.){ float pulse=.6+.4*sin(uTime*5.); s.emissive+=vec3(1.,.42,.08)*vInfo.z*pulse*(vMat==8||vMat==9?.9:.14)*(.4+dot(uAmb[2],vec3(.33))*3.); }`,
+  float self=smoothstep(lit-.22,lit+.16,vP.y); float farMix=smoothstep(70.,125.,vInfo.y); if(fLift.y<=0.) s.sunVis=mix(1.,mix(1.,self,dense),farMix);
+  s.ao*=mix(.32,1.,smoothstep(.0,1.55,vHigh))*mix(1.,.86,dense);`,
     })
   }
 
@@ -245,7 +241,6 @@ ${fig.pose}`,
     this.reach = lod[3]!
     this.m4.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse)
     this.frustum.setFromProjectionMatrix(this.m4, camera.coordinateSystem, camera.reversedDepth)
-    this.drawn = 0
     this.roll.begin()
     for (let l = 0; l < 4; l++) {
       const far = lod[l]!, near = l ? lod[l - 1]! : 0
@@ -290,7 +285,6 @@ ${fig.pose}`,
       }
     }
     this.commit(b, this.roll, k)
-    this.drawn += b.count * n * n
   }
 
   /** 日影级联回调：为该级联单独挑选投影块 */

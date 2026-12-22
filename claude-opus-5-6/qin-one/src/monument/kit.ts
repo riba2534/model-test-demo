@@ -35,11 +35,10 @@ export const C = {
   SCALE: 20,
   /** 长幡，uv 为幡面比例 */
   BANNER: 21,
-  FLAME_CUP: 22,
 } as const
 
 /** 活动部件的变换，编号 0 为静止 */
-export const PARTS = 16
+const PARTS = 16
 export const parts = Array.from({ length: PARTS }, () => new Matrix4())
 
 const KIT_GLSL = /* glsl */ `
@@ -59,7 +58,7 @@ vec3 grain(vec2 uv, vec3 a, vec3 b, float sd){ float w=vnoise(vec2(uv.x*7.+sd*30
 void kit(inout Surf s, vec3 P){
   vec3 R=vR; vec2 uv=vUv; int k=int(vK.x+.5); float ao=clamp(vK.y,0.,1.), sd=clamp(vK.z,0.,1.); vec3 N=s.N;
   vec3 fw=fwidth(R); PX=max(max(fw.x,fw.y),fw.z); s.ao=ao; s.sunVis=mix(1.,ao,.35); vec2 dx=dFdx(uv), dy=dFdy(uv);
-  if(k==0||k==22){ float h=(vnoise3(R*23.)-.5)*.0016*fil(.05)+(vnoise3(R*5.)-.5)*.004*fil(.2); s.N=bump(N,P,h,1.); patina(s,R,ao,sd,k==22?.9:0.); if(k==22) s.emissive=vec3(1.,.28,.05)*uTorchGlow*.6*(1.-ao); }
+  if(k==0){ float h=(vnoise3(R*23.)-.5)*.0016*fil(.05)+(vnoise3(R*5.)-.5)*.004*fil(.2); s.N=bump(N,P,h,1.); patina(s,R,ao,sd,0.); }
   else if(k==1){ float h=texture(tMask,uv).r, hx=textureGrad(tMask,uv+dx,dx,dy).r, hy=textureGrad(tMask,uv+dy,dx,dy).r;
     s.N=bump2(N,P,hx-h,hy-h,vBump*fil(.09)); float cv=mix(.34,1.,smoothstep(.05,.75,h)); patina(s,R,ao*mix(1.,cv,fil(.4)),sd,smoothstep(.62,.95,uv.y)*.55+.25*vnoise3(R*1.3)); s.albedo*=mix(.7,mix(.42,1.2,h),fil(.3)); s.ao=ao*cv; s.rough=mix(s.rough,.32,smoothstep(.6,.95,h)*.6); }
   else if(k==2||k==20){ float n=vnoise3(R*3.+sd*9.), n2=vnoise3(R*31.); s.albedo=mix(vec3(.50,.335,.150),vec3(.25,.160,.076),smoothstep(.45,.85,n+.25*(1.-ao))); s.metal=1.; s.rough=.24+.26*n+.08*n2;

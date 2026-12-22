@@ -2,7 +2,7 @@ import { BufferAttribute, BufferGeometry, GLSL3, LinearFilter, LinearMipmapLinea
 import { BUMP, surfaceMaterial, type LitMaterial } from '../render/lit.ts'
 import { NOISE } from '../render/shared.ts'
 import { FORMATION, type Formation } from './formation.ts'
-import { CPU } from './board.ts'
+import { CELLS, CPU } from './board.ts'
 
 /**
  * 地面与远处的方阵。
@@ -18,7 +18,6 @@ export class Ground {
     gFade: { value: 800 },
     /** 终章：人去阵空后地面上的印痕 */
     gImprint: { value: 0 },
-    gRoads: { value: 1 },
   }
   /** 每隔多少帧重烘一次整阵 */
   interval = 1
@@ -29,14 +28,14 @@ export class Ground {
   private cam = new OrthographicCamera(-1, 1, 1, -1, 0, 1)
   private bake: ShaderMaterial
 
-  constructor(renderer: WebGLRenderer, formation: Formation, boardSize = 2048) {
+  constructor(renderer: WebGLRenderer, formation: Formation, boardSize: number) {
     const make = (n: number) => {
       const t = new WebGLRenderTarget(n, n, { count: 2, type: UnsignedByteType, minFilter: LinearMipmapLinearFilter, magFilter: LinearFilter, generateMipmaps: true, depthBuffer: false })
       for (const x of t.textures) x.anisotropy = Math.min(16, renderer.capabilities.getMaxAnisotropy())
       return t
     }
     this.board = make(boardSize)
-    this.chip = make(1280)
+    this.chip = make(CPU.w)
     this.uniforms.gBoard.value = this.board.textures[0]; this.uniforms.gBoardBody.value = this.board.textures[1]
     this.uniforms.gChip.value = this.chip.textures[0]; this.uniforms.gChipBody.value = this.chip.textures[1]
     // 颜色按平方根存储以保留暗部精度
@@ -48,7 +47,6 @@ ${NOISE}
 ${FORMATION}
 void main(){ ivec2 c=ivec2(uOrigin+floor(gl_FragCoord.xy)*uScale+floor(uScale*.5)); Man m=manAt(c,true); float up=max(m.white,m.black);
   vec3 f; float a; if(m.kind==K_CHIP||m.kind==K_TRACE){ f=vec3(.82,.79,.72)*m.white+vec3(.012)*m.black; a=up; } else { f=m.color*up; a=up*(m.kind==K_SHOW?1.:.85); }
-  if(m.glow>0.){ f=mix(f,vec3(1.,.5,.05),m.glow); a=max(a,m.glow); }
   bool on=m.kind!=K_NONE; vec3 r=on?robeOf(c,m):vec3(0); if(on){ float keep=m.kind==K_LEAVING?smoothstep(.96,.86,m.form):1.; r=mix(r,vec3(.05,.037,.03),m.kind==K_SCRIBE?.15:.5)*keep; oBody=vec4(sqrt(r),keep); } else oBody=vec4(0);
   oFlag=vec4(sqrt(f),a); }`,
     })
@@ -60,7 +58,7 @@ void main(){ ivec2 c=ivec2(uOrigin+floor(gl_FragCoord.xy)*uScale+floor(uScale*.5
       name: 'ground', uniforms: { ...formation.uniforms, ...this.uniforms },
       varyings: 'VARY float vFar;',
       vertex: `vFar=length(P.xz-uCam.xz);`,
-      fragmentHead: `uniform sampler2D gBoard,gBoardBody,gChip,gChipBody; uniform float gFade,gImprint,gRoads;\n${FORMATION}\n${BUMP}\n${GROUND_FN}`,
+      fragmentHead: `uniform sampler2D gBoard,gBoardBody,gChip,gChipBody; uniform float gFade,gImprint;\n${FORMATION}\n${BUMP}\n${GROUND_FN}`,
       surface: GROUND,
     })
     this.mesh = new Mesh(terrain(), this.material)
@@ -69,15 +67,15 @@ void main(){ ivec2 c=ivec2(uOrigin+floor(gl_FragCoord.xy)*uScale+floor(uScale*.5
   }
 
   /** 重烘俯视图 */
-  update(renderer: WebGLRenderer, force = false): void {
+  update(renderer: WebGLRenderer): void {
     const f = this.frame++
     const prev = renderer.getRenderTarget()
     const draw = (t: WebGLRenderTarget, u: number, v: number, scale: number) => {
       this.bake.uniforms.uOrigin!.value = [u, v]; this.bake.uniforms.uScale!.value = scale
       renderer.setRenderTarget(t); renderer.render(this.scene, this.cam)
     }
-    if (force || f % this.interval === 0) draw(this.board, 0, 0, 6144 / this.board.width)
-    if (force || f % Math.max(1, this.interval >> 1) === 0) draw(this.chip, CPU.u, CPU.v, 1)
+    if (f % this.interval === 0) draw(this.board, 0, 0, CELLS / this.board.width)
+    if (f % Math.max(1, this.interval >> 1) === 0) draw(this.chip, CPU.u, CPU.v, 1)
     renderer.setRenderTarget(prev)
   }
 }
@@ -148,7 +146,7 @@ const GROUND = /* glsl */ `
       float cyl=((3.14159-ph)*cos(ph)+sin(ph))/3.14159; float vis=clamp(el/max(e/sqrt(1.-e*e),.02)*.9+.12,0.,1.);
       vec3 body=bd.rgb/max(bd.a,.01); body=mix(body,vec3(.21,.13,.085),.10); vec3 up=uAmb[2], sd=.5*(uAmb[4]+.5*(uAmb[0]+uAmb[1]));
       vec3 sun=uSunCol[0]*(cyl*vis*.62+max(uSunDir[0].y,0.)*.35*e)/3.14159; for(int i=1;i<3;i++) sun+=uSunCol[i]*(.35*vis+max(uSunDir[i].y,0.)*.3)/3.14159;
-      float torch=1.; vec3 tf=torchField(vec3(P.x,1.4,P.z),normalize(vec3(V.x,.6,V.z)))/3.14159;
+      vec3 tf=torchField(vec3(P.x,1.4,P.z),normalize(vec3(V.x,.6,V.z)))/3.14159;
       vec3 amb=mix(sd*.62,up*.75,e); if(fSnow>0.) body=mix(body,vec3(.6,.63,.68),fSnow*.5);
       vec3 cb=body*(sun+amb+tf)*1.05;
       float glint=pow(cellHash(ci+ivec2(floor(uTime*3.))),40.)*smoothstep(3.,.5,px); cb+=uSunCol[0]*vis*glint*.05;
@@ -165,7 +163,7 @@ const GROUND = /* glsl */ `
     float terr=smoothstep(.35,.65,fract(P.y/14.+fbm(P.xz*.002)*.6)); s.albedo*=mix(1.,.82+.3*terr,smoothstep(.02,.12,slope));
     float field=vnoise(floor(P.xz/vec2(90.,55.))*1.7); s.albedo=mix(s.albedo,mix(vec3(.17,.15,.085),vec3(.33,.26,.15),field),.42*smoothstep(3300.,4600.,d)*smoothstep(12000.,6500.,d));
     // 辐射向四方的粮道
-    if(gRoads>0.&&d>3000.){ float a=atan(P.x,P.z+3460.); float n=44.; float k=a/6.2831853*n; float id=floor(k+.5); float off=(k-id)*6.2831853/n*d+ (fbm(vec2(id*7.,d*.0007))-.5)*d*.06; float wd=max(7.,length(fwidth(P.xz))*.7); float r=smoothstep(wd,wd*.35,abs(off))*step(hash11(id+4.),.86); s.albedo=mix(s.albedo,vec3(.56,.45,.31),r*.8*gRoads);
+    if(d>3000.){ float a=atan(P.x,P.z+3460.); float n=44.; float k=a/6.2831853*n; float id=floor(k+.5); float off=(k-id)*6.2831853/n*d+ (fbm(vec2(id*7.,d*.0007))-.5)*d*.06; float wd=max(7.,length(fwidth(P.xz))*.7); float r=smoothstep(wd,wd*.35,abs(off))*step(hash11(id+4.),.86); s.albedo=mix(s.albedo,vec3(.56,.45,.31),r*.8);
       float cart=step(.82,fract(d*.02+uTime*.05*(hash11(id)*.5+.7)+hash11(id+9.)))*r; s.albedo=mix(s.albedo,vec3(.05,.04,.03),cart*.7*smoothstep(12.,2.,px)); }
   }
   if(fSnow>0.) s.albedo=mix(s.albedo,vec3(.72,.76,.82),fSnow*smoothstep(.3,.75,fbm(P.xz*.02)+.35)*(onBoard?.55:.95));

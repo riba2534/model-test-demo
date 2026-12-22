@@ -17,7 +17,7 @@ import { Court } from './court.ts'
 
 export type Tier = 'low' | 'medium' | 'high' | 'ultra'
 interface TierSpec { lod: [number, number, number, number]; ratio: number; shadow: number; board: number; bake: number; pipe: PipelineQuality }
-export const TIERS: Record<Tier, TierSpec> = {
+const TIERS: Record<Tier, TierSpec> = {
   low: { lod: [6, 20, 70, 190], ratio: 0.85, shadow: 1024, board: 1024, bake: 4, pipe: { samples: 0, ao: false, rays: false, dof: false } },
   medium: { lod: [9, 32, 120, 340], ratio: 1, shadow: 1024, board: 2048, bake: 3, pipe: { samples: 4, ao: false, rays: true, dof: false } },
   high: { lod: [12, 46, 180, 560], ratio: 1.25, shadow: 2048, board: 2048, bake: 2, pipe: { samples: 4, ao: true, rays: true, dof: true } },
@@ -25,7 +25,7 @@ export const TIERS: Record<Tier, TierSpec> = {
 }
 
 /** 天色。角度为弧度，方位 0 朝 -z、正向为 +x */
-export interface Weather { el: number; az: number; haze: number; clouds: number; stars: number; torch: number; snow: number; wind: number; power: number }
+interface Weather { el: number; az: number; haze: number; clouds: number; stars: number; torch: number; snow: number; wind: number; power: number }
 export const SKY = {
   /** 长夜将尽 */
   dawn: { el: 0.012, az: 1.02, haze: 1.5, clouds: 0.5, stars: 0.35, torch: 1, snow: 0, wind: 0.6, power: 1 },
@@ -82,7 +82,6 @@ export class World {
     this.riders = riders
     this.stage.shadows.onCascade = (c, cam) => this.crowd.cascade(c, cam)
     this.setTier(tier)
-    this.stage.resize()
   }
   private readonly riders: Troupe
 

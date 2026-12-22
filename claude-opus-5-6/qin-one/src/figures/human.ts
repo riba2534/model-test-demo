@@ -3,7 +3,7 @@ import type { BoneFn, Part } from './part.ts'
 import { ball, cap, Clay, clamp, ell, fn, lerp, ring, smooth, tube, type Box, type F3, type V3 } from './sdf.ts'
 import { Bone, Mat } from './types.ts'
 
-export interface Face {
+interface Face {
   /** 下颌宽 */ jaw: number
   /** 脸颊丰腴 */ cheek: number
   /** 颧骨 */ bone: number
@@ -21,7 +21,7 @@ export interface Face {
 }
 export const FACE: Face = { jaw: 0.95, cheek: 0.98, bone: 1, brow: 1, noseL: 1, noseW: 1, noseH: 1, hook: 0, lip: 1, eye: 1, slant: 5, deep: 1, chin: 1, age: 0.35, stubble: 0.25, fat: 0, long: 1, mouth: 1 }
 
-export const EYE: V3 = [0.0312, 0, 0.0672]
+const EYE: V3 = [0.0312, 0, 0.0672]
 const EYE_R = 0.0123
 
 /** 睑裂形状：负值在裂内 */
@@ -37,7 +37,7 @@ function almond(x: number, y: number, f: Face): number {
 /** 眼以下按 long 拉长时，由实际高度换回标准脸的高度 */
 const faceY = (f: Face, y: number): number => y > -0.012 ? y : y > -0.012 - 0.098 * f.long ? -0.012 + (y + 0.012) / f.long : y + 0.098 * (f.long - 1)
 
-export function skull(f: Face, neck = 1, open = true): Clay {
+function skull(f: Face, neck = 1, open = true): Clay {
   const c = new Clay(), m = f.mouth
   c.add(ell([0, 0.03, -0.01], [0.0735, 0.084, 0.093]))
   c.add(ell([0, 0.036, 0.03], [0.059, 0.05, 0.0565]), 0.03)
@@ -182,14 +182,14 @@ export function fist(open = 0, point = 0): Clay {
 }
 
 /** 把局部 z（指向）、y（拇指侧）转到给定方向，side < 0 时为右手 */
-export function posed(p: { f: F3; box: Box }, fwd: V3, up: V3, side: 1 | -1): { f: F3; box: Box } {
+function posed(p: { f: F3; box: Box }, fwd: V3, up: V3, side: 1 | -1): { f: F3; box: Box } {
   const z = unit(fwd), d = up[0] * z[0] + up[1] * z[1] + up[2] * z[2], y = unit([up[0] - z[0] * d, up[1] - z[1] * d, up[2] - z[2] * d])
   const x: V3 = [(y[1] * z[2] - y[2] * z[1]) * side, (y[2] * z[0] - y[0] * z[2]) * side, (y[0] * z[1] - y[1] * z[0]) * side], R = Math.max(...p.box.map(Math.abs)) * 1.45
   return { f: (a, b, c) => p.f(a * x[0] + b * x[1] + c * x[2], a * y[0] + b * y[1] + c * y[2], a * z[0] + b * z[1] + c * z[2]), box: [-R, -R, -R, R, R, R] }
 }
 
 /** 一般姿势的手臂：肩 S、肘 E、拳心 H（左侧）。骨骼权重按到肘平分面的距离过渡 */
-export interface ArmSpec { S: V3; E: V3; H: V3; r?: [number, number, number]; tris?: number[]; mat?: number; flare?: number; fold?: number; rigid?: boolean; trim?: number; cuff?: number
+interface ArmSpec { S: V3; E: V3; H: V3; r?: [number, number, number]; tris?: number[]; mat?: number; flare?: number; fold?: number; rigid?: boolean; trim?: number; cuff?: number
   /** 手的朝向与松紧；prop 为手中物的骨骼 */
   hand?: { fwd: V3; up: V3; open?: number; point?: number }; prop?: number }
 export const sub3 = (a: V3, b: V3): V3 => [a[0] - b[0], a[1] - b[1], a[2] - b[2]]
@@ -204,7 +204,7 @@ export function limbBone(S: V3, E: V3, H: V3, root: number, up: number, lo: numb
   }
 }
 /** 袖：可带宽袖口 */
-export function sleeveOf(a: ArmSpec): { clay: Clay; cuff: V3 } {
+function sleeveOf(a: ArmSpec): { clay: Clay; cuff: V3 } {
   const [r0, r1, r2] = a.r ?? [0.066, 0.057, 0.05], u = unit(sub3(a.H, a.E)), l = Math.hypot(...sub3(a.H, a.E)), q0 = a.cuff ?? 0.075, w: V3 = [a.E[0] + u[0] * (l - q0), a.E[1] + u[1] * (l - q0), a.E[2] + u[2] * (l - q0)]
   const sx = Math.sign(a.S[0]) || 1, c = new Clay().add(cap(a.S, a.E, r0, r1)).add(cap([a.S[0] - sx * 0.085, a.S[1] + 0.03, a.S[2] - 0.006], [a.S[0] - sx * 0.02, a.S[1] + 0.004, a.S[2]], r0 * 0.66, r0 * 0.88), 0.05).add(cap(a.E, w, r1, r2), 0.035), k = a.fold ?? 1
   c.shape((x, y, z, d) => {

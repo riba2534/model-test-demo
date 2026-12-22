@@ -40,9 +40,9 @@ function lines(n: string, p: ArmPose): string {
 export const armConsts = (r: ArmPose, l: ArmPose) => lines('R', r) + '\n' + lines('L', l)
 
 const flip = (v: V3): V3 => [-v[0], v[1], v[2]]
-export const mirrorPose = (p: ArmPose): ArmPose => ({ ...p, S: flip(p.S), E: flip(p.E), H: flip(p.H), E1: flip(p.E1), H1: flip(p.H1), ...(p.roll ? { roll: -p.roll } : {}), ...(p.prop ? { prop: flip(p.prop) } : {}), ...(p.prop1 ? { prop1: flip(p.prop1) } : {}) })
+const mirrorPose = (p: ArmPose): ArmPose => ({ ...p, S: flip(p.S), E: flip(p.E), H: flip(p.H), E1: flip(p.E1), H1: flip(p.H1), ...(p.roll ? { roll: -p.roll } : {}), ...(p.prop ? { prop: flip(p.prop) } : {}), ...(p.prop1 ? { prop1: flip(p.prop1) } : {}) })
 
-export type Arms = { R: ArmPose; L: ArmPose }
+type Arms = { R: ArmPose; L: ArmPose }
 /** 文吏坐姿的下沉量，肩肘坐标仍按站姿给出 */
 export const SIT = -0.68
 

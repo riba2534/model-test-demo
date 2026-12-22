@@ -5,8 +5,8 @@
 import { clamp, db, Drift, gauss, midi, mix, onePole, Pole, rng, smooth, Svf, TAU, type Rng } from './dsp.ts'
 import { chant, F, hold, type Point } from './phonetics.ts'
 
-export interface ChorusEvent { type: 'chorus'; at: number; syllables: readonly string[]; size: number; distance: number; root: number; seed: number }
-export interface CheerEvent { type: 'cheer'; at: number; strength: number; seed: number }
+interface ChorusEvent { type: 'chorus'; at: number; syllables: readonly string[]; size: number; distance: number; root: number; seed: number }
+interface CheerEvent { type: 'cheer'; at: number; strength: number; seed: number }
 /** 配乐里的长音：男声哼鸣或低音弦乐 */
 export interface ToneEvent {
   type: 'tone'; at: number; timbre: 'hum' | 'string'; note: number; dur: number; gain: number
@@ -22,7 +22,7 @@ export interface ToneEvent {
   spread?: number
   tag?: string
 }
-export interface StopEvent { type: 'stop'; at: number; tag: string; fade: number }
+interface StopEvent { type: 'stop'; at: number; tag: string; fade: number }
 export type ChoirEvent = ChorusEvent | CheerEvent | ToneEvent | StopEvent
 
 const BLOCK = 32, TABLE = 2048

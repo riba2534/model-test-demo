@@ -11,7 +11,7 @@ export const TY = [PLINTH_Y, 46, 88, 126, 161, 193, 223, 251, 277, H] as const
 /** 坡墙收分：每升高一米向内收的米数 */
 export const BATTER = 0.57
 /** 御道每升高一米的水平进深 */
-export const RAMP_RUN = 1.02
+const RAMP_RUN = 1.02
 /** 台沿都落在从塔脚到塔顶的一条直线上，御道因此凸出于坡墙 */
 const edgeAt = (y: number) => T + ((H - y) * (B - T)) / H
 export const TIERS = PYRAMID.tiers
@@ -25,7 +25,7 @@ export const RS = Array.from({ length: TIERS }, (_, i) => RE[i] + RAMP_RUN * (TY
 export type Face = 0 | 1 | 2 | 3
 /** 御道半宽：丹陛、踏跺外缘、垂带外缘 */
 export const RAMP = { danbi: 6, stair: 16, cheek: 19, cheekRise: 0.55 }
-export const SIDE_RAMP = { danbi: 0, stair: 7.5, cheek: 9.5, cheekRise: 0.55 }
+const SIDE_RAMP = { danbi: 0, stair: 7.5, cheek: 9.5, cheekRise: 0.55 }
 export const rampOf = (f: Face) => (f === 0 ? RAMP : SIDE_RAMP)
 
 /** 合唱台：御道两侧、第六与第七段坡墙前的大台阶，每级高宽各一米 */
@@ -94,7 +94,7 @@ export function rampY(r: number, step = 0): number {
 }
 
 /** 不计御道与合唱台时的塔身剖面 */
-export function profile(r: number): number {
+function profile(r: number): number {
   if (r > PLINTH_R) return 0
   for (let i = 0; i < TIERS; i++) {
     if (r > RF[i]) return TY[i]

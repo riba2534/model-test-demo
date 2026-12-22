@@ -1,11 +1,11 @@
 import type { Sound } from '../audio/types.ts'
-import { Phase, type Beat, type InstrInfo, type Job, type Machine } from '../sim/types.ts'
+import type { Beat, InstrInfo, Job, Machine } from '../sim/types.ts'
 import type { Cavalry } from '../world/cavalry.ts'
 import type { Formation } from '../world/formation.ts'
 
 /** 演示节奏：auto 由慢到快，其余固定。数值为每条指令的秒数 */
 export type Pace = 'auto' | 'beat' | 'steady' | 'quick' | 'rush'
-export const PACE_SECONDS = { beat: 24, steady: 5.5, quick: 1.3 } as const
+const PACE_SECONDS = { beat: 24, steady: 5.5, quick: 1.3 } as const
 
 type Action = { t: number; run: () => void }
 
@@ -169,9 +169,4 @@ export class Conductor {
     this.f.uniforms.fDisk.value.set(this.clock, 1, 0.5, 1.2)
     this.phase = -1; this.rushing = false
   }
-
-  /** 仍在传播的一拍里，供讲解镜头使用 */
-  get idle(): boolean { return this.state !== 'running' }
 }
-
-export { Phase }

@@ -4,7 +4,7 @@ import type { Pace } from '../game/conductor.ts'
 import type { InstrInfo, Stats } from '../sim/types.ts'
 
 type Kid = Node | string | null | false
-export function h<K extends keyof HTMLElementTagNameMap>(tag: K, cls = '', ...kids: Kid[]): HTMLElementTagNameMap[K] {
+function h<K extends keyof HTMLElementTagNameMap>(tag: K, cls = '', ...kids: Kid[]): HTMLElementTagNameMap[K] {
   const e = document.createElement(tag)
   if (cls) e.className = cls
   for (const k of kids) if (k) e.append(k)
@@ -20,7 +20,7 @@ export function count(n: number): string {
   if (n < 1e16) return `${+(n / 1e12).toFixed(2)} 万亿`
   return `${+(n / 1e16).toFixed(1)} 亿亿`
 }
-export function span(s: number): string {
+function span(s: number): string {
   if (s < 90) return `${Math.round(s)} 秒`
   if (s < 5400) return `${Math.round(s / 60)} 分钟`
   if (s < 129600) return `${+(s / 3600).toFixed(1)} 小时`
@@ -28,7 +28,7 @@ export function span(s: number): string {
   return `${count(s / 31557600)} 年`
 }
 
-export interface Tag { el: HTMLElement; at: Vector3 }
+interface Tag { el: HTMLElement; at: Vector3 }
 export interface GateView { name: string; rule: string; /** 出的取值，null 为待定 */ out: (0 | 1 | null)[]; active: number; wrong: number; locked: boolean }
 export interface Report { title: string; edict: string; answer: string; about: string; stats: Stats; seconds: number }
 export interface Handlers {
@@ -45,8 +45,8 @@ export interface Handlers {
   close(): void
   tap(kind: 'hover' | 'click' | 'confirm' | 'error' | 'type'): void
 }
-export const CHAPTERS = ['三人成门', '计算机队列', '自检', '下诏', '三体'] as const
-export const VIEWS = ['塔顶', '木鸢', '中军', '驰道', '阵中', '显示', '随军'] as const
+const CHAPTERS = ['三人成门', '计算机队列', '自检', '下诏', '三体'] as const
+const VIEWS = ['塔顶', '木鸢', '中军', '驰道', '阵中', '显示', '随军'] as const
 const PACES: [Pace, string][] = [['auto', '由缓入急'], ['beat', '逐拍'], ['steady', '徐行'], ['quick', '疾行'], ['rush', '全速']]
 const PHASES = ['取令', '译令', '取数', '演算', '访存', '归档']
 
@@ -171,7 +171,7 @@ export class UI {
     this.table.replaceChildren(h('div', 'gate-name', h('h3', '', v.name), h('p', '', v.rule)), h('div', 'gate-table', h('div', 'row headrow', h('span', '', '入一'), h('span', '', '入二'), h('span', '', '出')), ...rows), go)
   }
 
-  /** 长按。返回松手函数由调用方轮询 progress */
+  /** 长按。调用方每帧读 pressed 并用 set 回填进度 */
   hold(label: string | null): { pressed: boolean; set(p: number): void } {
     const b = this.hold_, st = { pressed: false, set: (p: number) => b.style.setProperty('--p', String(p)) }
     b.hidden = !label
@@ -205,10 +205,11 @@ export class UI {
   }
   clearTags(): void { this.tags = []; this.tagsBox.replaceChildren() }
   project(camera: PerspectiveCamera): void {
+    if (!this.tags.length) return
+    camera.getWorldDirection(FWD)
     for (const t of this.tags) {
-      const p = this.v.copy(t.at).project(camera), off = p.x < -1.05 || p.x > 1.05 || p.y < -1.05 || p.y > 1.05 || this.v.copy(t.at).sub(camera.position).dot(camera.getWorldDirection(FWD)) < 0
+      const behind = this.v.copy(t.at).sub(camera.position).dot(FWD) < 0, p = this.v.copy(t.at).project(camera), off = behind || p.x < -1.05 || p.x > 1.05 || p.y < -1.05 || p.y > 1.05
       t.el.style.display = off ? 'none' : ''
-      p.copy(t.at).project(camera)
       if (!off) t.el.style.transform = `translate(-50%,${t.el.classList.contains('below') ? 0 : -100}%) translate(${((p.x + 1) / 2) * innerWidth}px,${((1 - p.y) / 2) * innerHeight}px)`
     }
   }
@@ -310,7 +311,6 @@ export class UI {
     this.menu.onclick = e => { if (e.target === this.menu) this.toggleMenu(false) }
   }
   toggleMenu(on = this.menu.hidden): void { this.menu.hidden = !on }
-  get menuOpen(): boolean { return !this.menu.hidden }
   pushVolume(): void { this.on.volume(this.muted ? 0 : this.volumes.master, this.volumes.music) }
 
   /** 回到干净的画面 */

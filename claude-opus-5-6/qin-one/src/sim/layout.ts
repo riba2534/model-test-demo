@@ -243,7 +243,7 @@ export class Layout {
   }
 }
 
-export interface Extracted {
+interface Extracted {
   map: Uint16Array
   soldiers: number
   gateX: Uint16Array

@@ -7,7 +7,8 @@ vec2 skyLutUv(vec3 d){ float el=asin(clamp(d.y,-1.,1.))/1.5707963; return vec2(a
 vec3 skyLutDir(vec2 uv){ float t=uv.y*2.-1.; float el=sign(t)*t*t*1.5707963; float az=(uv.x-.5)*6.2831853; return vec3(sin(az)*cos(el),sin(el),-cos(az)*cos(el)); }
 `
 
-const COMMON_UNIFORMS = /* glsl */ `
+/** 声明 G 里供光照使用的全局 uniform，拼在 LIGHTING 之前 */
+export const COMMON_UNIFORMS = /* glsl */ `
 uniform float uTime; uniform vec3 uCam;
 uniform vec3 uSunDir[${MAX_SUNS}]; uniform vec3 uSunCol[${MAX_SUNS}]; uniform vec3 uAmb[6];
 uniform sampler2D uSkyLut; uniform vec4 uAir; uniform vec3 uDust;
@@ -88,7 +89,7 @@ vec3 shade(Surf s, vec3 P){
 }
 `
 
-export interface SurfaceSpec {
+interface SurfaceSpec {
   name: string
   uniforms?: Record<string, IUniform>
   defines?: Record<string, string | number>

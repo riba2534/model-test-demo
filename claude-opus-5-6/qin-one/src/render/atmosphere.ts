@@ -1,15 +1,16 @@
-import { Color, HalfFloatType, LinearFilter, Mesh, OrthographicCamera, PlaneGeometry, RepeatWrapping, ClampToEdgeWrapping, Scene, ShaderMaterial, SphereGeometry, BackSide, GLSL3, Vector3, WebGLRenderTarget, type WebGLRenderer } from 'three'
+import { Color, HalfFloatType, LinearFilter, Mesh, RepeatWrapping, ClampToEdgeWrapping, ShaderMaterial, SphereGeometry, BackSide, GLSL3, Vector3, WebGLRenderTarget, type WebGLRenderer } from 'three'
 import { G, MAX_SUNS, NOISE } from './shared.ts'
 import { SKY_LUT_MAP } from './lit.ts'
+import { Pass } from './pipeline.ts'
 
 const RE = 6.36e6, HR = 8000, HM = 1300
 const BR = [5.8e-6, 13.5e-6, 33.1e-6] as const
 const BO = [0.65e-6, 1.88e-6, 0.085e-6] as const
 
 /** 太阳：方向由外部给出，angular 为视半径（弧度），power 为相对强度，1 即近日照 */
-export interface Sun { dir: Vector3; power: number; angular: number; tint: Color }
+interface Sun { dir: Vector3; power: number; angular: number; tint: Color }
 
-export interface SkyState {
+interface SkyState {
   suns: Sun[]
   /** 气溶胶浓度，1 为寻常早晨 */
   haze: number
@@ -25,11 +26,11 @@ function chapman(h: number, H: number, mu: number): number {
   if (mu >= 0) return (e * c) / ((c - 1) * mu + 1)
   const s = Math.sqrt(1 - mu * mu)
   const x = Math.exp(Math.min((RE + h) * (1 - s) / H, 60)) // 视线低于地平线：绕过切点
-  return 2 * c * Math.min(x, 1e6) * e / 1 - (e * c) / ((c - 1) * -mu + 1)
+  return 2 * c * Math.min(x, 1e6) * e - (e * c) / ((c - 1) * -mu + 1)
 }
 
 /** 地面处朝某仰角的大气透过率 */
-export function transmittance(mu: number, haze: number, out = new Color()): Color {
+function transmittance(mu: number, haze: number, out: Color): Color {
   if (mu < -0.12) return out.setRGB(0, 0, 0)
   const m = Math.max(mu, -0.06)
   const dr = HR * chapman(0, HR, m), dm = HM * chapman(0, HM, m)
@@ -70,10 +71,7 @@ export class Atmosphere {
   /** 供曝光使用：场景平均照度的估计 */
   luminance = 1
   private lut = new WebGLRenderTarget(256, 160, { type: HalfFloatType, minFilter: LinearFilter, magFilter: LinearFilter, depthBuffer: false })
-  private pass: ShaderMaterial
-  private scene = new Scene()
-  private camera = new OrthographicCamera(-1, 1, 1, -1, 0, 1)
-  private domeMat: ShaderMaterial
+  private pass: Pass
   private probe = new Float32Array(0)
 
   constructor() {
@@ -85,14 +83,8 @@ export class Atmosphere {
       sAng: { value: new Vector3(0.02, 0.02, 0.02) },
       haze: { value: 1 }, stars: { value: 0 }, clouds: { value: 0.4 },
     }
-    this.pass = new ShaderMaterial({
-      glslVersion: GLSL3, uniforms: u, depthTest: false, depthWrite: false,
-      vertexShader: 'out vec2 uvv; void main(){ uvv=uv; gl_Position=vec4(position.xy,0.,1.); }',
-      fragmentShader: `precision highp float; in vec2 uvv; layout(location=0) out vec4 o; ${SKY_LUT_MAP} ${SCATTER}
-      void main(){ vec3 d=skyLutDir(uvv); o=vec4(scatter(d),1.); }`,
-    })
-    this.scene.add(new Mesh(new PlaneGeometry(2, 2), this.pass))
-    this.domeMat = new ShaderMaterial({
+    this.pass = new Pass(`${SKY_LUT_MAP} ${SCATTER} void main(){ o=vec4(scatter(skyLutDir(uvv)),1.); }`, u)
+    this.dome = new Mesh(new SphereGeometry(1, 48, 32), new ShaderMaterial({
       glslVersion: GLSL3, side: BackSide, depthWrite: false,
       uniforms: { ...G, ...u },
       vertexShader: `out vec3 vD; void main(){ vD=position; vec4 p=projectionMatrix*mat4(mat3(viewMatrix))*vec4(position*1000.,1.); gl_Position=p; }`,
@@ -120,8 +112,7 @@ export class Atmosphere {
         c=mix(c,cc,cov)+disc*(1.-cov*.94);
         if(d.y<0.) c=mix(c, texture(uSkyLut,skyLutUv(normalize(vec3(d.x,.01,d.z)))).rgb*.8, smoothstep(0.,-.05,d.y));
         o=vec4(c,1.); }`,
-    })
-    this.dome = new Mesh(new SphereGeometry(1, 48, 32), this.domeMat)
+    }))
     this.dome.frustumCulled = false
     this.dome.renderOrder = -1000
     G.uSkyLut.value = this.lut.texture
@@ -130,7 +121,7 @@ export class Atmosphere {
   /** 按当前 state 更新查找表、日照与环境光 */
   update(renderer: WebGLRenderer): void {
     const { suns, haze } = this.state
-    const u = this.pass.uniforms
+    const u = this.pass.mat.uniforms
     const E0 = 22
     for (let i = 0; i < MAX_SUNS; i++) {
       const s = suns[i]
@@ -145,7 +136,7 @@ export class Atmosphere {
     }
     u.haze!.value = haze; u.stars!.value = this.state.stars; u.clouds!.value = this.state.clouds
     const prev = renderer.getRenderTarget()
-    renderer.setRenderTarget(this.lut); renderer.render(this.scene, this.camera); renderer.setRenderTarget(prev)
+    this.pass.render(renderer, this.lut); renderer.setRenderTarget(prev)
     this.ambient()
   }
 
@@ -187,7 +178,7 @@ export class Atmosphere {
 
   private skyCpu(x: number, y: number, z: number, out: number[]): void {
     const { haze, stars } = this.state
-    const u = this.pass.uniforms
+    const u = this.pass.mat.uniforms
     out[0] = stars * 0.0045; out[1] = stars * 0.0055; out[2] = stars * 0.011
     const bm = 9e-6 * haze
     let Tr = 1, Tg = 1, Tb = 1, prev = 0

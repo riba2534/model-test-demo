@@ -363,7 +363,7 @@ function core(g: Geo): void {
   g.pop()
 }
 
-export function bodyMaterial(): LitMaterial {
+function bodyMaterial(): LitMaterial {
   return surfaceMaterial({
     name: 'pagoda-body',
     uniforms: { ...S },

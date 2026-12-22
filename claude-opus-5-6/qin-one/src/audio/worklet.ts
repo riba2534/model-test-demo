@@ -7,7 +7,7 @@ declare const sampleRate: number, currentTime: number
 declare class AudioWorkletProcessor { readonly port: MessagePort; constructor() }
 declare function registerProcessor(name: string, ctor: new () => AudioWorkletProcessor): void
 
-export type SynthMessage = { type: 'levels'; levels: Partial<Record<Layer, number>> } | { type: 'ping' } | ChoirEvent
+export type SynthMessage = { type: 'levels'; levels: Partial<Record<Layer, number>> } | ChoirEvent
 
 /** 五路立体声输出：人声近、持续声近、远声发送、配乐近、配乐发送 */
 class Synth extends AudioWorkletProcessor {
@@ -17,7 +17,6 @@ class Synth extends AudioWorkletProcessor {
     super()
     this.port.onmessage = ({ data }: MessageEvent<SynthMessage>) => {
       if (data.type === 'levels') { for (const k of LAYERS) if (data.levels[k] !== undefined) this.ambience.target[k] = data.levels[k] }
-      else if (data.type === 'ping') this.port.postMessage('pong')
       else this.choir.add(data)
     }
   }

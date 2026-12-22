@@ -6,7 +6,8 @@ export interface PipelineQuality { samples: number; ao: boolean; rays: boolean; 
 const VERT = 'out vec2 uvv; void main(){ uvv=uv; gl_Position=vec4(position.xy,0.,1.); }'
 const QUAD = new PlaneGeometry(2, 2)
 
-class Pass {
+/** 全屏着色：片元阶段写 `o`，画面坐标为 `uvv` */
+export class Pass {
   readonly mat: ShaderMaterial
   private scene = new Scene()
   private cam = new OrthographicCamera(-1, 1, 1, -1, 0, 1)
@@ -34,8 +35,6 @@ vec3 posAt(vec2 uv){ float z=zAt(uv); return vec3((uv*2.-1.)*uProj.zw*z,-z); }
 /** 半浮点 HDR 主缓冲，多重采样；其后依次为环境光遮蔽、日芒、景深、泛光与合成 */
 export class Pipeline {
   exposure = 1
-  /** 目标曝光的额外倍率，供导演微调 */
-  gain = 1
   fade = 0
   /** 望远镜视野 0–1 */
   scope = 0
@@ -86,11 +85,11 @@ export class Pipeline {
     this.downPass = new Pass(`uniform sampler2D t; uniform vec2 px; uniform float first; vec3 S(vec2 q){ vec3 c=texture(t,uvv+q*px).rgb; return first>.5? c/(1.+max(c.r,max(c.g,c.b))*.08):c; }
       void main(){ vec3 a=S(vec2(-1,-1))+S(vec2(1,-1))+S(vec2(-1,1))+S(vec2(1,1)); vec3 b=S(vec2(-2,-2))+S(vec2(2,-2))+S(vec2(-2,2))+S(vec2(2,2)); vec3 c=S(vec2(0,-2))+S(vec2(0,2))+S(vec2(-2,0))+S(vec2(2,0)); o=vec4(a*.125+b*.03125+c*.0625+S(vec2(0))*.125,1.); }`, { t: { value: null }, px: { value: new Vector2() }, first: { value: 0 } })
     this.upPass = new Pass(`uniform sampler2D t,b; uniform vec2 px; uniform float k; void main(){ vec3 s=texture(t,uvv).rgb*4.; s+=(texture(t,uvv+px*vec2(1,0)).rgb+texture(t,uvv-px*vec2(1,0)).rgb+texture(t,uvv+px*vec2(0,1)).rgb+texture(t,uvv-px*vec2(0,1)).rgb)*2.; s+=texture(t,uvv+px).rgb+texture(t,uvv-px).rgb+texture(t,uvv+px*vec2(1,-1)).rgb+texture(t,uvv+px*vec2(-1,1)).rgb; o=vec4(mix(texture(b,uvv).rgb,s/16.,k),1.); }`, { t: { value: null }, b: { value: null }, px: { value: new Vector2() }, k: { value: 0.6 } })
-    this.final = new Pass(NOISE + `uniform sampler2D t,bloom,tAo,rays; uniform float exposure,fade,scope,uTime,aoOn,raysOn,sat,flash,aspect; uniform vec2 px;
+    this.final = new Pass(NOISE + `uniform sampler2D t,bloom,tAo,rays; uniform float exposure,fade,scope,uTime,aoOn,raysOn,sat,flash,aspect;
       vec3 tone(vec3 x){ // AgX 近似
         const mat3 A=mat3(.842479,.0423282,.0423756,.0784336,.878468,.0784336,.0792237,.0791661,.879142); const mat3 B=mat3(1.19687900,-.0528968,-.0529716,-.0980208,1.15190300,-.0980434,-.0990297,-.0989611,1.15107300);
         x=A*max(x,vec3(1e-6)); x=clamp((log2(x)+12.47393)/16.5,0.,1.); vec3 x2=x*x,x4=x2*x2; x=15.5*x4*x2-40.14*x4*x+31.96*x4-6.868*x2*x+.4298*x2+.1191*x-.00232;
-        float l=dot(x,vec3(.2126,.7152,.0722)); x=pow(max(x,vec3(0)),vec3(1.18)); l=dot(x,vec3(.2126,.7152,.0722)); x=l+(x-l)*1.28*sat; x=B*x; return pow(max(x,vec3(0)),vec3(2.2)); }
+        x=pow(max(x,vec3(0)),vec3(1.18)); float l=dot(x,vec3(.2126,.7152,.0722)); x=l+(x-l)*1.28*sat; x=B*x; return pow(max(x,vec3(0)),vec3(2.2)); }
       void main(){ vec2 c=uvv-.5; vec2 q=uvv; float r2=dot(c*vec2(aspect,1.),c*vec2(aspect,1.));
         if(scope>0.) q=.5+c*(1.-scope*.10*r2);
         vec3 h; float ca=.0006+.0035*scope; h.r=texture(t,q+c*r2*ca*4.).r; h.g=texture(t,q).g; h.b=texture(t,q-c*r2*ca*4.).b;
@@ -103,7 +102,7 @@ export class Pipeline {
         if(scope>0.){ float d=length(c*vec2(aspect,1.)); float m=smoothstep(.475,.462,d); float rim=smoothstep(.02,.0,abs(d-.47)); l=mix(l,l*m*(1.-.35*smoothstep(.3,.47,d))+vec3(.32,.2,.08)*rim*.35,scope); }
         l=mix(l,vec3(1.,.97,.9),flash); l*=1.-fade;
         l=pow(max(l,vec3(0)),vec3(1./2.2)); l+=(hash12(gl_FragCoord.xy+fract(uTime)*91.)-.5)*.016; o=vec4(l,1.); }`,
-      { t: { value: null }, bloom: { value: null }, tAo: { value: null }, rays: { value: null }, exposure: { value: 1 }, fade: { value: 0 }, scope: { value: 0 }, uTime: G.uTime, aoOn: { value: 0 }, raysOn: { value: 0 }, sat: { value: 1 }, flash: { value: 0 }, aspect: { value: 1 }, px: { value: new Vector2() } })
+      { t: { value: null }, bloom: { value: null }, tAo: { value: null }, rays: { value: null }, exposure: { value: 1 }, fade: { value: 0 }, scope: { value: 0 }, uTime: G.uTime, aoOn: { value: 0 }, raysOn: { value: 0 }, sat: { value: 1 }, flash: { value: 0 }, aspect: { value: 1 } })
   }
 
   resize(width: number, height: number): void {
@@ -170,7 +169,7 @@ export class Pipeline {
       d.t!.value = low.texture; d.b!.value = this.down[i]!.texture; (d.px!.value as Vector2).set(1 / low.width, 1 / low.height); d.k!.value = 0.62
       this.upPass.render(r, this.half[i]!)
     }
-    u.t!.value = color; u.bloom!.value = this.half[0]!.texture; u.exposure!.value = this.exposure * this.gain; u.fade!.value = this.fade; u.scope!.value = this.scope
+    u.t!.value = color; u.bloom!.value = this.half[0]!.texture; u.exposure!.value = this.exposure; u.fade!.value = this.fade; u.scope!.value = this.scope
     u.sat!.value = this.saturation; u.flash!.value = this.flash; u.aspect!.value = camera.aspect
     this.final.render(r, null)
   }

@@ -3,7 +3,7 @@ import { burst, cents, clamp, Drift, finish, gauss, midi, mix, modal, onePole, p
 
 export const BANK_SR = 48000
 export type Clip = [Float32Array] | [Float32Array, Float32Array]
-export interface Recipe { name: string; make: () => Clip }
+interface Recipe { name: string; make: () => Clip }
 
 const SR = BANK_SR
 const buffer = (sec: number): Float32Array => new Float32Array(Math.round(sec * SR))

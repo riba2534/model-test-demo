@@ -13,8 +13,8 @@ const MAX_EVENTS = 2_000_000
 const STUCK_BATCH = 256
 const DIRTY_LIMIT = 8192
 
-export const REACTION_S = 0.25
-export const RIDER_MPS = 12
+const REACTION_S = 0.25
+const RIDER_MPS = 12
 
 const METRE = BOARD_M / CELLS
 const MID = CELLS / 2

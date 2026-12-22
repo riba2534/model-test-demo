@@ -8,7 +8,6 @@ const BIAS_REV = new Matrix4().set(0.5, 0, 0, 0.5, 0, 0.5, 0, 0.5, 0, 0, 1, 0, 0
 export class Shadows {
   /** 各级联覆盖的最远视距（米） */
   splits: [number, number, number] = [26, 130, 800]
-  enabled = true
   /** 每次渲染某一级联前调用，用来切换该级联的实例范围 */
   onCascade: ((cascade: number, camera: OrthographicCamera) => void) | null = null
   readonly target: WebGLRenderTarget
@@ -35,7 +34,7 @@ export class Shadows {
 
   render(renderer: WebGLRenderer, scene: Scene, camera: PerspectiveCamera): void {
     const sun = G.uSunDir.value[0]!, col = G.uSunCol.value[0]!
-    const on = this.enabled && sun.y > 0.01 && col.r + col.g + col.b > 0.01
+    const on = sun.y > 0.01 && col.r + col.g + col.b > 0.01
     G.uShadowOn.value = on ? 1 : 0
     const prevTarget = renderer.getRenderTarget(), prevAuto = renderer.autoClear
     if (!on) {

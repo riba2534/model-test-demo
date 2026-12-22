@@ -15,7 +15,7 @@ export const skirtBone: BoneFn = (x, y, _z, o) => {
   o[2] = smooth(0.96, 0.62, y) * smooth(0.0, 0.13, Math.abs(x)) * 0.92
 }
 /** 手臂：肩、肘按高度平滑过渡。坐标在世界静止姿态 */
-export const armBone: BoneFn = (x, y, z, o) => {
+const armBone: BoneFn = (x, y, z, o) => {
   const e = smooth(1.185, 1.095, y)
   if (e > 0) { o[0] = Bone.ARM_L; o[1] = Bone.FORE_L; o[2] = e; return }
   const s = smooth(0.105, 0.215, Math.abs(x) + clamp(1.425 - y, 0, 0.3) * 0.5)
@@ -25,7 +25,7 @@ export const armBone: BoneFn = (x, y, z, o) => {
 export const legBone: BoneFn = (_x, y, _z, o) => { o[0] = Bone.THIGH_L; o[1] = Bone.SHIN_L; o[2] = smooth(0.545, 0.455, y) }
 
 /** 札甲的分排：腰线以上每排上压下，腰线以下下压上 */
-export const PLATE = { waist: 1.02, up: 0.058, down: 0.052, cols: 20, arm: 0.046 }
+const PLATE = { waist: 1.02, up: 0.058, down: 0.052, cols: 20, arm: 0.046 }
 const lames = (y: number) => {
   if (y > PLATE.waist) { const t = (y - PLATE.waist) / PLATE.up; return 0.0065 * (1 - (t - Math.floor(t))) }
   const t = (PLATE.waist - y) / PLATE.down; return 0.0065 * (1 - (t - Math.floor(t)))
@@ -74,7 +74,7 @@ export function skirt(hem: number, top = 1.03, flare = 1): Clay {
 }
 
 /** 一侧袖：肩至腕，肘部有堆褶 */
-export function sleeve(r0 = 0.066, r1 = 0.057, r2 = 0.05): Clay {
+function sleeve(r0 = 0.066, r1 = 0.057, r2 = 0.05): Clay {
   const w: V3 = [0.284, 0.905, 0.052]
   const c = new Clay().add(cap(J.shoulder, J.elbow, r0, r1)).add(cap(J.elbow, w, r1, r2), 0.035)
   c.shape((x, y, z, d) => {
@@ -124,7 +124,7 @@ function trousers(): Clay {
 }
 
 /** 方口齐头履 */
-export function shoe(): Clay {
+function shoe(): Clay {
   const c = new Clay()
   c.add(box([0.112, 0.009, 0.044], [0.042, 0.009, 0.12], 0.007, [0, 7, 0]))
   c.add(ell([0.107, 0.044, -0.03], [0.036, 0.05, 0.056]), 0.012)
@@ -135,9 +135,9 @@ export function shoe(): Clay {
 }
 
 /** 髻的底与顶（头部坐标）：秦步卒椎髻偏右 */
-export const BUN = { base: [-0.026, 0.108, -0.016] as V3, tip: [-0.04, 0.18, -0.022] as V3 }
+const BUN = { base: [-0.026, 0.108, -0.016] as V3, tip: [-0.04, 0.18, -0.022] as V3 }
 
-export function topknot(): Clay {
+function topknot(): Clay {
   const c = new Clay(), [bx, by, bz] = BUN.base, [tx, ty, tz] = BUN.tip
   c.add(cap(BUN.base, [bx + (tx - bx) * 0.35, by + (ty - by) * 0.35, bz], 0.019, 0.0165))
   c.add(ring([bx - 0.004, by + 0.033, bz - 0.002], 0.0155, 0.0135, [8, 0, 14]), 0.004)
@@ -260,7 +260,7 @@ export function fistParts(at: V3 = J.hand, bone: BoneFn = (_x, _y, z, o) => { o[
   ]
 }
 
-export function hairParts(): Part[] {
+function hairParts(): Part[] {
   const hl = hairline(0.077, 0.04), sc = scalp(hl), sb = sc.box, base: V3 = [0, HEAD_Y, 0], tk = topknot(), br = braids(sc.build())
   const bx: Box = [sb[0], sb[1], sb[2], sb[3], sb[4], sb[5]]
   const band = new Clay().add(ring([BUN.base[0] - 0.0015, BUN.base[1] + 0.0135, BUN.base[2]], 0.0185, 0.0048, [6, 0, 12], 1, 1, 1.5))
@@ -286,7 +286,7 @@ export function farHead(r: Raw, put: (p: V3, n: V3, bone: number, mat: number, a
   cone(c.map(q => put(q, [q[0] * 9, 0.4, (q[2] - dz) * 9], Bone.HEAD, mat)), put([top[0], top[1] + dy, top[2] + dz], [0, 1, 0], Bone.HEAD, mat))
 }
 /** 最远一级：四棱的甲与裙、菱形头，臂、腿、杆各为一片窄三角，旗两片 */
-export function farSoldier(): Raw {
+function farSoldier(): Raw {
   const { raw: r, put, ring: ringAt, wall, cone } = facets()
   wall(ringAt(0.42, 0.205, 0.175, 0, Mat.ROBE, Bone.ROOT, 150), ringAt(0.84, 0.15, 0.122, 0, Mat.ROBE, Bone.ROOT, 190))
   const chestRing = ringAt(1.39, 0.185, 0.1, -0.01, Mat.ARMOR, Bone.TORSO, 235, 0.35)

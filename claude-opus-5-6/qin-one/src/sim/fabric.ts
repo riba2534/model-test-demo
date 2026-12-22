@@ -70,7 +70,7 @@ export class Grid {
  */
 export type Dir = 'E' | 'W' | 'N' | 'S' | 'e' | 'w' | 'n' | 's'
 
-export interface Pins { in0: [number, number]; in1: [number, number] | null; out: [number, number] }
+interface Pins { in0: [number, number]; in1: [number, number] | null; out: [number, number] }
 
 const PINS2: Record<'E' | 'W' | 'N' | 'S', Pins> = {
   E: { in0: [0, 0], in1: [0, 2], out: [2, 1] },
@@ -294,7 +294,7 @@ export class Router {
   }
 
   /** 把 net 的所有端点连成一体。返回被拆掉的信号；仍有端点连不上时抛错 */
-  connect(net: number, pins: readonly number[], win: Window, allowRip = true): number[] {
+  connect(net: number, pins: readonly number[], win: Window): number[] {
     const { H, V } = this.grid
     const ripped: number[] = []
     const id = net + 1
@@ -311,7 +311,7 @@ export class Router {
       const others = targets.filter((c) => this.grid.pin[c] !== PIN_IN && this.grid.pin[c] !== SEALED)
       const goals = others.length > 0 ? others : [missing]
       let end = this.search(net, reached, goals, win, false)
-      if (end < 0 && allowRip) end = this.search(net, reached, goals, win, true)
+      if (end < 0) end = this.search(net, reached, goals, win, true)
       if (end < 0) {
         const at = (c: number) => `(${c % this.grid.w}, ${(c / this.grid.w) | 0})`
         throw new Error(`信号 ${net} 布不通：${at(root)} → ${at(missing)}`)

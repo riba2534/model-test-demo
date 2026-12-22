@@ -4,9 +4,8 @@ export interface Shot { pos: Vector3; look: Vector3; fov: number }
 /** 镜头脚本：t 为已播放秒数，k 为 0–1 进度 */
 export type ShotFn = (t: number, k: number, out: Shot) => void
 
-export type RigKind = 'look' | 'orbit'
 export interface View {
-  kind: RigKind
+  kind: 'look' | 'orbit'
   /** orbit 为注视点，look 为站立处 */
   anchor: Vector3
   yaw: number; pitch: number; dist: number; fov: number
@@ -27,7 +26,7 @@ export class Director {
   floor: (x: number, z: number) => number = () => 0
   /** 手持晃动幅度 */
   shake = 0
-  private shot: { fn: ShotFn; t: number; dur: number; done?: () => void; hold: boolean } | null = null
+  private shot: { fn: ShotFn; t: number; dur: number; done?: () => void } | null = null
   private from: { pos: Vector3; q: Quaternion; fov: number } = { pos: new Vector3(), q: new Quaternion(), fov: 45 }
   private blend = 1
   private blendDur = 1
@@ -46,11 +45,11 @@ export class Director {
     this.blend = blend > 0 ? 0 : 1; this.blendDur = Math.max(blend, 0.001)
   }
 
-  /** 播放一段脚本运镜，结束后停在末帧（hold）或交还视角 */
-  play(fn: ShotFn, dur: number, blend = 1.6, hold = true): Promise<void> {
+  /** 播放一段脚本运镜，结束后停在末帧 */
+  play(fn: ShotFn, dur: number, blend: number): Promise<void> {
     this.capture(blend); this.manual = false; this.follow = null
     this.shot?.done?.()
-    return new Promise(done => { this.shot = { fn, t: 0, dur, done, hold } })
+    return new Promise(done => { this.shot = { fn, t: 0, dur, done } })
   }
 
   /** 切到某个可操控视角 */
@@ -100,7 +99,7 @@ export class Director {
     w.anchor.x += (Math.cos(w.yaw) * x + Math.sin(w.yaw) * y) * s
     w.anchor.z += (Math.sin(w.yaw) * x - Math.cos(w.yaw) * y) * s
     w.anchor.x = MathUtils.clamp(w.anchor.x, -4200, 4200); w.anchor.z = MathUtils.clamp(w.anchor.z, -7600, 1200)
-    w.anchor.y = Math.max(this.floor(w.anchor.x, w.anchor.z) + 1.2, Math.min(w.anchor.y, 400) * 0.0 + this.floor(w.anchor.x, w.anchor.z) + 1.2)
+    w.anchor.y = this.floor(w.anchor.x, w.anchor.z) + 1.2
   }
 
   update(dt: number): void {
@@ -110,7 +109,7 @@ export class Director {
       const s = this.shot
       s.t += dt
       s.fn(s.t, Math.min(1, s.t / s.dur), o)
-      if (s.t >= s.dur && s.done) { const d = s.done; s.done = undefined; d(); if (this.shot === s && !s.hold) { this.shot = null; this.take() } }
+      if (s.t >= s.dur && s.done) { const d = s.done; s.done = undefined; d() }
     } else if (!(this.follow && this.follow(o))) {
       const a = this.cur, b = this.view, k = 1 - Math.exp(-dt * 9)
       a.kind = b.kind; a.yaw += (b.yaw - a.yaw) * k; a.pitch += (b.pitch - a.pitch) * k; a.dist *= Math.pow(b.dist / Math.max(a.dist, 1e-3), a.kind === 'orbit' ? k : 1) || 1; a.fov += (b.fov - a.fov) * k; a.anchor.lerp(b.anchor, k)
@@ -137,7 +136,7 @@ export class Director {
       const s = this.shake, t = this.t
       cam.rotateX((Math.sin(t * 13.1) + Math.sin(t * 23.7) * 0.6) * 0.004 * s); cam.rotateY((Math.sin(t * 11.3 + 1) + Math.sin(t * 27.1) * 0.5) * 0.004 * s); cam.rotateZ(Math.sin(t * 9.7) * 0.003 * s)
     }
-    if (cam.fov !== fov) { cam.fov = fov }
+    cam.fov = fov
     cam.near = MathUtils.clamp((cam.position.y - this.floor(cam.position.x, cam.position.z)) * 0.02, 0.08, 1.5)
     cam.updateProjectionMatrix()
   }

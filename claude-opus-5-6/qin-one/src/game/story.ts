@@ -1,8 +1,7 @@
 import { Color, Vector3 } from 'three'
 import { Gate } from '../sim/types.ts'
 import { CPU, DISK, DISPLAY, RAM_U_RIGHT, RAM_V, cellX, cellZ } from '../world/board.ts'
-import type { GateView } from '../ui/ui.ts'
-import { count } from '../ui/ui.ts'
+import { count, type GateView } from '../ui/ui.ts'
 import { dolly, drift, shot } from './director.ts'
 import type { Scope } from './flow.ts'
 import { S, type Game } from './game.ts'
@@ -159,11 +158,11 @@ export async function chapterFormation(g: Game, s: Scope, direct: boolean): Prom
   await s.wait(1.6)
 
   // 巡览五处部件
-  const zc = cellZ(CPU.v + CPU.h / 2), per = (n: number) => count(n), ram = 65536 * 225
+  const zc = cellZ(CPU.v + CPU.h / 2), ram = 65536 * 225
   ui.hush()
   const tour: [string, string, string, ReturnType<typeof shot>, ReturnType<typeof shot>][] = [
-    ['中军', '中央处理器', `${count(chip.gateCount)} 道门，${per(chip.soldiers)}精锐。五个军团分守控制、寄存、演算、堆栈与总线，每个站位都由真实的电路排定。`, shot(-560, 620, zc + 760, 80, 0, zc, 42), shot(-260, 700, zc + 620, 80, 0, zc, 42)],
-    ['内存', '六万五千五百三十六个字', `左右八列营房，${per(ram)}人。每人手里十五色旗，一个人顶四面黑白旗用。`, shot(cellX(RAM_U_RIGHT) - 160, 90, cellZ(RAM_V + 900) + 200, cellX(RAM_U_RIGHT) + 300, 0, cellZ(RAM_V + 1100), 44), shot(cellX(RAM_U_RIGHT) + 40, 130, cellZ(RAM_V + 900) + 160, cellX(RAM_U_RIGHT) + 460, 0, cellZ(RAM_V + 1100), 44)],
+    ['中军', '中央处理器', `${count(chip.gateCount)} 道门，${count(chip.soldiers)}精锐。五个军团分守控制、寄存、演算、堆栈与总线，每个站位都由真实的电路排定。`, shot(-560, 620, zc + 760, 80, 0, zc, 42), shot(-260, 700, zc + 620, 80, 0, zc, 42)],
+    ['内存', '六万五千五百三十六个字', `左右八列营房，${count(ram)}人。每人手里十五色旗，一个人顶四面黑白旗用。`, shot(cellX(RAM_U_RIGHT) - 160, 90, cellZ(RAM_V + 900) + 200, cellX(RAM_U_RIGHT) + 300, 0, cellZ(RAM_V + 1100), 44), shot(cellX(RAM_U_RIGHT) + 40, 130, cellZ(RAM_V + 900) + 160, cellX(RAM_U_RIGHT) + 460, 0, cellZ(RAM_V + 1100), 44)],
     ['驰道', '系统总线', '贯穿全阵的大道。近处靠旗，远处靠马：轻骑兵把数从一处营盘带到另一处。', shot(18, 4.4, cellZ(CPU.v) + 170, 0, 6, cellZ(CPU.v) + 700, 48), shot(18, 9, cellZ(CPU.v) + 90, 0, 6, cellZ(CPU.v) + 700, 48)],
     ['文吏', '外存', `阵尾坐着识字的人，人手一卷竹简一支笔，把结果写下来。`, shot(-60, 5, cellZ(DISK.v) + 26, 30, 0, cellZ(DISK.v + 50), 44), shot(10, 12, cellZ(DISK.v) + 34, 60, 0, cellZ(DISK.v + 90), 44)],
     ['显示阵列', '二百五十六乘九十六', `离塔最近的方阵。每个像素三十六人，举同色大旗，从塔上看就是一幅画。`, shot(0, 420, 40, 0, 0, cellZ(DISPLAY.v + DISPLAY.h / 2), 50), shot(0, 700, -40, 0, 0, cellZ(DISPLAY.v + DISPLAY.h / 2), 50)],

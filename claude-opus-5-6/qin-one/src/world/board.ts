@@ -16,7 +16,7 @@ export const cellZ = (v: number) => BOARD_Z0 - (v + 0.5) * S
 export const worldU = (x: number) => x / S + CELLS / 2
 export const worldV = (z: number) => (BOARD_Z0 - z) / S
 
-export interface Rect { u: number; v: number; w: number; h: number }
+interface Rect { u: number; v: number; w: number; h: number }
 
 /** 显示阵列：256 × 96 个像素，每个像素由 6 × 6 名士兵举同色大旗 */
 export const FB_W = 256
@@ -32,21 +32,18 @@ export const CPU: Rect = { u: CELLS / 2 - CPU_W / 2, v: CELLS / 2 - CPU_H / 2, w
 /** 内存：左右各四列、共八行营，每营 32 × 32 个字，每个字 16 × 16 人 */
 export const RAM_WORDS = 65536
 export const WORD_CELLS = 16
-export const BANK_WORDS = 32
+const BANK_WORDS = 32
 export const BANK_CELLS = BANK_WORDS * WORD_CELLS
 export const BANK_PITCH = 544
 export const RAM_U_LEFT = 112
 export const RAM_U_RIGHT = 3856
 export const RAM_V = 784
-export const RAM_COLS = 4
-export const RAM_ROWS = 8
 
 /** 外存（文吏）：最远处 */
 export const DISK: Rect = { u: 96, v: 5264, w: 5952, h: 784 }
 
-/** 贯穿全阵的主驰道（系统总线），以及中军外的环道 */
+/** 贯穿全阵的主驰道（系统总线） */
 export const SPINE: Rect = { u: CELLS / 2 - 64, v: 704, w: 128, h: 4560 }
-export const RING = 96
 
 /** 字地址 → 该字左上角站位 */
 export function wordCell(addr: number): { u: number; v: number } {

@@ -1,12 +1,12 @@
-import { PerspectiveCamera, Scene, Vector3, WebGLRenderer, Color } from 'three'
+import { PerspectiveCamera, Scene, WebGLRenderer } from 'three'
 import { Atmosphere } from './atmosphere.ts'
 import { Pipeline, type PipelineQuality } from './pipeline.ts'
 import { G } from './shared.ts'
 import { Shadows } from './shadow.ts'
 
-export interface StageOptions { canvas: HTMLCanvasElement; shadowSize?: number; quality?: PipelineQuality; pixelRatio?: number }
+interface StageOptions { canvas: HTMLCanvasElement; shadowSize: number; quality: PipelineQuality; pixelRatio: number }
 
-/** 渲染器、相机、天空、日影与后期的组合。实验页与正式游戏共用 */
+/** 渲染器、相机、天空、日影与后期的组合 */
 export class Stage {
   readonly renderer: WebGLRenderer
   readonly scene = new Scene()
@@ -23,17 +23,10 @@ export class Stage {
     this.renderer = new WebGLRenderer({ canvas: o.canvas, antialias: false, reversedDepthBuffer: true, powerPreference: 'high-performance', stencil: false })
     this.renderer.autoClear = false
     this.renderer.info.autoReset = false
-    this.pixelRatio = o.pixelRatio ?? Math.min(devicePixelRatio, 2)
-    this.shadows = new Shadows(this.renderer, o.shadowSize ?? 2048)
-    this.pipeline = new Pipeline(this.renderer, o.quality ?? { samples: 4, ao: true, rays: true, dof: true })
+    this.pixelRatio = o.pixelRatio
+    this.shadows = new Shadows(this.renderer, o.shadowSize)
+    this.pipeline = new Pipeline(this.renderer, o.quality)
     this.scene.add(this.sky.dome)
-    this.setSun(0.12, 1.15)
-  }
-
-  /** 单日天空：仰角与方位角（弧度，0 朝 -z，正向为 +x） */
-  setSun(elevation: number, azimuth: number, power = 1): void {
-    const d = new Vector3(Math.sin(azimuth) * Math.cos(elevation), Math.sin(elevation), -Math.cos(azimuth) * Math.cos(elevation))
-    this.sky.state.suns = [{ dir: d, power, angular: 0.012, tint: new Color(1, 1, 1) }]
   }
 
   resize(): void {
