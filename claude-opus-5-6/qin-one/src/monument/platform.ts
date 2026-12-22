@@ -16,10 +16,10 @@ export function buildFloor(g: Geo): void {
   g.mat = K.TILE
   for (let j = 0; j < n; j++) for (let i = 0; i < n; i++) {
     const x = -T + i * ts, y = -T + j * ts
-    g.block(0, -9000, 0, rnd()); g.slab(x, x + ts, y, y + ts, -0.6, 0, 0)
+    g.still(rnd()); g.slab(x, x + ts, y, y + ts, -0.6, 0, 0)
   }
   g.pop()
-  g.push().move(TOP.chart.x, H, TOP.chart.z); g.mat = K.CHART; g.block(0, -9000, 0, 0.5)
+  g.push().move(TOP.chart.x, H, TOP.chart.z); g.mat = K.CHART; g.still(0.5)
   const base = g.n, seg = 96, R = TOP.chart.r
   g.v(0, 0.014, 0, 0, 1, 0, 0, 0)
   for (let k = 0; k <= seg; k++) { const a = (k / seg) * Math.PI * 2, x = Math.sin(a) * R, z = Math.cos(a) * R; g.v(x, 0.014, z, 0, 1, 0, x, z) }
@@ -29,8 +29,8 @@ export function buildFloor(g: Geo): void {
   g.mat = K.STONE
   for (const [x, z] of TOP.dings) {
     const h = TOP.dingBase.half, r = TOP.dingBase.rise
-    g.push().move(x, H, z); g.block(0, -9000, 0, 0.45)
-    g.frustum(0, 0, 0, h * 2 + 1, h * 2 + 1, r / 2, h * 2 + 0.94, h * 2 + 0.94, 0.04, 0b100); g.block(0, -9000, 0, 0.6); g.frustum(0, r / 2, 0, h * 2, h * 2, r, h * 2 - 0.06, h * 2 - 0.06, 0.04, 0b100)
+    g.push().move(x, H, z); g.still(0.45)
+    g.frustum(0, 0, 0, h * 2 + 1, h * 2 + 1, r / 2, h * 2 + 0.94, h * 2 + 0.94, 0.04, 0b100); g.still(0.6); g.frustum(0, r / 2, 0, h * 2, h * 2, r, h * 2 - 0.06, h * 2 - 0.06, 0.04, 0b100)
     g.pop()
   }
 }

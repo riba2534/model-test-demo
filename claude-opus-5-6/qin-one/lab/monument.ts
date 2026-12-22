@@ -45,7 +45,7 @@ if (q.has('check')) {
 type View = [pos: [number, number, number], look: [number, number, number], fov?: number]
 const VIEWS: Record<string, View> = {
   board: [[0, 301.7, -30], [0, 240, -330], 60],
-  boardwide: [[0, 303.2, -4], [0, 292, -60], 62],
+  boardwide: [[0, 303.6, -13], [0, 292, -60], 62],
   ding: [[20.5, 302.3, -22], [28.4, 304.6, -28.4], 60],
   dingnear: [[24.2, 303.0, -25.6], [28.4, 303.3, -28.4], 40],
   tools: [[0, 302.4, -3], [0, 301.6, 26], 72],
