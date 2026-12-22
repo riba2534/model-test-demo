@@ -309,7 +309,7 @@ struct FigureTint { vec3 robe; vec3 armor; vec3 cord; vec3 trouser; vec3 flagR; 
 
 /** 高度沿屏幕两个方向的差分 → 世界法线扰动。rest 在三角形内线性，结果平滑 */
 vec3 relief(vec3 N, float hx, float hy){
-  vec3 dx=dFdx(vP), dy=dFdy(vP), r1=cross(dy,N), r2=cross(N,dx); float d=dot(dx,r1);
+  vec3 dx=dFdx(vO), dy=dFdy(vO), r1=cross(dy,N), r2=cross(N,dx); float d=dot(dx,r1);
   return normalize(max(abs(d),1e-12)*N-sign(d)*(hx*r1+hy*r2));
 }
 /** 周期纹理在像素变粗时淡出 */

@@ -18,7 +18,8 @@ uniform vec4 uLight[${MAX_LIGHTS}]; uniform vec3 uLightCol[${MAX_LIGHTS}]; unifo
 
 /** 光照与空气透视。任何自定义着色器都可以拼入本段（片元阶段） */
 export const LIGHTING = /* glsl */ `
-struct Surf { vec3 albedo; float rough; float metal; vec3 N; float ao; vec3 emissive; float trans; float sunVis; };
+/** skin 为皮下散射的程度，fuzz 为布面绒毛的程度，均为 0–1 */
+struct Surf { vec3 albedo; float rough; float metal; vec3 N; float ao; vec3 emissive; float trans; float sunVis; float skin; float fuzz; };
 ${SKY_LUT_MAP}
 vec3 skyLut(vec3 d){ return texture(uSkyLut, skyLutUv(d)).rgb; }
 vec3 ambientCube(vec3 n){ vec3 q=n*n; return q.x*(n.x>0.?uAmb[0]:uAmb[1])+q.y*(n.y>0.?uAmb[2]:uAmb[3])+q.z*(n.z>0.?uAmb[4]:uAmb[5]); }
@@ -117,7 +118,7 @@ ${COMMON_UNIFORMS}
 ${NOISE}
 #define VARY out
 ${vary}
-out vec3 vP; out vec3 vN;
+out vec3 vP; out vec3 vN; out vec3 vO;
 ${spec.vertexHead ?? ''}
 void main(){
   mat4 M=modelMatrix;
@@ -126,7 +127,7 @@ void main(){
   #endif
   vec3 P=(M*vec4(position,1.)).xyz; vec3 N=normalize(mat3(M)*normal);
   ${spec.vertex ?? ''}
-  vP=P; vN=N; gl_Position=projectionMatrix*viewMatrix*vec4(P,1.);
+  vP=P; vN=N; vO=P-uCam; gl_Position=projectionMatrix*viewMatrix*vec4(P,1.);
 }`
   const head = /* glsl */ `
 precision highp float; precision highp int; precision highp sampler2D;
@@ -134,7 +135,7 @@ ${COMMON_UNIFORMS}
 ${NOISE}
 #define VARY in
 ${vary}
-in vec3 vP; in vec3 vN;
+in vec3 vP; in vec3 vN; in vec3 vO; // vO 为相对镜头的坐标，求导一律用它：阵地离原点数公里，世界坐标的精度只有四分之一毫米
 `
   const uniforms = { ...G, ...(spec.uniforms ?? {}) }
   const material = new ShaderMaterial({
@@ -147,7 +148,7 @@ ${LIGHTING}
 ${spec.fragmentHead ?? ''}
 void main(){
   vec3 P=vP; ${spec.cutout ?? ''}
-  Surf s; s.albedo=vec3(.5); s.rough=.8; s.metal=0.; s.N=normalize(vN)*(gl_FrontFacing?1.:-1.); s.ao=1.; s.emissive=vec3(0); s.trans=0.; s.sunVis=1.;
+  Surf s; s.albedo=vec3(.5); s.rough=.8; s.metal=0.; s.N=normalize(vN)*(gl_FrontFacing?1.:-1.); s.ao=1.; s.emissive=vec3(0); s.trans=0.; s.sunVis=1.; s.skin=0.; s.fuzz=0.;
   ${spec.surface}
   outColor=vec4(applyAir(shade(s,P),P),1.);
 }`,
@@ -166,6 +167,6 @@ void main(){ vec3 P=vP; ${spec.cutout ?? ''} outColor=vec4(1.); }`,
 
 /** 法线扰动：由高度函数的屏幕空间导数得到，适合程序化凹凸 */
 export const BUMP = /* glsl */ `
-vec3 bump(vec3 N, vec3 P, float h, float k){ vec3 dx=dFdx(P),dy=dFdy(P); float hx=dFdx(h),hy=dFdy(h); vec3 r1=cross(dy,N),r2=cross(N,dx); float d=dot(dx,r1);
+vec3 bump(vec3 N, vec3 P, float h, float k){ vec3 dx=dFdx(vO),dy=dFdy(vO); float hx=dFdx(h),hy=dFdy(h); vec3 r1=cross(dy,N),r2=cross(N,dx); float d=dot(dx,r1);
   vec3 g=sign(d)*(hx*r1+hy*r2); return normalize(max(abs(d),1e-9)*N-k*g); }
 `

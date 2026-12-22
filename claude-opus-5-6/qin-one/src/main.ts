@@ -5,7 +5,7 @@ import '@fontsource/noto-serif-sc/900.css'
 import './ui/style.css'
 import { MathUtils } from 'three'
 import { createSound } from './audio/index.ts'
-import { sculptAll } from './figures/index.ts'
+import { loadFigures } from './figures/index.ts'
 import { Game } from './game/game.ts'
 import { SHOWS } from './game/show.ts'
 import { World, type Tier } from './game/world.ts'
@@ -58,9 +58,9 @@ async function boot(): Promise<void> {
   try {
     if (!document.createElement('canvas').getContext('webgl2')) throw new Error('这台设备的浏览器不支持 WebGL2，无法列阵。请换用较新的 Chrome、Edge、Safari 或 Firefox。')
     let men = 0, chipDone = 0
-    const show = () => load.set(0.06 + men * 0.5 + chipDone * 0.16, men < 1 ? '雕刻兵俑' : '排布门电路')
+    const show = () => load.set(0.06 + men * 0.5 + chipDone * 0.16, men < 1 ? '点选兵卒' : '排布门电路')
     show()
-    const [chip, lib] = await Promise.all([buildChipInWorker().then(c => { chipDone = 1; show(); return c }), sculptAll((a, b) => { men = a / b; show() }), fontReady('400 40px "Ma Shan Zheng"', '秦一号'), fontReady('900 64px "Noto Serif SC"', '秦一号推演三日')])
+    const [chip, lib] = await Promise.all([buildChipInWorker().then(c => { chipDone = 1; show(); return c }), loadFigures(k => { men = k; show() }), fontReady('400 40px "Ma Shan Zheng"', '秦一号'), fontReady('900 64px "Noto Serif SC"', '秦一号推演三日')])
     const pause = () => new Promise(r => requestAnimationFrame(() => setTimeout(r)))
     load.set(0.76, '垒夯土高台'); await pause()
     const monument = buildMonument()

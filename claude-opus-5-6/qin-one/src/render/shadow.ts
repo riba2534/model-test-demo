@@ -10,6 +10,8 @@ export class Shadows {
   splits: [number, number, number] = [26, 130, 800]
   /** 每次渲染某一级联前调用，用来切换该级联的实例范围 */
   onCascade: ((cascade: number, camera: OrthographicCamera) => void) | null = null
+  /** 投影全部画完后调用，用来收起只供投影的网格 */
+  onDone: (() => void) | null = null
   readonly target: WebGLRenderTarget
   readonly cameras = [new OrthographicCamera(), new OrthographicCamera(), new OrthographicCamera()]
   /** 各级联每隔几帧更新一次。镜头跳切时全部立即更新 */
@@ -77,6 +79,7 @@ export class Shadows {
       G.uShadowMat.value[c]!.copy(bias).multiply(cam.projectionMatrix).multiply(cam.matrixWorldInverse)
       G.uShadowTexel.value.setComponent(c, (cam.right - cam.left) / this.size)
     }
+    this.onDone?.()
     hidden.forEach((o, i) => { o.layers.mask = masks[i]! })
     for (const [m, mat] of swapped) m.material = mat as Material
     renderer.autoClear = prevAuto

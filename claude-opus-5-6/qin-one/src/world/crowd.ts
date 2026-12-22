@@ -182,9 +182,9 @@ ${fig.pose}`,
   #endif
   #endif
   Man man; man.kind=K_NONE; vec2 shift=vec2(0); float moving=0.;
-  if(ok){ const int per=${ROLL_W}/TILE; ivec2 at=ivec2(tid%per*TILE,int(rBase.x)+tid/per*TILE)+loc; vec4 a=texelFetch(rA,at,0); int code=int(a.x+.5); man.kind=code&7; ok=man.kind!=K_NONE;
+  if(ok){ const int per=${ROLL_W}/TILE; ivec2 at=ivec2(tid%per*TILE,int(rBase.x)+tid/per*TILE)+loc; vec4 a=texelFetch(rA,at,0); int code=int(a.x+.5); man.kind=code&7; ok=man.kind!=K_NONE&&(man.kind==K_SCRIBE)==(FIGURE_KIND==1);
     if(ok){ vec4 b=texelFetch(rB,at,0); man.block=(code>>3)&7; man.color=fPalette[(code>>6)&15]; man.white=man.kind==K_LEAVING?0.:a.y; man.black=a.z; man.yaw=a.w; man.form=man.kind==K_LEAVING?a.y:1.; shift=b.xy; moving=b.z; man.busy=b.w; } }
-  if(!ok){ gl_Position=vec4(0.,0.,0.,-1.); vP=vec3(0); vN=vec3(0,1,0); vRest=vec3(0); vRestN=vec3(0,1,0); vPaint=vec4(0); vMat=0; vCell=cell; vFlagW=vec4(0); vFlagB=vec4(0); vInfo=vec2(0); vHigh=0.; return; }
+  if(!ok){ gl_Position=vec4(0.,0.,0.,-1.); vP=vec3(0); vO=vec3(0); vN=vec3(0,1,0); vRest=vec3(0); vRestN=vec3(0,1,0); vPaint=vec4(0); vMat=0; vCell=cell; vFlagW=vec4(0); vFlagB=vec4(0); vInfo=vec2(0); vHigh=0.; return; }
   vec3 p=position, n=normal;
   Pose q; q.swayR=sin(uTime*1.7+h0*40.)*.05; q.swayL=sin(uTime*1.5+h1*40.)*.05;
   q.raiseR=man.white*(.93+.07*h1); q.raiseL=man.black*(.93+.07*h2);
@@ -207,7 +207,7 @@ ${fig.pose}`,
   if(man.kind==K_RESERVE||man.kind==K_LEAVING||man.kind==K_SCRIBE){ vFlagW.rgb=vec3(.7,.66,.58); vFlagB.rgb=vec3(.015); }
   vInfo=vec2(float(man.kind)+.125*float(man.block),dist);
   P=off+uCam; N=normalize(n);
-  vP=P; vN=N; mat4 vr=viewMatrix; vr[3]=vec4(0,0,0,1);
+  vP=P; vN=N; vO=off; mat4 vr=viewMatrix; vr[3]=vec4(0,0,0,1);
   #ifdef DEPTH_PASS
   gl_Position=projectionMatrix*viewMatrix*vec4(P,1.); return;
   #else
@@ -266,7 +266,7 @@ ${fig.pose}`,
     const h2 = far * far - eye.y * eye.y, lift = this.formation.uniforms.fLift.value
     if (h2 > 0) {
       const r = Math.sqrt(h2), tmax = CELLS / n - 1
-      const vLo = scribe ? Math.floor(DISK.v / n) : 0, vHi = scribe ? tmax : Math.min(tmax, Math.ceil(DISK.v / n))
+      const vLo = scribe ? Math.floor(DISK.v / n) : 0, vHi = scribe ? tmax : Math.min(tmax, Math.ceil(DISK.v / n) - 1)
       const u0 = Math.max(0, Math.floor(worldU(eye.x - r) / n)), u1 = Math.min(tmax, Math.floor(worldU(eye.x + r) / n))
       const v0 = Math.max(vLo, Math.floor(worldV(eye.z + r) / n)), v1 = Math.min(vHi, Math.floor(worldV(eye.z - r) / n))
       const s = this.sphere

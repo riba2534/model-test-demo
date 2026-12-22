@@ -1,5 +1,5 @@
 /**
- * 人物网格契约。所有人物在 Worker 里由距离场雕刻后网格化，几何为静止姿态：
+ * 人物网格契约。所有人物在构建时由距离场雕刻后网格化（scripts/bake.ts），几何为静止姿态：
  * 站立、面朝 +z、脚底 y = 0、身高约 1.78 米（含发髻约 1.86 米）、双臂自然下垂略微外张，各手握一面小旗（旗杆贴身竖直向上）。
  */
 export type FigureKind =
@@ -14,7 +14,7 @@ export type FigureKind =
 
 export interface FigureMesh {
   position: Float32Array   // xyz，静止姿态
-  normal: Int8Array        // xyzw 归一化，w 未用
+  normal: Int16Array       // xyzw 归一化，w 未用
   /** 骨骼：[主骨骼, 次骨骼, 次骨骼权重 0–255, 材质编号] */
   rig: Uint8Array
   /** [环境光遮蔽 0–255, 旗面 u 0–255, 旗面 v 0–255, 自由通道] */
@@ -22,6 +22,9 @@ export interface FigureMesh {
   index: Uint32Array
   radius: number
 }
+
+/** 一个造型的全部精度：fine 为数米内的特写级，lods 由近到远 */
+export interface Sculpt { fine: FigureMesh | null; lods: FigureMesh[] }
 
 export const Bone = {
   ROOT: 0, TORSO: 1, HEAD: 2,

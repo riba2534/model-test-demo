@@ -16,6 +16,8 @@ export interface Part {
   h: number
   /** 各级 LOD 的三角形预算（成对部件为单侧），0 为该级不出现 */
   tris: readonly number[]
+  /** 特写级的步长与三角形预算，不写则沿用第 0 级。f 可以换成更细致的距离场 */
+  fine?: { h: number; tris: number; f?: F3; eps?: number }
   bone: BoneFn
   /** 附加通道 [g, b, a]，0–1 */
   paint?: (x: number, y: number, z: number, out: [number, number, number]) => void
@@ -34,10 +36,12 @@ export interface Part {
 }
 
 export interface Raw { pos: number[]; nor: number[]; idx: number[]; rig: number[]; paint: number[] }
+/** 一个部件的雕刻结果 */
+export interface PartShots { fine: Raw | null; lods: (Raw | null)[] }
 type Loose = { [K in keyof Raw]: ArrayLike<number> }
 export const emptyRaw = (): Raw => ({ pos: [], nor: [], idx: [], rig: [], paint: [] })
 
-/** 直接给出几何的部件：旗、杆、缨带等 */
+/** 直接给出几何的部件：旗、杆、缨带等。lod 为 -1 时是特写级 */
 export interface RawPart { name: string; raw: (lod: number) => Raw | null }
 
 export interface FigureDef {
@@ -99,21 +103,26 @@ function occlusion(sc: F3, x: number, y: number, z: number, nx: number, ny: numb
 }
 
 /** 雕刻一个部件的全部 LOD */
-export function buildPart(def: FigureDef, part: Part): (Raw | null)[] {
-  const scene = sceneOf(def), a = part.at ?? [0, 0, 0], mesh = polygonize(part.f, part.box, part.h), kept = cull(def, part, mesh)
-  const goals = part.tris.filter(t => t > 0)
-  const shots = simplify(kept, goals, part.weight), rig: Rig = [0, 0, 0], ch: [number, number, number] = [0, 0, 0]
+export function buildPart(def: FigureDef, part: Part): PartShots {
+  const { fine } = part, own = fine ? cull(def, part, polygonize(fine.f ?? part.f, part.box, fine.h)) : null
+  return { fine: own && dress(def, part, simplify(own, [fine!.tris], part.weight)[0]!, 0, fine!.f ?? part.f, fine!.eps ?? part.eps), lods: rough(def, part) }
+}
+function rough(def: FigureDef, part: Part): (Raw | null)[] {
+  const goals = part.tris.filter(t => t > 0), shots = goals.length ? simplify(cull(def, part, polygonize(part.f, part.box, part.h)), goals, part.weight) : []
   let g = 0
-  return part.tris.map((t, lod) => {
-    if (!t) return null
-    const m = shots[g++]!, n = m.pos.length / 3, raw = emptyRaw()
+  return part.tris.map((t, lod) => t ? dress(def, part, shots[g++]!, lod, part.f, part.eps) : null)
+}
+/** 给网格配上法线、骨骼、遮蔽与附加通道 */
+function dress(def: FigureDef, part: Part, m: Tri, lod: number, f: F3, eps: number | undefined): Raw {
+    const scene = sceneOf(def), a = part.at ?? [0, 0, 0], rig: Rig = [0, 0, 0], ch: [number, number, number] = [0, 0, 0]
+    const n = m.pos.length / 3, raw = emptyRaw()
     let area = 0
     for (let i = 0; i < m.idx.length; i += 3) {
       const p = m.idx[i]! * 3, q = m.idx[i + 1]! * 3, r = m.idx[i + 2]! * 3, P = m.pos
       const ux = P[q]! - P[p]!, uy = P[q + 1]! - P[p + 1]!, uz = P[q + 2]! - P[p + 2]!, vx = P[r]! - P[p]!, vy = P[r + 1]! - P[p + 1]!, vz = P[r + 2]! - P[p + 2]!
       area += Math.hypot(uy * vz - uz * vy, uz * vx - ux * vz, ux * vy - uy * vx) / 2
     }
-    const e = Math.min(clamp(Math.sqrt(area / m.idx.length * 3) * 0.22, 0.0012, 0.03), part.eps ? part.eps * [1, 2.5, 4][lod]! : 1), f = part.f
+    const e = Math.min(clamp(Math.sqrt(area / m.idx.length * 3) * 0.22, 0.0012, 0.03), eps ? eps * [1, 2.5, 4][lod]! : 1)
     for (let i = 0; i < n; i++) {
       const x = m.pos[i * 3]!, y = m.pos[i * 3 + 1]!, z = m.pos[i * 3 + 2]!
       const A = f(x + e, y - e, z - e), B = f(x - e, y - e, z + e), C = f(x - e, y + e, z - e), D = f(x + e, y + e, z + e)
@@ -129,7 +138,6 @@ export function buildPart(def: FigureDef, part: Part): (Raw | null)[] {
     }
     for (let i = 0; i < m.idx.length; i++) raw.idx.push(m.idx[i]!)
     return part.pair ? mirrored(raw) : raw
-  })
 }
 
 /** 剔除埋在同骨骼部件内侧的三角形 */
@@ -217,11 +225,8 @@ export function rod(a: V3, b: V3, radius: (t: number) => number, n: number, seg:
   return r
 }
 
-export const packRaw = (r: Raw) => ({ pos: Float32Array.from(r.pos), nor: Float32Array.from(r.nor), idx: Uint32Array.from(r.idx), rig: Uint8Array.from(r.rig), paint: Uint8Array.from(r.paint) })
-export type Packed = ReturnType<typeof packRaw>
-
 export function finish(r: Raw, radius: number) {
-  const n = r.pos.length / 3, normal = new Int8Array(n * 4)
-  for (let i = 0; i < n; i++) { const l = Math.hypot(r.nor[i * 3]!, r.nor[i * 3 + 1]!, r.nor[i * 3 + 2]!) || 1; for (let k = 0; k < 3; k++) normal[i * 4 + k] = Math.round(r.nor[i * 3 + k]! / l * 127) }
+  const n = r.pos.length / 3, normal = new Int16Array(n * 4)
+  for (let i = 0; i < n; i++) { const l = Math.hypot(r.nor[i * 3]!, r.nor[i * 3 + 1]!, r.nor[i * 3 + 2]!) || 1; for (let k = 0; k < 3; k++) normal[i * 4 + k] = Math.round(r.nor[i * 3 + k]! / l * 32767) }
   return { position: Float32Array.from(r.pos), normal, rig: Uint8Array.from(r.rig), paint: Uint8Array.from(r.paint), index: Uint32Array.from(r.idx), radius }
 }

@@ -1,43 +1,23 @@
-/** 人物：雕刻入口与几何转换 */
+/** 人物：载入构建时雕刻好的网格（scripts/bake.ts），转成几何 */
 import { BufferAttribute, BufferGeometry, Sphere, Vector3 } from 'three'
-import { assemble, figure } from './catalog.ts'
-import type { Packed } from './part.ts'
-import type { FigureKind, FigureMesh } from './types.ts'
+import men from '../gen/men.bin?url'
+import type { CastId } from './catalog.ts'
+import { decode } from './pack.ts'
+import type { FigureMesh, Sculpt } from './types.ts'
 
-export type FigureLibrary = Record<FigureKind, FigureMesh[]>
-const KINDS: readonly FigureKind[] = ['soldier', 'scribe', 'rider', 'emperor', 'neumann', 'newton', 'officer', 'drummer']
+export type FigureLibrary = Record<CastId, Sculpt>
 
-/** 用多个 Worker 并行雕刻指定人物 */
-function sculpt(kinds: readonly FigureKind[], onProgress?: (done: number, total: number) => void): Promise<FigureLibrary> {
-  // 面数多、步长细的部件先做，避免收尾时单核拖后
-  const jobs = kinds.flatMap(kind => figure(kind).parts.map((p, part) => {
-    const b = p.box, s = [b[3] - b[0], b[4] - b[1], b[5] - b[2]] as const
-    return { kind, part, cost: (s[0] * s[1] + s[1] * s[2] + s[2] * s[0]) / (p.h * p.h) * (p.name === 'face' ? 4 : 1) }
-  })).sort((a, b) => b.cost - a.cost)
-  const done = new Map(kinds.map(k => [k, [] as (Packed | null)[][]])), total = jobs.length
-  const n = Math.max(1, Math.min(8, (navigator.hardwareConcurrency || 4) - 1, total))
-  return new Promise((resolve, reject) => {
-    let next = 0, left = total
-    const pool = Array.from({ length: n }, () => new Worker(new URL('./sculpt.worker.ts', import.meta.url), { type: 'module' }))
-    const stop = () => pool.forEach(w => w.terminate())
-    for (const w of pool) {
-      const feed = () => { const j = jobs[next++]; if (j) w.postMessage({ kind: j.kind, part: j.part }) }
-      w.onerror = e => { stop(); reject(new Error(`雕刻失败：${e.message}`)) }
-      w.onmessage = (e: MessageEvent<{ kind: FigureKind; part: number; raws: (Packed | null)[] }>) => {
-        done.get(e.data.kind)![e.data.part] = e.data.raws
-        left--
-        onProgress?.(total - left, total)
-        if (left) { feed(); return }
-        stop()
-        resolve(Object.fromEntries(kinds.map(k => [k, assemble(figure(k), done.get(k)!)])) as FigureLibrary)
-      }
-      feed()
-    }
-  })
+export async function loadFigures(onProgress?: (k: number) => void): Promise<FigureLibrary> {
+  const res = await fetch(men)
+  if (!res.ok || !res.body) throw new Error(`人物模型没有取到（${res.status}）`)
+  const total = Number(res.headers.get('content-length')) || 4e6
+  let got = 0
+  const count = new TransformStream<Uint8Array<ArrayBuffer>, Uint8Array<ArrayBuffer>>({ transform(c, out) { got += c.length; onProgress?.(Math.min(0.95, got / total)); out.enqueue(c) } })
+  const raw = await new Response(res.body.pipeThrough(count).pipeThrough(new DecompressionStream('gzip'))).arrayBuffer()
+  const lib = decode(new Uint8Array(raw)) as FigureLibrary
+  onProgress?.(1)
+  return lib
 }
-
-/** 雕刻全部人物 */
-export const sculptAll = (onProgress?: (done: number, total: number) => void): Promise<FigureLibrary> => sculpt(KINDS, onProgress)
 
 /** 属性：position、normal、aRig（着色器里声明为 uvec4）、aPaint（归一化 vec4） */
 export function toGeometry(mesh: FigureMesh): BufferGeometry {
@@ -52,3 +32,5 @@ export function toGeometry(mesh: FigureMesh): BufferGeometry {
   g.boundingSphere = new Sphere(new Vector3(0, 1.2, 0), mesh.radius)
   return g
 }
+/** 特写级在前，其后依次为各级 LOD；没有特写级时用最精细的一级顶替 */
+export const geometries = (s: Sculpt): BufferGeometry[] => { const g = s.lods.map(toGeometry); return [s.fine ? toGeometry(s.fine) : g[0]!, ...g] }

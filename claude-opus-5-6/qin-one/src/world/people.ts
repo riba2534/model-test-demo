@@ -1,7 +1,8 @@
-import { Color, DoubleSide, Group, InstancedBufferAttribute, InstancedBufferGeometry, Mesh, Vector3, type BufferGeometry, type IUniform, type PerspectiveCamera } from 'three'
+import { Color, DoubleSide, Group, InstancedBufferAttribute, InstancedBufferGeometry, Mesh, Vector3, type IUniform, type PerspectiveCamera } from 'three'
 import { BUMP, surfaceMaterial } from '../render/lit.ts'
 import { FIGURE_KIND, TINTS } from '../figures/tint.ts'
-import type { FigureKind } from '../figures/types.ts'
+import { toGeometry } from '../figures/index.ts'
+import type { FigureKind, Sculpt } from '../figures/types.ts'
 import { TOWER_GLSL, TOWER_UNIFORMS } from '../monument/index.ts'
 
 /** 单个人物。pose 与 figures 的 Pose 一一对应，未列出的由着色器按 seed 推得 */
@@ -24,25 +25,31 @@ const WEAR: readonly FigureKind[] = ['soldier', 'soldier', 'scribe', 'rider', 'e
 
 interface Bucket { mesh: Mesh; geometry: InstancedBufferGeometry; pos: InstancedBufferAttribute; pose: InstancedBufferAttribute; poseB: InstancedBufferAttribute; misc: InstancedBufferAttribute; count: number }
 
+/** 特写级的最远距离（米） */
+const CLOSE = 6
+
 /** 成群人物：每帧按距离分配到各级 LOD */
 export class Troupe {
   readonly group = new Group()
   people: Person[] = []
-  /** 各级 LOD 的最远距离，长度与网格级数一致 */
+  /** 各级 LOD 的最远距离，长度与网格级数一致。特写级另算，不在其中 */
   ranges: number[]
+  private readonly close: number
   private buckets: Bucket[] = []
 
-  constructor(kind: FigureKind, geoms: BufferGeometry[], glsl: { pose: string; surface: string }, capacity: number, ranges: number[], shared: Record<string, IUniform>) {
-    this.ranges = ranges
-    geoms.forEach((src, l) => {
+  constructor(kind: FigureKind, sculpt: Sculpt, glsl: { pose: string; surface: string }, capacity: number, ranges: number[], shared: Record<string, IUniform>) {
+    this.ranges = ranges; this.close = sculpt.fine ? 1 : 0
+    const all = sculpt.fine ? [sculpt.fine, ...sculpt.lods] : sculpt.lods
+    all.map(toGeometry).forEach((src, i) => {
+      const l = i - this.close, fine = l < 0
       const g = new InstancedBufferGeometry()
       for (const k of Object.keys(src.attributes)) g.setAttribute(k, src.attributes[k]!)
       g.setIndex(src.index)
       const make = (name: string, size: number) => { const a = new InstancedBufferAttribute(new Float32Array(capacity * size), size); a.setUsage(35048); g.setAttribute(name, a); return a }
       const b: Bucket = { geometry: g, pos: make('iPos', 4), pose: make('iPose', 4), poseB: make('iPoseB', 4), misc: make('iMisc', 4), count: 0, mesh: null as never }
-      const lod = geoms.length > 2 ? l : l * 2
+      const lod = fine ? 0 : sculpt.lods.length > 2 ? l : l * 2
       const mat = surfaceMaterial({
-        name: `people-${kind}${l}`, side: DoubleSide, defines: { FIGURE_LOD: lod, FIGURE_KIND: FIGURE_KIND[kind] },
+        name: `people-${kind}${l}`, side: DoubleSide, defines: { FIGURE_LOD: lod, FIGURE_KIND: FIGURE_KIND[kind], ...(fine ? { FINE: 1 } : {}) },
         uniforms: { ...shared, ...TOWER_UNIFORMS, pTint: { value: WEAR.flatMap(k => [TINTS[k].robe, TINTS[k].armor, TINTS[k].cord, TINTS[k].trouser].map(c => new Color().setRGB(c[0], c[1], c[2]))) } },
         varyings: 'VARY vec3 vRest; VARY vec3 vRestN; VARY vec4 vPaint; flat VARY int vMat; flat VARY vec4 vMisc;',
         vertexHead: `in uvec4 aRig; in vec4 aPaint; in vec4 iPos; in vec4 iPose; in vec4 iPoseB; in vec4 iMisc;\n${glsl.pose}`,
@@ -52,7 +59,7 @@ export class Troupe {
   vec3 p=position,n=normal; poseFigure(p,n,aRig,aPaint,q); float sc=floor(iMisc.x)*.01; float c=cos(iPos.w),sn=sin(iPos.w); p.xz=mat2(c,-sn,sn,c)*p.xz; n.xz=mat2(c,-sn,sn,c)*n.xz;
   P=p*sc+iPos.xyz; N=normalize(n); vRest=position; vRestN=normal; vPaint=aPaint; vMat=int(aRig.w); vMisc=iMisc;
   #ifndef DEPTH_PASS
-  mat4 vr=viewMatrix; vr[3]=vec4(0,0,0,1); vP=P; vN=N; gl_Position=projectionMatrix*vr*vec4(p*sc+(iPos.xyz-uCam),1.); return;
+  mat4 vr=viewMatrix; vr[3]=vec4(0,0,0,1); vP=P; vN=N; vO=p*sc+(iPos.xyz-uCam); gl_Position=projectionMatrix*vr*vec4(vO,1.); return;
   #endif`,
         fragmentHead: `uniform vec3 pTint[${WEAR.length * 4}]; uniform vec3 fPalette[16];\n${BUMP}\n${TOWER_GLSL}\n${glsl.surface}`,
         surface: /* glsl */ `
@@ -69,13 +76,13 @@ export class Troupe {
     for (const b of this.buckets) b.count = 0
     const e = camera.position, d = this.forward
     camera.getWorldDirection(d)
-    const n = this.buckets.length, last = this.ranges[n - 1]!
+    const n = this.ranges.length, last = this.ranges[n - 1]!
     for (const p of this.people) {
       const dx = p.x - e.x, dy = p.y + 1 - e.y, dz = p.z - e.z, r = Math.sqrt(dx * dx + dy * dy + dz * dz)
       if (r > last || dx * d.x + dy * d.y + dz * d.z < -25) continue
       let l = 0
       while (l < n - 1 && r > this.ranges[l]!) l++
-      const b = this.buckets[l]!, i = b.count
+      const b = this.buckets[this.close && r < CLOSE ? 0 : l + this.close]!, i = b.count
       if (i >= b.pos.count) continue
       b.count++
       b.pos.setXYZW(i, p.x, p.y, p.z, p.yaw)

@@ -1,5 +1,5 @@
 import { Group, Vector3, type IUniform, type PerspectiveCamera } from 'three'
-import { toGeometry, type FigureLibrary } from '../figures/index.ts'
+import type { FigureLibrary } from '../figures/index.ts'
 import type { FigureKind } from '../figures/types.ts'
 import { FIGURE_POSE, FIGURE_SURFACE } from '../figures/glsl.ts'
 import type { Monument } from '../monument/types.ts'
@@ -34,7 +34,7 @@ export class Court {
 
   constructor(lib: FigureLibrary, m: Monument, shared: Record<string, IUniform>) {
     const glsl = { pose: FIGURE_POSE, surface: FIGURE_SURFACE }
-    const make = (k: FigureKind, cap: number, ranges: number[]) => { const t = new Troupe(k, lib[k].map(toGeometry), glsl, cap, ranges, shared); this.group.add(t.group); return t }
+    const make = (k: FigureKind, cap: number, ranges: number[]) => { const t = new Troupe(k, lib[k], glsl, cap, ranges, shared); this.group.add(t.group); return t }
     const at = (v: Vector3, p: Partial<Person>) => person({ x: v.x, y: v.y, z: v.z, yaw: Math.PI, ...p })
     const a = m.anchors
     this.emperor = at(a.emperor, { tint: 4, seed: 0.31, flagR: 1 })
