@@ -114,7 +114,11 @@ export class Ui {
 
   private wire() {
     const { profile: p, on, el, root } = this
-    const click = (e: Element | null, f: () => void) => e?.addEventListener('click', () => { on.sound('click'); f() })
+    // 鼠标点完就释放焦点，否则接着按回车会再次触发这个按钮而不是发车；键盘触发时 detail 为 0，焦点保留
+    const click = (e: Element | null, f: () => void) => e?.addEventListener('click', (ev) => {
+      if ((ev as MouseEvent).detail > 0) (e as HTMLElement).blur()
+      on.sound('click'); f()
+    })
     const pick = (sel: string, attr: string, f: (v: string) => void) => { for (const b of root.querySelectorAll<HTMLElement>(sel)) click(b, () => { f(b.dataset[attr]!); this.refresh() }) }
     pick('[data-mode]', 'mode', (v) => { p.mode = v as Mode; on.change('mode') })
     pick('[data-track]', 'track', (v) => { if (p.track !== Number(v)) { p.track = Number(v); on.change('track') } })
@@ -138,7 +142,12 @@ export class Ui {
   }
 
   open(id: string) { this.el[id].classList.add('on'); this.el[id].querySelector<HTMLElement>('.pri')?.focus({ preventScroll: true }) }
-  closeSheets() { this.el.settings.classList.remove('on'); this.el.help.classList.remove('on') }
+  closeSheets() {
+    for (const e of [this.el.settings, this.el.help]) {
+      if (e.contains(document.activeElement)) (document.activeElement as HTMLElement).blur()
+      e.classList.remove('on')
+    }
+  }
   get sheetOpen() { return this.el.settings.classList.contains('on') || this.el.help.classList.contains('on') }
 
   show(...ids: string[]) {
