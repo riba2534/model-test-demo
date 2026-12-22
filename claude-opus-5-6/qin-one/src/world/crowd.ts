@@ -96,8 +96,8 @@ void main(){ ivec2 c=ivec2(gl_FragCoord.xy)+vOrg; Man m=manAt(c,true); float mov
 /** 方阵中心的 z 坐标 */
 const MID_Z = BOARD_Z0 - (CELLS / 2) * S
 
-/** 特写级的最远距离（米） */
-const CLOSE = 6
+/** 特写级用到第 0 级距离的几成：最高画质下约 6 米，画质越低越近 */
+const CLOSE = 0.4
 
 /** 实体士兵。近处逐人挑选衣着、头与精度，中远处按 n×n 个站位一块成批绘制；站位的一切由 manAt 决定 */
 export class Crowd {
@@ -307,7 +307,7 @@ ${fig.pose}`,
     this.frustum.setFromProjectionMatrix(this.m4, camera.coordinateSystem, camera.reversedDepth)
     this.roll.begin()
     // 近处：第 1 级以内逐人挑选
-    this.pick(this.near, this.roll, camera.position, [this.awaited.size ? 0 : Math.min(CLOSE * zoom, lod[0]!), lod[0]!, lod[1]!], 0)
+    this.pick(this.near, this.roll, camera.position, [this.awaited.size ? 0 : CLOSE * lod[0]!, lod[0]!, lod[1]!], 0)
     for (const [i, f] of this.far.entries()) for (const [b, scribe] of [[f.men, false], [f.scribes, true]] as const) this.fill(b, camera.position, lod[i + 1]!, lod[i + 2]!, scribe)
     this.roll.draw(this.renderer)
   }
