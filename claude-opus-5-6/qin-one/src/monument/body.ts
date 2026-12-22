@@ -3,7 +3,7 @@ import { Group, Mesh } from 'three'
 import { BUMP, surfaceMaterial, type LitMaterial } from '../render/lit.ts'
 import { Geo, rng, vnoise } from './geo.ts'
 import { BODY_GLSL } from './bodyglsl.ts'
-import { BUMP2, BLK_GLSL, CRACK, S, TIERS_GLSL } from './glsl.ts'
+import { BUMP2, BLK_GLSL, CRACK, MACRO_SHADOW, S, TOWER_LIGHT } from './glsl.ts'
 import { BATTER, CHOIR, PIER, PLINTH_R, PLINTH_Y, RE, RF, RS, SIGNAL, STEP, TIERS, TY, rampOf, rampY, wallFree, type Face } from './layout.ts'
 
 /** 塔身材质编号 */
@@ -66,11 +66,11 @@ function wall(g: Geo, f: Face, i: number, fine: number): void {
       const p = [[0, 0], [1, 0], [1, 1], [0, 1]][e], r = [[1, 0], [1, 1], [0, 1], [0, 0]][e]
       const dx = X[(e + 1) & 3] - X[e], dy = Y[(e + 1) & 3] - Y[e]
       const k0 = g.n
-      for (let s = 0; s <= sub; s++) {
-        const c = at(p[0] + ((r[0] - p[0]) * s) / sub, p[1] + ((r[1] - p[1]) * s) / sub)
+      for (let s = 0; s < 2; s++) {
+        const c = at(s ? r[0] : p[0], s ? r[1] : p[1])
         g.v(c[0], c[1], -3.2, dy, -dx, 0, c[0], c[1], 0.8); g.v(c[0], c[1], relief(c[0], c[1], len), dy, -dx, 0, c[0], c[1])
       }
-      for (let s = 0; s < sub; s++) g.quad(k0 + s * 2, k0 + s * 2 + 2, k0 + s * 2 + 3, k0 + s * 2 + 1)
+      g.quad(k0, k0 + 2, k0 + 3, k0 + 1)
     }
     g.mat = K.EARTH
   }
@@ -230,7 +230,7 @@ function ramp(g: Geo, f: Face, tiers: number[], base: boolean): void {
       const L = Math.hypot(rise, run), m = Math.max(1, Math.round(L / 4)), a = Math.atan2(run, rise)
       g.push().move(0, yA, rA).rotX(-a)
       for (let k = 0; k < m; k++) {
-        const v0 = (L * k) / m, v1 = (L * (k + 1)) / m
+        const v0 = (L * k) / m, v1 = (L * (k + 1)) / m - (k === m - 1 ? 0.28 : 0)
         g.block(0, (v0 + v1) / 2, -0.5, rnd()); g.mat = K.RELIEF
         g.slab(-danbi + 0.75, danbi - 0.75, v0, v1, -1.2, 0.26, 0)
         g.mat = K.STONE
@@ -346,8 +346,11 @@ function core(g: Geo): void {
     g.pop()
     g.push().rotY(YAW[f]).rotX(-Math.PI / 2)
     const inner = i + 1 < TIERS ? RF[i + 1] - 4 : 0
-    g.block(0, -(inner + b) / 2, y1, 0.98)
-    g.face([-b, -b, y1, b, -b, y1, inner, -inner, y1, -inner, -inner, y1], [-b, -b, b, -b, inner, -inner, -inner, -inner])
+    for (let k = 0; k < n; k++) {
+      const t0 = (k / n) * 2 - 1, t1 = ((k + 1) / n) * 2 - 1
+      g.block(((t0 + t1) / 2) * b, -(inner + b) / 2, y1, 0.75 + rnd() * 0.24)
+      g.face([t0 * b, -b, y1, t1 * b, -b, y1, t1 * inner, -inner, y1, t0 * inner, -inner, y1], [t0 * b, -b, t1 * b, -b, t1 * inner, -inner, t0 * inner, -inner])
+    }
     g.pop()
   }
   // 兜底实体，不参与崩解
@@ -370,7 +373,7 @@ export function bodyMaterial(): LitMaterial {
     vertex: /* glsl */ `
       vUv=aUv; vK=vec3(aKey.x,aKey.y/255.,aKey.z/255.); vR=P; vec3 C=aBlk.xyz*BLK_RANGE; vC=vec4(C,aBlk.w);
       if(aBlk.y*BLK_RANGE>-300.) crackMove(P,N,C,aBlk.w);`,
-    fragmentHead: BUMP + BUMP2 + TIERS_GLSL + BODY_GLSL,
+    fragmentHead: BUMP + BUMP2 + TOWER_LIGHT + MACRO_SHADOW + BODY_GLSL,
     surface: /* glsl */ `body(s,P);`,
   })
 }

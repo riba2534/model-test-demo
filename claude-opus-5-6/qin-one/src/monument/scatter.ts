@@ -3,7 +3,7 @@ import { InstancedMesh, Matrix4, type BufferGeometry } from 'three'
 import type { LitMaterial } from '../render/lit.ts'
 import { Geo, type V3 } from './geo.ts'
 import { C } from './kit.ts'
-import { CHOIR, PIER, PLINTH_R, PLINTH_Y, RAMP, RE, RF, RS, SIGNAL, TIERS, TY, rampY, wallFree, type Face } from './layout.ts'
+import { CHOIR, CHOIR_FIRE, PIER, PLAZA_FIRE, PLINTH_R, PLINTH_Y, RAMP, RAMP_FIRE, RE, RF, RS, SIGNAL, TIERS, TY, rampY, wallFree, type Face } from './layout.ts'
 import { PYRAMID } from './types.ts'
 import { beastGeometry, chiGeometry, colossusGeometry, towerGeometry } from './statues.ts'
 import type { Sculpt } from './sdf.ts'
@@ -39,10 +39,10 @@ export function bannerGeometry(nx: number, ny: number, seg: number): BufferGeome
   return g.build()
 }
 
-export interface Scatter { fine: InstancedMesh; coarse: InstancedMesh; towers: InstancedMesh; colossi: InstancedMesh; beasts: InstancedMesh; chis: InstancedMesh; bowls: InstancedMesh; bowlFire: V3[] }
+export interface Scatter { fine: InstancedMesh; coarse: InstancedMesh; towers: InstancedMesh; backTowers: InstancedMesh; colossi: InstancedMesh; beasts: InstancedMesh; chis: InstancedMesh; bowls: InstancedMesh; bowlFire: [V3, number][] }
 
 export function buildScatter(kit: LitMaterial, cloth: LitMaterial, beast: Sculpt): Scatter {
-  const fine: Put[] = [], coarse: Put[] = [], towers: Put[] = [], colossi: Put[] = [], beasts: Put[] = [], chis: Put[] = [], bowls: Put[] = [], bowlFire: V3[] = []
+  const fine: Put[] = [], coarse: Put[] = [], towers: Put[] = [], backTowers: Put[] = [], colossi: Put[] = [], beasts: Put[] = [], chis: Put[] = [], bowls: Put[] = [], bowlFire: [V3, number][] = []
   // 塔顶四缘，避开鼎与御道口
   const e = T - 0.75
   for (const z of [-21, -14, -7, 0, 7, 14, 21]) if (Math.abs(z) > 9) for (const s of [-1, 1]) fine.push([s * e, H, z, 0, 0.92])
@@ -65,7 +65,7 @@ export function buildScatter(kit: LitMaterial, cloth: LitMaterial, beast: Sculpt
     // 转角阙楼：随高度缩小，子阙一侧沿面
     if (f === 0 || f === 2) for (const s of [-1, 1]) {
       const k = [1.65, 1.5, 1.4, 1.28, 1.16, 1.0, 0.85, 0.62][i], o = RE[i] - 4.6 * k
-      towers.push([s * o, y, (f === 0 ? -1 : 1) * o, s * (f === 0 ? 1 : -1) > 0 ? Math.PI : 0, k])
+      ;(f === 0 ? towers : backTowers).push([s * o, y, (f === 0 ? -1 : 1) * o, s * (f === 0 ? 1 : -1) > 0 ? Math.PI : 0, k])
     }
   }
   // 御道起点的双阙，与各级台面上夹御道的小阙
@@ -84,18 +84,26 @@ export function buildScatter(kit: LitMaterial, cloth: LitMaterial, beast: Sculpt
   }
   for (let i = 4; i < TIERS - 1; i++) for (let k = -14; k <= 14; k++) { const u = k * 12; if (Math.abs(u) < RE[i] - 2 && Math.abs(u) > 20) { const [x, z] = onFace(0, u, RE[i] + 2); chis.push([x, TY[i + 1] - 0.9, z, YAW[0], 1.5]) } }
   // 塔腰火盆，位置与着色器里的照明一致
+  const fire = (x: number, y: number, z: number, s: number) => { bowls.push([x, y, z, (bowls.length * 1.3) % 6, s]); bowlFire.push([[x, y + 2.03 * s, z], 1.6 * s]) }
   for (const f of [0, 1, 2, 3] as Face[]) for (let i = 0; i < TIERS; i++) {
     if (f === 2 && i < 4) continue
     const n = Math.floor(RE[i] / PIER), lim = f === 0 ? (CHOIR.tiers.includes(i) ? 48 : 22) : 12
-    for (let k = -n; k <= n; k++) { const u = k * PIER; if (Math.abs(u) < lim || Math.abs(u) > RE[i] - 7 || !wallFree(f, i, u, 0)) continue; const [x, z] = onFace(f, u, RF[i] + 2.6); bowls.push([x, TY[i], z, (k * 1.3) % 6, 1.3]); bowlFire.push([x, TY[i] + 2.66, z]) }
+    for (let k = -n; k <= n; k++) { const u = k * PIER; if (Math.abs(u) < lim || Math.abs(u) > RE[i] - 7 || !wallFree(f, i, u, 0)) continue; const [x, z] = onFace(f, u, RF[i] + 2.6); fire(x, TY[i], z, 1.3) }
+  }
+  // 垂带上的火盆：座石斜嵌进踏面
+  for (const s of [-1, 1]) {
+    for (const r of RAMP_FIRE) { const y = rampY(r) + RAMP.cheekRise * 0.7; fire(s * cx, r < RS[0] && RE.some((e, i) => r < e && r > (RS[i + 1] ?? 0)) ? y : y - 0.5, -r, 1) }
+    for (const i of CHOIR.tiers) for (const u of CHOIR_FIRE.u) fire(s * u, TY[i], -(RE[i] + TY[i + 1] - TY[i] + CHOIR_FIRE.out), 1.15)
+    for (let k = 0; k < PLAZA_FIRE.n; k++) fire(s * (PLAZA_FIRE.x0 + k * PLAZA_FIRE.pitch), PLINTH_Y, -PLAZA_FIRE.r, PLAZA_FIRE.s)
   }
   const bowl = new Geo(3000)
   bowl.mat = C.STONE; bowl.seed = 0.5; bowl.box(0, 0.15, 0, 1.1, 0.3, 1.1, 0, 0b100)
-  bowl.mat = C.BRONZE; bowl.lathe([[0.3, 0.3], [0.1, 0.5], [0.1, 1.25], [0.42, 1.55], [0.58, 1.95], [0.58, 2.02], [0.46, 1.95]], 9); bowl.mat = C.COAL; bowl.lathe([[0.48, 1.93], [0, 2.02]], 7)
+  bowl.mat = C.BRONZE; bowl.lathe([[0.3, 0.3], [0.1, 0.5], [0.1, 1.25], [0.42, 1.55], [0.58, 1.95], [0.58, 2.02], [0.46, 1.95]], 8); bowl.mat = C.COAL; bowl.lathe([[0.48, 1.93], [0, 2.02]], 7)
   return {
     fine: instances('banner-fine', bannerGeometry(9, 28, 8), cloth, fine),
     coarse: instances('banner-coarse', bannerGeometry(3, 10, 4), cloth, coarse),
     towers: instances('que', towerGeometry(), kit, towers),
+    backTowers: instances('que-back', towerGeometry(true), kit, backTowers),
     colossi: instances('colossus', colossusGeometry(), kit, colossi),
     beasts: instances('beast', beastGeometry(beast), kit, beasts),
     chis: instances('chi', chiGeometry(), kit, chis),

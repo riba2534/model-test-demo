@@ -18,6 +18,7 @@ export function ding(fine: boolean): BufferGeometry {
   const low: [number, number][] = []
   for (let i = 0; i <= 12; i++) { const y = Y0 + (BAND0 - Y0) * (1 - Math.cos((i / 12) * Math.PI / 2)); low.push([i ? belly(y) : 0, y]) }
   g.lathe(low, 60, { ao: i => 0.35 + 0.045 * i })
+  { const r = belly(BAND0); g.lathe([[r - 0.06, BAND0 - 0.07], [r + 0.035, BAND0 - 0.055], [r + 0.06, BAND0 - 0.015], [r + 0.05, BAND0 + 0.025], [r - 0.03, BAND0 + 0.035]], 96, { ao: () => 0.7 }) }
   // 纹带：几何位移与法线取同一张高度图，三个单元对应三足
   g.mat = C.MASK
   const nu = fine ? 420 : 108, nv = fine ? 84 : 14
@@ -29,7 +30,9 @@ export function ding(fine: boolean): BufferGeometry {
     }
     for (let j = 0; j < nv; j++) for (let i = 0; i < nu; i++) { const o = base + j * (nu + 1) + i; g.quad(o, o + 1, o + nu + 2, o + nu + 1) }
   }
-  row((u, v) => 0.01 + RELIEF * maskHeight(u, v))
+  // 位移取一格内的平均，陡壁才不会随网格起锯齿
+  const du = 1 / nu, dv = 0.3 / nv
+  row((u, v) => { let h = 0; for (const a of [-1, 0, 1]) for (const b of [-1, 0, 1]) h += maskHeight(u + a * du, Math.min(1, Math.max(0, v + b * dv))); return 0.01 + (RELIEF * h) / 9 })
   g.mat = C.BRONZE
   // 口沿、折唇与内壁
   const rb = belly(BAND1)

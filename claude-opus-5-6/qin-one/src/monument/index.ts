@@ -3,7 +3,7 @@ import { Box3, Frustum, Group, InstancedMesh, Matrix4, Mesh, type Camera, type O
 import { G } from '../render/shared.ts'
 import { buildBody } from './body.ts'
 import { DING_RIM, ding } from './ding.ts'
-import { buildFire, fireLights } from './fire.ts'
+import { buildFire, fireGlow, fireLights } from './fire.ts'
 import { Geo, type V3 } from './geo.ts'
 import { S } from './glsl.ts'
 import { animateInstruments, buildInstruments } from './instruments.ts'
@@ -51,7 +51,7 @@ export function buildMonument(): Monument {
   const tools = add(shadow(new Mesh(toolGeo.build(), kit)), 'instruments')
 
   const lots = buildScatter(kit, cloth, lion)
-  for (const m of [lots.fine, lots.coarse, lots.towers, lots.colossi, lots.beasts, lots.chis, lots.bowls]) add(m)
+  for (const m of [lots.fine, lots.coarse, lots.towers, lots.backTowers, lots.colossi, lots.beasts, lots.chis, lots.bowls]) add(m)
 
   // 四鼎按远近切换精细度
   const hi = add(new InstancedMesh(ding(true), kit, 4), 'ding-fine'), lo = add(new InstancedMesh(ding(false), kit, 4), 'ding-coarse')
@@ -60,17 +60,18 @@ export function buildMonument(): Monument {
   let split = -1
 
   const mouths: V3[] = TOP.dings.map(([x, z]) => [x, H + TOP.dingBase.rise + DING_RIM - 0.45, z])
-  const fires = buildFire(mouths, [...torches.map(p => [p, 1.5] as [V3, number]), ...lamps.map(p => [p, -0.2] as [V3, number]), ...lots.bowlFire.map(p => [p, 2.1] as [V3, number])])
+  const fires = buildFire(mouths, [...torches.map(p => [p, 1.5] as [V3, number]), ...lamps.map(p => [p, -0.2] as [V3, number]), ...lots.bowlFire])
   for (const m of fires) add(m)
   const nearOnly = [top, tools, lots.fine, lots.chis]
   body.group.traverse(o => { if ((o as Mesh).isMesh) cull(o as Mesh, 1) })
-  for (const m of [top, tools, group.getObjectByName('floor') as Mesh, lots.fine, lots.coarse, lots.towers, lots.colossi, lots.beasts, lots.chis, lots.bowls]) cull(m, 3)
+  for (const m of [top, tools, group.getObjectByName('floor') as Mesh, lots.fine, lots.coarse, lots.towers, lots.backTowers, lots.colossi, lots.beasts, lots.chis, lots.bowls]) cull(m, 3)
 
   return {
     group, heightAt, anchors: anchors(),
     update(time, _dt, state) {
       S.uCrack.value = state.crack; S.uFire.value = state.fire; S.uBrazier.value = state.torch
       animateInstruments(time)
+      fireGlow(state.torch)
       fireLights(time, mouths, torches, state.fire, state.torch)
       const cam = G.uCam.value, d = Math.hypot(cam.x, cam.y - H, cam.z)
       for (const o of nearOnly) o.visible = d < 1500
