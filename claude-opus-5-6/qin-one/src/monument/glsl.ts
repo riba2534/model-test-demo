@@ -69,6 +69,22 @@ vec3 brazierLight(vec3 R, vec3 N){
 }
 `
 
+/** 火光在铜面上的高光。火焰当作竖直的发光线段，取离反射线最近的一点再按 GGX 求值；只列近处看得到铜器的几处火 */
+export const FLAME_SPEC = /* glsl */ `
+vec3 flameSpec(vec3 a, float h, float w, vec3 P, vec3 N, vec3 V, vec3 F0, float rough, float seed){
+  vec3 L=a-P, R=reflect(-V,N); float l=R.y*h; L.y+=h*clamp((dot(R,L)*l-L.y*h)/(h*h-l*l+1e-4),0.,1.); vec3 c=dot(L,R)*R-L; L+=c*min(w/max(length(c),1e-3),1.); float d2=dot(L,L); L/=sqrt(d2);
+  float nl=dot(N,L); if(nl<=0.) return vec3(0); float nv=max(dot(N,V),.03), al=max(rough*rough,.03), k=al*.5+.01; vec3 H=normalize(L+V); vec3 F=F0+(1.-F0)*pow(1.-max(dot(V,H),0.),5.);
+  float fl=.82+.18*sin(uTime*8.+seed*3.1)*sin(uTime*5.1+seed); return F*(ggx(max(dot(N,H),0.),al)*nl/(nl*(1.-k)+k)/(nv*(1.-k)+k)*.25*nl*fl/(d2+3.)); }
+vec3 brazierSpec(vec3 R, vec3 N, vec3 V, vec3 F0, float rough){
+  vec3 s=vec3(0);
+  if(R.y>299.){ if(max(abs(R.x),abs(R.z))>38.) return s;
+    ${TOP.sconces.map(([x, z], i) => `s+=flameSpec(vec3(${f1(x)},302.1,${f1(z)}),1.1,.22,R,N,V,F0,rough,${f1(i * 3)})*1.5;`).join(' ')} ${TOP.lampTrees.map(([x, z], i) => `s+=flameSpec(vec3(${f1(x)},301.9,${f1(z)}),.8,.35,R,N,V,F0,rough,${f1(9 + i * 3)})*.55;`).join(' ')} }
+  else if(R.z<-362.&&R.y<34.){ float au=abs(R.x), k0=clamp(floor((au-${PLAZA_FIRE.x0}.)/${PLAZA_FIRE.pitch}.),0.,${PLAZA_FIRE.n - 2}.);
+    for(int j=0;j<2;j++) s+=flameSpec(vec3(sign(R.x)*(${PLAZA_FIRE.x0}.+(k0+float(j))*${PLAZA_FIRE.pitch}.),${(PLINTH_Y + 4.2).toFixed(1)},-${PLAZA_FIRE.r}),3.,.7,R,N,V,F0,rough,k0+float(j)*7.)*6.; }
+  return vec3(1.,.40,.12)*s*uBrazier*220.*(1.-uCrack);
+}
+`
+
 /** 沿日光方向与九层台体求交：级联阴影之外的塔身自影 */
 export const MACRO_SHADOW = /* glsl */ `
 float macroShadow(vec3 R, vec3 N, vec3 L){
