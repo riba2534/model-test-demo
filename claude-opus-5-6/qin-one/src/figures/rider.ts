@@ -235,6 +235,7 @@ function far(): Raw {
   // 骑手
   const S = SEAT[1], c = [put([0.19, 0.86 + S, 0.14], [0.6, 0, 0.8], Bone.TORSO, Mat.ARMOR), put([0.19, 0.86 + S, -0.16], [0.6, 0, -0.8], Bone.TORSO, Mat.ARMOR), put([-0.19, 0.86 + S, -0.16], [-0.6, 0, -0.8], Bone.TORSO, Mat.ARMOR), put([-0.19, 0.86 + S, 0.14], [-0.6, 0, 0.8], Bone.TORSO, Mat.ARMOR)], n = [put([0.2, 1.42 + S, 0], [0.7, 0.7, 0.2], Bone.TORSO, Mat.ARMOR), put([-0.2, 1.42 + S, 0], [-0.7, 0.7, 0.2], Bone.TORSO, Mat.ARMOR)] as const
   r.idx.push(c[0]!, c[1]!, n[0], c[2]!, c[3]!, n[1], c[3]!, c[0]!, n[0], c[3]!, n[0], n[1], c[1]!, c[2]!, n[1], c[1]!, n[1], n[0])
+  r.idx.push(n[0], n[1], put([0, 1.56 + S, 0.01], [0, 0.6, 0.8], Bone.TORSO, Mat.ARMOR))
   farHead(r, put, (a, apex) => a.forEach((v, k) => r.idx.push(v, a[(k + 1) % 4]!, apex)), S, Mat.LEATHER, [0, 1.8, -0.02], SEAT[2])
   const side = [
     shard([[0.24, 0.92 + S, 0.05], [0.33, 0.68 + S, 0.36], [0.3, 0.2 + S, 0.18]], Bone.SHIN_L, Mat.ROBE, [1, 0.1, 0.3]),

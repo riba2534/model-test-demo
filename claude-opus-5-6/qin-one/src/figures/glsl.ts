@@ -203,6 +203,15 @@ void poseFigure(inout vec3 p, inout vec3 n, uvec4 rig, vec4 paint, Pose q){
     } else {
       if(wFlag>0.) twist(p,n,AL_H,AL_P,up*wFlag); twist(p,n,AL_E,AL_F,lo*wFore); twist(p,n,AL_S,AL_U,up*wArm); flex(p,n,AL_S,swing*wArm); spread(p,n,AL_S,sway*wArm);
     }
+    #if FIGURE_KIND == 1 || FIGURE_KIND == 3
+    // 宽袖的垂幅始终向下：抬臂时沿前臂滑向肘
+    if(rig.w==2u&&wFore>0.&&up>0.){
+      vec3 S=side<0.?AR_S:AL_S,E=side<0.?AR_E:AL_E,H=side<0.?AR_H:AL_H,f=normalize(H-E),a=E+f*clamp(dot(rest-E,f),0.,length(H-E)),o=a,m0=vec3(0.,1.,0.);
+      if(side<0.){ twist(a,m0,E,AR_F,lo*wFore); twist(a,m0,S,AR_U,up*wArm); } else { twist(a,m0,E,AL_F,lo*wFore); twist(a,m0,S,AL_U,up*wArm); }
+      float l=length(rest-o), k=smoothstep(.075,.15,l)*up; vec3 u=(p-a)/max(l,1e-4), v=normalize(vec3(0.,-1.,0.)+u*.18), w=u+v;
+      p=mix(p,a+v*l,k); n=normalize(mix(n,n-w*(dot(n,w)/max(1.+dot(u,v),.02))+2.*dot(n,u)*v,k));
+    }
+    #endif
     #else
     #if FIGURE_LOD >= 2
     wArm=step(.5,wArm); wFore=step(.5,wFore); wFlag=step(.5,wFlag);
@@ -221,6 +230,10 @@ void poseFigure(inout vec3 p, inout vec3 n, uvec4 rig, vec4 paint, Pose q){
     p.y+=.022*smoothstep(.3,1.,raise)*wArm;
     #endif
   }
+  #if FIGURE_KIND == 3 && FIGURE_LOD < 2
+  // 旒随头摆动
+  if(rig.x==2u&&abs(rest.z)>.16&&rest.y<1.855) { float k=1.855-rest.y; p.z+=k*(.1*sin(uTime*1.9+rest.x*14.)+.25*q.headPitch)*.6; p.x+=k*.07*sin(uTime*1.4+rest.x*9.); }
+  #endif
   // 头颈
   float wHead=boneWeight(rig,2u,2u);
   if(wHead>0.){
@@ -315,18 +328,49 @@ float plate(vec3 r, float arm, out vec2 id, out float edge, out float pin, out f
 const float HEAD_Y=1.66;
 /** 眉的浓淡 */
 float brow(vec3 r){
-  float x=abs(r.x), y=r.y-HEAD_Y, s=(x-.0125)/.0385; if(r.z<.045||y<.009||y>.04) return 0.;
+  float x=abs(r.x), y=r.y-HEAD_Y, s=(x-.0125)/.0385; if(r.z<.045||y<.009||y>.044) return 0.;
+  #if FIGURE_KIND == 3
+  float c=.0168+.0165*clamp(s,0.,1.)-.012*s*s*s, w=mix(.0052,.0022,clamp(s,0.,1.)); // 剑眉
+  #else
   float c=.0192+.0098*sin(clamp(s,0.,1.)*2.3)-.0035*s, w=mix(.0042,.0016,clamp(s,0.,1.));
+  #endif
   return smoothstep(w*1.35,w*.45,abs(y-c))*smoothstep(-.09,.1,s)*smoothstep(1.12,.8,s);
 }
 float strands(vec3 r, out float tone){
   vec3 c=vec3(-.03,HEAD_Y+.125,-.018), d=r-c; float a,l;
-  if(r.y<HEAD_Y-.02&&r.z>.05){ a=r.y*900.+r.x*200.; l=r.x*30.; }
+  if(r.y<HEAD_Y-.078){ a=r.x*1100.+r.z*700.; l=r.y*22.; }
+  else if(r.y<HEAD_Y-.02&&r.z>.05){ a=r.y*900.+r.x*200.; l=r.x*30.; }
   else if(length(d*vec3(1.,.7,1.))<.034){ a=atan(d.x,d.z)*14.+d.y*620.; l=d.y*40.; }
   else { float z=length(d.xz)+.0001; a=atan(d.x,d.z)*46.; l=z*9.+d.y*9.; }
   float n1=vnoise(vec2(a,l)), n2=vnoise(vec2(a*2.7+9.,l*1.6)); tone=n1*.6+n2*.4;
   return .0011*n1+.0006*n2;
 }
+#if FIGURE_KIND == 3
+/** 章纹：q 在 [-1,1] 的方格内，k 为纹样序号，返回金线遮罩 */
+float line2(float d, float w){ float a=fwidth(d)+1e-4; return smoothstep(w+a,w-a*.2,abs(d)); }
+float motif(vec2 q, float k){
+  float r=length(q), a=atan(q.y,q.x);
+  if(k<.5) return max(line2(r-.55,.07),max(line2(r-.2,.1),line2(sin(a*6.),.35)*step(.62,r)*step(r,.88)));       // 日
+  if(k<1.5) return max(line2(r-.6,.07),line2(length(q-vec2(.28,.1))-.48,.06)*step(r,.6));                       // 月
+  if(k<2.5) return line2(q.y+.5-1.1*abs(fract(q.x*1.5+.5)-.5)*1.6,.09)*step(abs(q.x),.85)+line2(q.y+.72,.05)*step(abs(q.x),.85); // 山
+  if(k<3.5) return max(line2(r-.5-.2*sin(a*2.+r*5.),.08),line2(r-.18,.08));                                      // 龙，盘曲
+  if(k<4.5){ vec2 c=fract(q*2.2)-.5; return line2(length(c)-.22,.08)*step(r,.95); }                              // 粉米
+  if(k<5.5) return line2(q.x-.32*sin(q.y*5.),.1)*step(abs(q.y),.85)+line2(q.x+.32*sin(q.y*5.),.1)*step(abs(q.y),.85); // 藻
+  if(k<6.5) return max(line2(abs(q.x)-.3-.25*abs(q.y),.08)*step(abs(q.y),.7),line2(abs(q.y)-.7,.07)*step(abs(q.x),.48)); // 黼
+  vec2 b=vec2(abs(q.x),q.y); return max(line2(b.x-.18,.07)*step(abs(q.y),.75),max(line2(abs(b.y)-.68,.07),line2(abs(b.y)-.26,.07))*step(.18,b.x)*step(b.x,.72)); // 黻
+}
+/** 衣与裳的章纹布置 */
+float brocade(vec3 r, vec3 n, float skirt){
+  float f=n.z>0.?1.:-1.;
+  if(skirt<.5){
+    float m=0.; vec2 s=vec2(abs(r.x)-.135,r.y-1.36); if(abs(s.x)<.055&&abs(s.y)<.055) return motif(s/.055,r.x>0.?0.:1.);
+    vec2 g=vec2(atan(r.x,r.z*1.15)*2.7+.5*floor(r.y/.105),r.y/.105); if(abs(r.x)>.24&&r.y>.7) g=vec2(r.z/.1+.5*floor(r.y/.1),r.y/.1); vec2 c=fract(g)-.5; float id=mod(floor(g.x)+floor(g.y)*2.,3.);
+    return motif(c*2.6,id<.5?3.:id<1.5?2.:3.)*step(max(abs(c.x),abs(c.y)),.4);
+  }
+  vec2 g=vec2(atan(r.x,r.z)*5.1,r.y/.088); g.x+=.5*floor(g.y); vec2 c=fract(g)-.5; return motif(c*2.5,4.+mod(floor(g.y)+floor(g.x),4.))*step(max(abs(c.x),abs(c.y)),.42);
+}
+float meander(vec2 q){ vec2 c=fract(q)-.5; float r=max(abs(c.x),abs(c.y)); return max(line2(r-.42,.05),line2(r-.2,.05)*step(-.1,c.x+c.y)); }
+#endif
 float cloth(vec3 r){ return .0032*vnoise3(r*vec3(17.,7.,17.))+.0012*vnoise3(r*vec3(43.,21.,43.)+5.); }
 
 void figureSurface(int mat, vec3 rest, vec3 restN, vec4 paint, FigureTint t, float detail, inout Surf s){
@@ -372,7 +416,12 @@ void figureSurface(int mat, vec3 rest, vec3 restN, vec4 paint, FigureTint t, flo
         c*=.62+.38*smoothstep(0.,.16,1.-w0)+.12*vnoise3(rest*30.); }
       c=mix(c,vec3(.26,.185,.11),(.5*smoothstep(.75,.05,at.y)+.06)*smoothstep(.35,.8,grime)*t.wear);
     } else c=mix(c,vec3(.3,.215,.13),.28*smoothstep(.75,.05,at.y)*t.wear);
-    s.albedo=c; s.rough=.9; s.trans=.08;
+    s.rough=.9; s.trans=.08;
+    #if FIGURE_KIND == 3 && FIGURE_LOD < 2
+    if(mat==2&&near){ s.rough=.62; float g=paint.w>.5?(paint.y>.5?0.:meander(vec2(atan(rest.x,rest.z)*26.+rest.z*28.,(rest.y+abs(rest.x)*.6)*62.))):brocade(rest,restN,0.);
+      if(paint.w>.5&&paint.y<.5) c=vec3(.085,.012,.01); g*=.55+.45*finer(vec2((rest.x+rest.y)*420.))*(.5+.5*sin((rest.x+rest.y)*2600.)); c=mix(c,vec3(.34,.2,.062),g*.8); s.metal=g*.5; s.rough=mix(s.rough,.46,g); }
+    #endif
+    s.albedo=c;
   } else if(mat==3){ // 髹漆札甲
     vec3 c=t.armor;
     if(near){
@@ -395,7 +444,11 @@ void figureSurface(int mat, vec3 rest, vec3 restN, vec4 paint, FigureTint t, flo
     c=mix(c,vec3(.3,.215,.13),t.wear*smoothstep(.2,.0,at.y)*(.35+.6*grime)); s.albedo=c;
   } else if(mat==6||mat==19){ // 青铜、钢
     vec3 c=mat==6?vec3(.62,.41,.17):vec3(.56,.56,.55); float pat=0.; s.rough=.34;
-    if(near){ pat=smoothstep(.5,.78,vnoise3(rest*75.)*.65+vnoise3(rest*210.)*.35+(1.-ao)*.35); s.rough=.3+.22*vnoise3(rest*130.); }
+    #if FIGURE_KIND == 3
+    if(paint.y>.5){ // 剑身：青白带菱形暗纹
+      vec2 q=abs(fract(vec2(paint.z*44.+.5,paint.z*44.))-.5); c=vec3(.5,.47,.38)*(.82+.18*smoothstep(.05,.12,abs(q.x-.25))); s.metal=1.; s.rough=.26+.12*(near?vnoise3(rest*160.):.5); s.albedo=c; s.N=N; return; }
+    #endif
+    if(near){ pat=smoothstep(.5,.78,vnoise3(rest*75.)*.65+vnoise3(rest*210.)*.35+(1.-ao)*.35)*(FIGURE_KIND==3?.25:1.); s.rough=.3+.22*vnoise3(rest*130.); }
     s.metal=1.-pat*.85; s.albedo=mix(c,mat==6?vec3(.095,.2,.155):vec3(.12,.07,.045),pat*.8); s.rough=mix(s.rough,.8,pat);
   } else if(mat==7){ vec3 c=vec3(.17,.09,.042); if(near) c*=.65+.7*vnoise(vec2(rest.x*700.+rest.z*500.,rest.y*18.)); s.albedo=c; s.rough=.55; }
   else if(mat==8||mat==9){ // 旗：丝绸
@@ -422,9 +475,16 @@ void figureSurface(int mat, vec3 rest, vec3 restN, vec4 paint, FigureTint t, flo
     }
     c=mix(c,vec3(.27,.195,.12),t.wear*smoothstep(.7,.0,rest.y)*(.2+.6*grime)); s.albedo=c;
   }
-  else if(mat==14){ s.albedo=t.trouser; s.rough=.42; s.trans=.2; }
+  else if(mat==14){ // 丝帛
+    vec3 c=t.trouser; s.rough=.5; s.trans=.15;
+    if(near){ float h0=cloth(rest); N=relief(N,(cloth(rest+rx)-h0)*detail,(cloth(rest+ry)-h0)*detail); c*=.86+.28*vnoise3(rest*60.);
+      #if FIGURE_KIND == 3
+      float g=paint.w>.5?meander(vec2(rest.x*36.,rest.y*36.)):brocade(rest,restN,1.); c=mix(c,vec3(.34,.2,.062),g*.75); s.metal=g*.45; s.rough=mix(.5,.44,g);
+      #endif
+    }
+    s.albedo=c; }
   else if(mat==16){ s.albedo=vec3(.55,.52,.47); s.rough=.6; }
-  else if(mat==17){ s.albedo=vec3(.42,.5,.4); s.rough=.18; s.trans=.5; }
+  else if(mat==17){ vec3 c=mix(vec3(.4,.5,.38),vec3(.62,.6,.5),paint.y); if(near) c*=.8+.4*vnoise3(rest*70.); s.albedo=c; s.rough=.16; s.trans=.45; }
   else if(mat==18&&paint.y>.5){ s.albedo=vec3(.012,.006,.004); s.rough=.08; s.ao=.5+.5*ao; }
   else if(mat==18){ // 眼
     vec3 g=normalize(restN+vec3(0.,.02,0.)); float r=length(g.xy), fr=step(0.,g.z);

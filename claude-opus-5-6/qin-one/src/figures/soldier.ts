@@ -195,14 +195,15 @@ export function cloth(nu: number, nv: number, mat: number, bone: number, at: { x
   return r
 }
 
-export function smallFlags(): RawPart {
+/** 双手旗；o 缺省为步卒的小旗 */
+export function handFlags(o: { x: number; z: number; y0: number; y1: number; h: number; r?: number; nu?: number; nv?: number } = POLE): RawPart {
   return {
     name: 'flags', raw: lod => {
-      const n = [6, 4, 3, 0][lod]!, { x, z, y0, y1 } = POLE, seg = 1
-      const pole = rod([x, y0, z], [x, y1, z], () => [0.0078, 0.0085, 0.0095, 0.012][lod]!, n, seg, [Bone.FLAG_L, Bone.FLAG_L, 0], Mat.WOOD, lod === 0)
-      const tip = lod === 0 ? rod([x, y1 - 0.004, z], [x, y1 + 0.05, z], t => [0.0105, 0.012, 0.0035][Math.round(t * 2)]!, 7, 2, [Bone.FLAG_L, Bone.FLAG_L, 0], Mat.BRONZE, true) : null
-      const [nu, nv] = [[11, 7], [6, 4], [3, 1]][lod]!
-      return mirrored(join([pole, tip, cloth(nu!, nv!, Mat.FLAG_L, Bone.FLAG_L, POLE)]))
+      const n = [6, 4, 3, 0][lod]!, { x, z, y0, y1 } = o, seg = 1, k = o.r ?? 1
+      const pole = rod([x, y0, z], [x, y1, z], () => [0.0078, 0.0085, 0.0095, 0.012][lod]! * k, n, seg, [Bone.FLAG_L, Bone.FLAG_L, 0], Mat.WOOD, lod === 0)
+      const tip = lod === 0 ? rod([x, y1 - 0.004, z], [x, y1 + 0.05 * k, z], t => [0.0105, 0.012, 0.0035][Math.round(t * 2)]! * k, 7, 2, [Bone.FLAG_L, Bone.FLAG_L, 0], Mat.BRONZE, true) : null
+      const [nu, nv] = lod === 0 ? [o.nu ?? 11, o.nv ?? 7] : [[6, 4], [3, 1]][lod - 1]!
+      return mirrored(join([pole, tip, cloth(nu!, nv!, Mat.FLAG_L, Bone.FLAG_L, o)]))
     },
   }
 }
@@ -302,5 +303,5 @@ export function farSoldier(): Raw {
 }
 
 export function soldier(): FigureDef {
-  return { kind: 'soldier', lods: 4, parts: [...headParts(FACE), plainHead(), ...hairParts(), ...bodyParts(), ...fistParts()], raws: [smallFlags()], far: farSoldier, radius: 1.5 }
+  return { kind: 'soldier', lods: 4, parts: [...headParts(FACE), plainHead(), ...hairParts(), ...bodyParts(), ...fistParts()], raws: [handFlags()], far: farSoldier, radius: 1.5 }
 }

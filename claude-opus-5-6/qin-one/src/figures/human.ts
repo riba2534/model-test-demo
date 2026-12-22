@@ -1,6 +1,6 @@
 /** 人体公用部件：头脸、发、手。头部坐标以两眼连线中点高度为原点，+z 朝前，+x 为人物左侧 */
 import type { BoneFn, Part } from './part.ts'
-import { ball, cap, Clay, clamp, ell, fn, lerp, ring, smooth, type V3 } from './sdf.ts'
+import { ball, cap, Clay, clamp, ell, fn, lerp, ring, smooth, tube, type Box, type F3, type V3 } from './sdf.ts'
 import { Bone, Mat } from './types.ts'
 
 export interface Face {
@@ -16,8 +16,9 @@ export interface Face {
   chin: number
   /** 法令纹、眼袋与额纹 */ age: number
   /** 胡茬 */ stubble: number
+  /** 双下巴 */ fat: number
 }
-export const FACE: Face = { jaw: 0.95, cheek: 0.98, bone: 1, brow: 1, noseL: 1, noseW: 1, noseH: 1, hook: 0, lip: 1, eye: 1, slant: 5, deep: 1, chin: 1, age: 0.35, stubble: 0.25 }
+export const FACE: Face = { jaw: 0.95, cheek: 0.98, bone: 1, brow: 1, noseL: 1, noseW: 1, noseH: 1, hook: 0, lip: 1, eye: 1, slant: 5, deep: 1, chin: 1, age: 0.35, stubble: 0.25, fat: 0 }
 
 export const EYE: V3 = [0.0312, 0, 0.0672]
 const EYE_R = 0.0123
@@ -81,6 +82,7 @@ export function skull(f: Face, neck = 1, open = true): Clay {
   c.add(ell([0.0765, -0.0285, -0.0055], [0.005, 0.0085, 0.0075]), 0.006, true)
   c.sub(ell([0.0838, -0.004, -0.0095], [0.0062, 0.0105, 0.0078], [-12, -22, 6]), 0.004, true)
   c.add(cap([0.0765, -0.004, 0.0035], [0.0775, -0.0115, 0.002], 0.0032), 0.004, true)
+  if (f.fat) c.add(ell([0, -0.118, 0.028], [0.046, 0.022 * f.fat, 0.04], [22, 0, 0]), 0.03).add(ell([0.046, -0.058, 0.034], [0.02, 0.026, 0.026]), 0.04, true)
   // 颈与胸锁乳突肌
   c.add(cap([0, -0.075, -0.016], [0, -0.225, -0.028], 0.0505 * neck, 0.056 * neck), 0.024)
   c.add(cap([0.054, -0.045, -0.026], [0.013, -0.215, 0.026], 0.0095, 0.0085), 0.026, true)
@@ -146,13 +148,14 @@ export function scalp(line: (t: number) => number, thick = 0.0065): Clay {
     .shape((x, y, z, d) => { const t = Math.atan2(Math.abs(x), z + 0.005), e = (line(t) - y) * 0.75, k = 0.004; d += (thick - 0.0012) * smooth(0.022, -0.002, -e); const h = k - Math.abs(d - e); return Math.max(d, e) + (h > 0 ? h * h / (4 * k) : 0) })
 }
 
-/** 握杆的左拳：杆轴为局部 y，手背朝 +x，指尖绕前侧回到掌心，腕在后上方 */
-export function fist(open = 0): Clay {
-  const c = new Clay(), g = open * 0.006
+/** 握杆的左拳：杆轴为局部 y，手背朝 +x，指尖绕前侧回到掌心，腕在后上方。open 松开手指，point 伸直食指 */
+export function fist(open = 0, point = 0): Clay {
+  const c = new Clay(), g = open * 0.012
   c.add(ell([0.0185, 0.001, -0.018], [0.0135, 0.0365, 0.031], [0, -10, 0]))
   c.add(cap([0.012, 0.026, -0.04], [0.012, -0.018, -0.036], 0.0145, 0.0135), 0.012)
   for (let i = 0; i < 4; i++) {
     const y = [0.0275, 0.0092, -0.0092, -0.0268][i]!, r = [0.0094, 0.0097, 0.0093, 0.0082][i]!, w = [0, 0.0012, 0.0006, -0.0016][i]!
+    if (point && i === 0) { c.add(tube([[0.0215, y, 0.006], [0.0185, y + 0.001, 0.045], [0.0165, y - 0.001, 0.07], [0.014, y - 0.004, 0.09]], [r, r * 0.93, r * 0.88, r * 0.78]), 0.003); continue }
     c.add(cap([0.0225, y, 0.0055 + w], [0.0135 + g, y - 0.0006, 0.0225 + w + g], r, r * 0.95), 0.0035)
     c.add(cap([0.0135 + g, y - 0.0006, 0.0225 + w + g], [-0.0105, y - 0.0014, 0.0215 + w + g], r * 0.95, r * 0.9), 0.0025)
     c.add(cap([-0.0105, y - 0.0014, 0.0215 + w + g], [-0.0195, y - 0.002, 0.0035 + g], r * 0.9, r * 0.8), 0.0025)
@@ -164,8 +167,17 @@ export function fist(open = 0): Clay {
   return c
 }
 
+/** 把局部 z（指向）、y（拇指侧）转到给定方向，side < 0 时为右手 */
+export function posed(p: { f: F3; box: Box }, fwd: V3, up: V3, side: 1 | -1): { f: F3; box: Box } {
+  const z = unit(fwd), d = up[0] * z[0] + up[1] * z[1] + up[2] * z[2], y = unit([up[0] - z[0] * d, up[1] - z[1] * d, up[2] - z[2] * d])
+  const x: V3 = [(y[1] * z[2] - y[2] * z[1]) * side, (y[2] * z[0] - y[0] * z[2]) * side, (y[0] * z[1] - y[1] * z[0]) * side], R = Math.max(...p.box.map(Math.abs)) * 1.45
+  return { f: (a, b, c) => p.f(a * x[0] + b * x[1] + c * x[2], a * y[0] + b * y[1] + c * y[2], a * z[0] + b * z[1] + c * z[2]), box: [-R, -R, -R, R, R, R] }
+}
+
 /** 一般姿势的手臂：肩 S、肘 E、拳心 H（左侧）。骨骼权重按到肘平分面的距离过渡 */
-export interface ArmSpec { S: V3; E: V3; H: V3; r?: [number, number, number]; tris?: number[]; mat?: number; flare?: number; fold?: number; rigid?: boolean; trim?: number }
+export interface ArmSpec { S: V3; E: V3; H: V3; r?: [number, number, number]; tris?: number[]; mat?: number; flare?: number; fold?: number; rigid?: boolean; trim?: number; cuff?: number
+  /** 手的朝向与松紧；prop 为手中物的骨骼 */
+  hand?: { fwd: V3; up: V3; open?: number; point?: number }; prop?: number }
 export const sub3 = (a: V3, b: V3): V3 => [a[0] - b[0], a[1] - b[1], a[2] - b[2]]
 export const mix3 = (a: V3, b: V3, t: number): V3 => [lerp(a[0], b[0], t), lerp(a[1], b[1], t), lerp(a[2], b[2], t)]
 export const unit = (a: V3): V3 => { const l = Math.hypot(...a) || 1; return [a[0] / l, a[1] / l, a[2] / l] }
@@ -179,7 +191,7 @@ export function limbBone(S: V3, E: V3, H: V3, root: number, up: number, lo: numb
 }
 /** 袖：可带宽袖口 */
 export function sleeveOf(a: ArmSpec): { clay: Clay; cuff: V3 } {
-  const [r0, r1, r2] = a.r ?? [0.066, 0.057, 0.05], u = unit(sub3(a.H, a.E)), l = Math.hypot(...sub3(a.H, a.E)), w: V3 = [a.E[0] + u[0] * (l - 0.075), a.E[1] + u[1] * (l - 0.075), a.E[2] + u[2] * (l - 0.075)]
+  const [r0, r1, r2] = a.r ?? [0.066, 0.057, 0.05], u = unit(sub3(a.H, a.E)), l = Math.hypot(...sub3(a.H, a.E)), q0 = a.cuff ?? 0.075, w: V3 = [a.E[0] + u[0] * (l - q0), a.E[1] + u[1] * (l - q0), a.E[2] + u[2] * (l - q0)]
   const sx = Math.sign(a.S[0]) || 1, c = new Clay().add(cap(a.S, a.E, r0, r1)).add(cap([a.S[0] - sx * 0.085, a.S[1] + 0.03, a.S[2] - 0.006], [a.S[0] - sx * 0.02, a.S[1] + 0.004, a.S[2]], r0 * 0.66, r0 * 0.88), 0.05).add(cap(a.E, w, r1, r2), 0.035), k = a.fold ?? 1
   c.shape((x, y, z, d) => {
     const e = Math.exp(-((x - a.E[0]) ** 2 + (y - a.E[1]) ** 2 + (z - a.E[2]) ** 2) / 0.0064), q = (x - a.E[0]) * u[0] + (y - a.E[1]) * u[1] + (z - a.E[2]) * u[2]
@@ -194,10 +206,11 @@ export function armParts(a: ArmSpec, root: number, up: number, lo: number, o: { 
   const t = a.tris ?? [245, 48, 12]
   const list: Part[] = [{ name: 'sleeve' + n, mat: a.mat ?? Mat.ROBE, f: clay.build(), box: clay.box, h: 0.008, tris: t, bone, pair, paint: (x, y, z, p) => { p[2] = a.trim === 0 ? 0 : 0.5 + ((x - cuff[0]) * u[0] + (y - cuff[1]) * u[1] + (z - cuff[2]) * u[2] + (a.trim ?? 0.018)) * 6 } }]
   if (o.hand !== false) {
-    const s = Math.sign(a.H[0]) || 1, fi = fist(), lone: BoneFn = (_x, _y, _z, r) => { r[0] = a.rigid ? root : lo; r[1] = r[0]; r[2] = 0 }
+    const s = Math.sign(a.H[0]) || 1, fi = fist(a.hand?.open, a.hand?.point), lone: BoneFn = (_x, _y, _z, r) => { r[0] = a.rigid ? root : lo; r[1] = r[0]; r[2] = 0 }
+    const held: BoneFn = a.prop === undefined ? lone : (_x, _y, _z, r) => { r[0] = lo; r[1] = a.prop!; r[2] = 0.7 }
     const wr = new Clay().add(cap([cuff[0] - u[0] * 0.05, cuff[1] - u[1] * 0.05, cuff[2] - u[2] * 0.05], mix3(cuff, a.H, 0.75), 0.0265, 0.024))
-    const f = fi.build(), b = fi.box
-    list.push({ name: 'fist' + n, mat: Mat.SKIN, f: s < 0 && !pair ? (x, y, z) => f(-x, y, z) : f, box: s < 0 && !pair ? [-b[3], b[1], b[2], -b[0], b[4], b[5]] : b, h: 0.0034, tris: [230, 28, 0], at: a.H, bone: lone, pair, margin: 0.004, eps: 0.0014 })
+    const f = fi.build(), b = fi.box, ps = a.hand ? posed({ f, box: b }, a.hand.fwd, a.hand.up, s > 0 ? 1 : -1) : null
+    list.push({ name: 'fist' + n, mat: Mat.SKIN, f: ps ? ps.f : s < 0 && !pair ? (x, y, z) => f(-x, y, z) : f, box: ps ? ps.box : s < 0 && !pair ? [-b[3], b[1], b[2], -b[0], b[4], b[5]] : b, h: 0.0034, tris: [230, 28, 0], at: a.H, bone: held, pair, margin: 0.004, eps: 0.0014 })
     list.push({ name: 'wrist' + n, mat: Mat.SKIN, f: wr.build(), box: wr.box, h: 0.005, tris: [40, 8, 0], bone: lone, pair, margin: 0.006 })
   }
   return list
