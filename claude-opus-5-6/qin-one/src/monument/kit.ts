@@ -1,7 +1,7 @@
 /** 陈设材质：青铜、黄铜、漆木、皮鼓、丝绸等共用一个材质，以顶点里的编号区分 */
 import { DoubleSide, FrontSide, Matrix4 } from 'three'
 import { BUMP, surfaceMaterial, type LitMaterial } from '../render/lit.ts'
-import { BUMP2, CRACK, S } from './glsl.ts'
+import { BUMP2, CRACK, S, TOWER_LIGHT } from './glsl.ts'
 
 /** 陈设材质编号 */
 export const C = {
@@ -49,7 +49,7 @@ float PX; float fil(float l){ return 1.-smoothstep(.16,.5,PX/l); }
 void patina(inout Surf s, vec3 R, float ao, float sd, float soot){
   float n=fbm3(R*1.7+sd*20.), n2=vnoise3(R*9.+sd*7.), n3=vnoise3(R*41.);
   float g=smoothstep(.36,.66,n*.75+(1.-ao)*.55+.16*(n2-.5)+.10*(1.-abs(s.N.y))); g*=smoothstep(.2,.6,n2+.35);
-  vec3 metal=mix(vec3(.150,.096,.046),vec3(.355,.232,.104),smoothstep(.3,.9,ao*.7+.45*n2)); vec3 green=mix(vec3(.055,.115,.088),vec3(.135,.215,.165),n3*.6+.4*n2);
+  vec3 metal=mix(vec3(.105,.066,.036),vec3(.285,.180,.086),smoothstep(.3,.9,ao*.7+.45*n2)); vec3 green=mix(vec3(.055,.115,.088),vec3(.135,.215,.165),n3*.6+.4*n2);
   metal*=.82+.36*n3*fil(.05)+.18*(1.-fil(.05));
   s.albedo=mix(metal,green,g*.82); s.metal=mix(1.,.10,g); s.rough=mix(.36+.22*n2,.86,g);
   float k=clamp(soot,0.,1.)*(.55+.45*n); s.albedo*=mix(1.,.16,k); s.rough=mix(s.rough,.9,k); s.metal*=1.-.7*k;
@@ -62,8 +62,8 @@ void kit(inout Surf s, vec3 P){
   if(k==0||k==22){ float h=(vnoise3(R*23.)-.5)*.0016*fil(.05)+(vnoise3(R*5.)-.5)*.004*fil(.2); s.N=bump(N,P,h,1.); patina(s,R,ao,sd,k==22?.9:0.); if(k==22) s.emissive=vec3(1.,.28,.05)*uTorchGlow*.6*(1.-ao); }
   else if(k==1){ float h=texture(tMask,uv).r, hx=textureGrad(tMask,uv+dx,dx,dy).r, hy=textureGrad(tMask,uv+dy,dx,dy).r;
     s.N=bump2(N,P,hx-h,hy-h,vBump*fil(.09)); float cv=mix(.34,1.,smoothstep(.05,.75,h)); patina(s,R,ao*mix(1.,cv,fil(.4)),sd,smoothstep(.62,.95,uv.y)*.55+.25*vnoise3(R*1.3)); s.albedo*=mix(.7,mix(.42,1.2,h),fil(.3)); s.ao=ao*cv; s.rough=mix(s.rough,.32,smoothstep(.6,.95,h)*.6); }
-  else if(k==2||k==20){ float n=vnoise3(R*3.+sd*9.), n2=vnoise3(R*31.); s.albedo=mix(vec3(.62,.42,.17),vec3(.33,.215,.095),smoothstep(.45,.85,n+.25*(1.-ao))); s.metal=1.; s.rough=.20+.24*n+.08*n2;
-    if(k==20){ float a=uv.x*360.; float t1=1.-smoothstep(.0,.10,abs(fract(a+.5)-.5)-PX*3.), t10=1.-smoothstep(.0,.02,abs(fract(a/10.+.5)-.5)-PX*.3); float t=max(t1*.55*fil(.05),t10); s.albedo*=1.-.72*t; s.rough=mix(s.rough,.7,t); }
+  else if(k==2||k==20){ float n=vnoise3(R*3.+sd*9.), n2=vnoise3(R*31.); s.albedo=mix(vec3(.50,.335,.150),vec3(.25,.160,.076),smoothstep(.45,.85,n+.25*(1.-ao))); s.metal=1.; s.rough=.24+.26*n+.08*n2;
+    if(k==20){ float a=uv.x*360.; float t1=1.-smoothstep(.0,.05,abs(fract(a+.5)-.5)-PX*2.), t10=1.-smoothstep(.0,.02,abs(fract(a/10.+.5)-.5)-PX*.3); float t=max(t1*.55*fil(.05),t10); s.albedo*=1.-.6*t; s.rough=mix(s.rough,.7,t); }
     s.albedo*=.72+.28*ao; }
   else if(k==3){ float t=texture(tCloud,uv*.95).r; float line=smoothstep(.50,.74,t); float n=vnoise(uv*5.); vec3 blk=vec3(.0125,.0105,.0100); s.albedo=mix(blk,mix(vec3(.135,.013,.008),vec3(.20,.030,.012),n),line*(.72+.28*smoothstep(.25,.4,n))); s.rough=mix(.24,.40,line)+.14*vnoise(uv*2.3); float wear=smoothstep(.74,.9,vnoise(uv*3.1)+.25*(1.-ao)); s.albedo=mix(s.albedo,vec3(.075,.05,.035),wear*.6); s.rough+=wear*.3; }
   else if(k==4){ float n=vnoise(uv*4.+sd*7.); s.albedo=mix(vec3(.115,.012,.008),vec3(.175,.022,.012),n)*(.75+.25*ao); s.rough=.34+.2*n; float w=smoothstep(.76,.92,vnoise(uv*6.)); s.albedo=mix(s.albedo,vec3(.05,.03,.022),w*.7); }
@@ -88,6 +88,7 @@ void kit(inout Surf s, vec3 P){
   else if(k==19){ float n=fbm(uv*.7+sd*9.), n2=vnoise(uv*6.); s.albedo=mix(vec3(.30,.265,.205),vec3(.42,.385,.32),n)*(1.+(n2-.5)*.14); float dr=smoothstep(.55,.85,vnoise(vec2(uv.x*1.6,uv.y*.12))); s.albedo*=1.-.34*dr; float fall=smoothstep(.60,.64,n+.2*n2); s.albedo=mix(s.albedo,vec3(.21,.145,.092),fall); s.rough=.93; s.albedo*=.6+.4*ao; }
   else if(k==21){ banner(s,uv,sd); }
   s.rough=clamp(s.rough,.05,1.);
+  if(uBrazier>0.) s.emissive+=s.albedo*(1.-.35*s.metal)*s.ao*(brazierLight(P,s.N)+s.trans*brazierLight(P,-s.N));
 }
 `
 
@@ -99,7 +100,7 @@ void banner(inout Surf s, vec2 uv, float sd){
   vec3 red=vec3(.125,.012,.009); c=mix(c,red,edge); c=mix(c,vec3(.20,.125,.05),smoothstep(.02,.0,abs(ex-.17))*.8); c=mix(c,red*.55,(1.-edge)*t*.42*step(.2,ex));
   // 上下各一字
   for(int i=0;i<2;i++){ float y0=i==0?.735:.455; vec2 q=vec2(m.x*.5/.72+.5,(uv.y-y0)/.17+.5); if(q.x>0.&&q.x<1.&&q.y>0.&&q.y<1.){ float g=smoothstep(.35,.6,texture(tSeal,q).r); c=mix(c,vec3(.40,.31,.19),g*.92); } }
-  s.albedo=c*(.82+.36*weave*fil(.01)+.18*(1.-fil(.01))); s.rough=.66; s.trans=.55; s.ao=1.;
+  s.albedo=c*(.82+.36*weave*fil(.01)+.18*(1.-fil(.01))); s.rough=.72; s.trans=.32; s.ao=1.;
 }
 `
 
@@ -124,7 +125,7 @@ export function kitMaterial(cloth = false): LitMaterial {
       if(pt>0){ mat4 A=uPart[pt]; P=(A*vec4(position,1.)).xyz; N=normalize(mat3(A)*normal); }
       vR=position; vBump=.075;
       #endif`,
-    fragmentHead: 'uniform float uBrazier;\n#define uTorchGlow uBrazier\n' + BUMP + BUMP2 + KIT_GLSL.replace('void kit(', BANNER_GLSL + 'void kit('),
+    fragmentHead: TOWER_LIGHT + '#define uTorchGlow uBrazier\n' + BUMP + BUMP2 + KIT_GLSL.replace('void kit(', BANNER_GLSL + 'void kit('),
     surface: 'kit(s,P);',
   })
 }

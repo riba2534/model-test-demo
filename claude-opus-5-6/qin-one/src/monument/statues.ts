@@ -5,7 +5,7 @@ import { C } from './kit.ts'
 import { ball, blend, cone, mirror, sculpt, slabBox, smax, smin, type Sculpt } from './sdf.ts'
 
 /** 蹲踞的镇兽，面朝 +z，高约 1 */
-export function beast(cell = 0.056): Sculpt {
+export function beast(cell = 0.063): Sculpt {
   const half = blend(0.09,
     cone([0, 0.38, -0.12], [0, 0.6, 0.12], 0.2, 0.19), ball([0, 0.3, -0.2], [0.23, 0.27, 0.25]), ball([0, 0.58, 0.2], [0.17, 0.22, 0.15]),
     cone([0.13, 0.5, 0.2], [0.15, 0.06, 0.34], 0.09, 0.062), ball([0.15, 0.05, 0.4], [0.085, 0.06, 0.12]),
@@ -25,7 +25,7 @@ export function beast(cell = 0.056): Sculpt {
 }
 
 /** 螭首：台沿的排水兽头，朝 +z 伸出，长约 1 */
-export function chi(cell = 0.09): Sculpt {
+export function chi(cell = 0.115): Sculpt {
   const f = blend(0.06, cone([0, 0, -0.35], [0, 0.03, 0.25], 0.23, 0.22), ball([0, 0.08, 0.34], [0.23, 0.2, 0.24]), ball([0, 0.09, 0.62], [0.16, 0.1, 0.2]), cone([0, -0.1, 0.35], [0, -0.13, 0.66], 0.12, 0.075), cone([0.09, 0.22, 0.42], [0.19, 0.2, 0.3], 0.055, 0.05),
     cone([0.12, 0.24, 0.24], [0.2, 0.36, -0.06], 0.05, 0.025), cone([0.2, 0.02, 0.2], [0.29, 0.05, -0.05], 0.06, 0.02), cone([0.18, -0.12, 0.22], [0.26, -0.14, 0], 0.055, 0.02), ball([0.05, 0.19, 0.76], [0.05, 0.045, 0.05]))
   const mouth = slabBox([0, -0.02, 0.66], [0.2, 0.035, 0.24], 0.02), hole = cone([0, -0.02, 0.3], [0, -0.02, 0.9], 0.055), eye = ball([0.115, 0.2, 0.47], [0.042, 0.04, 0.042])
@@ -50,7 +50,7 @@ export function bird(cell = 0.045): Sculpt {
 }
 
 /** 金人：收天下之兵所铸，拱手持笏，身高取 1 */
-function colossus(cell = 0.0225): Sculpt {
+function colossus(cell = 0.0235): Sculpt {
   const robe = blend(0.03, cone([0, 0.06, 0], [0, 0.42, 0], 0.15, 0.115), cone([0, 0.42, 0], [0, 0.6, -0.005], 0.112, 0.105), ball([0, 0.68, 0], [0.128, 0.12, 0.092]), cone([0.05, 0.775, 0], [0.135, 0.745, 0], 0.05, 0.05), cone([0.14, 0.745, 0], [0.18, 0.585, 0.02], 0.052, 0.05), cone([0.18, 0.585, 0.02], [0.045, 0.6, 0.135], 0.052, 0.05), cone([0.135, 0.55, 0.075], [0.15, 0.32, 0.075], 0.052, 0.034), cone([0.075, 0.55, 0.12], [0.085, 0.36, 0.115], 0.04, 0.026))
   const head = blend(0.018, cone([0, 0.79, 0], [0, 0.85, 0.005], 0.042, 0.04), ball([0, 0.895, 0.008], [0.05, 0.062, 0.054]), cone([0, 0.905, 0.06], [0, 0.885, 0.068], 0.009, 0.012), cone([0, 0.862, 0.052], [0, 0.765, 0.078], 0.022, 0.007), cone([0.05, 0.9, 0], [0.056, 0.87, 0], 0.012, 0.01), cone([0.012, 0.913, 0.052], [0.036, 0.911, 0.043], 0.009, 0.008))
   const crown = blend(0.008, slabBox([0, 0.95, 0], [0.05, 0.016, 0.05], 0.012), slabBox([0, 0.985, -0.006], [0.03, 0.03, 0.045], 0.01), slabBox([0, 1.018, 0.004], [0.052, 0.006, 0.085], 0.004))
@@ -89,13 +89,13 @@ export function chiGeometry(): BufferGeometry {
 }
 
 /** 四阿顶：带反宇的庑殿屋面 */
-function roof(g: Geo, w: number, d: number, y: number, h: number, over: number, ridge: number): void {
-  const W = w / 2 + over, D = d / 2 + over, n = 4, up = 0.42 * over
+function roof(g: Geo, w: number, d: number, y: number, h: number, over: number, ridge: number, n: number, seg: number): void {
+  const W = w / 2 + over, D = d / 2 + over, up = 0.42 * over
   const prof = (t: number) => y + h * (0.62 * t + 0.38 * t * t)
   const at = (t: number, x: number, z: number): V3 => { const e = 1 - t, c = Math.pow(Math.min(Math.abs(x) / W, 1), 6) * Math.pow(Math.min(Math.abs(z) / D, 1), 6); return [x, prof(t) + up * c * e * e, z] }
   for (const [side, L, M] of [[0, W, D], [1, D, W]] as const) for (const s of [-1, 1]) {
     // 长边收到正脊，短边收到脊端
-    const top = side === 0 ? ridge / 2 : 0, seg = 6
+    const top = side === 0 ? ridge / 2 : 0
     g.mat = C.TILE
     const P = (i: number, j: number): V3 => {
       const t = j / n, half = L + (top - L) * t, m = side === 0 ? M * (1 - t) : M + (ridge / 2 - M) * t, u = ((i / seg) * 2 - 1) * half
@@ -129,33 +129,33 @@ function roof(g: Geo, w: number, d: number, y: number, h: number, over: number, 
   }
 }
 
-/** 阙楼：夯土台基、层叠枋栱、开敞的阙身与四阿瓦顶，旁附子阙。总高约 13.5 */
-export function towerGeometry(): BufferGeometry {
+/** 阙楼：夯土台基、层叠枋栱、开敞的阙身与四阿瓦顶，旁附子阙。总高约 13.5。lite 只留体块，用在背面与高处 */
+export function towerGeometry(lite = false): BufferGeometry {
   const g = new Geo(14000)
   const one = (x: number, s: number) => {
     g.push().move(x, 0, 0).scale(s)
     g.mat = C.STONE; g.seed = 0.4; g.box(0, 0.35, 0, 6.6, 0.7, 6.6, 0.08)
     g.mat = C.PLASTER; g.seed = 0.2; g.frustum(0, 0.7, 0, 5.8, 5.8, 6.4, 4.5, 4.5, 0.1, 0b1100)
     g.mat = C.WOOD
-    for (const a of [-1, 1]) for (const b of [-1, 1]) g.beam([a * 2.86, 0.7, b * 2.86], [a * 2.24, 6.4, b * 2.24], 0.34)
-    for (const [y, w] of [[2.6, 5.46], [4.5, 5.04]]) for (let k = 0; k < 4; k++) { g.push().rotY(k * Math.PI / 2); g.box(0, y, w / 2, w, 0.24, 0.16); g.pop() }
+    if (!lite) for (const a of [-1, 1]) for (const b of [-1, 1]) g.beam([a * 2.86, 0.7, b * 2.86], [a * 2.24, 6.4, b * 2.24], 0.34)
+    if (!lite) for (const [y, w] of [[2.6, 5.46], [4.5, 5.04]]) for (let k = 0; k < 4; k++) { g.push().rotY(k * Math.PI / 2); g.box(0, y, w / 2, w, 0.24, 0.16); g.pop() }
     // 挑出的枋与斗栱
-    for (let j = 0; j < 3; j++) { const w = 4.9 + j * 0.62, y = 6.52 + j * 0.44; for (let k = 0; k < 4; k++) { g.push().rotY(k * Math.PI / 2); g.mat = C.WOOD; g.box(0, y, w / 2 - 0.15, w + 0.5, 0.2, 0.26, 0, 0b010000); g.mat = C.VERMILION; for (let i = -2; i <= 2; i += j & 1 ? 1 : 2) g.box(i * w * 0.22, y + 0.22, w / 2 - 0.02, 0.4, 0.24, 0.42, 0, 0b011000); g.pop() } }
+    for (let j = 0; j < 3; j++) { const w = 4.9 + j * 0.62, y = 6.52 + j * 0.44; for (let k = 0; k < 4; k++) { g.push().rotY(k * Math.PI / 2); g.mat = C.WOOD; g.box(0, y, w / 2 - 0.15, w + 0.5, 0.2, 0.26, 0, 0b010000); g.mat = C.VERMILION; if (!lite) for (let i = -2; i <= 2; i += j & 1 ? 1 : 2) g.box(i * w * 0.22, y + 0.22, w / 2 - 0.02, 0.4, 0.24, 0.42, 0, 0b011000); g.pop() } }
     g.mat = C.WOOD; g.box(0, 7.9, 0, 6.3, 0.16, 6.3)
     // 阙身：朱柱、直棂窗、栏杆
     g.mat = C.PLASTER; g.box(0, 9.05, 0, 4.7, 2.3, 4.7, 0, 0b1100)
     for (let k = 0; k < 4; k++) {
       g.push().rotY(k * Math.PI / 2); g.mat = C.VERMILION
-      for (let i = 0; i < 4; i++) g.rod([-2.42 + i * 1.613, 7.95, 2.42], [-2.42 + i * 1.613, 10.2, 2.42], 0.13, 0.12, 5, false)
+      if (!lite) for (let i = 0; i < 4; i++) g.rod([-2.42 + i * 1.613, 7.95, 2.42], [-2.42 + i * 1.613, 10.2, 2.42], 0.13, 0.12, 5, false)
       g.mat = C.WOOD
-      for (let i = -4; i <= 4; i += 2) g.box(i * 0.17, 9.15, 2.4, 0.09, 1.2, 0.08, 0, 0b011100)
-      g.box(0, 9.78, 2.41, 1.7, 0.1, 0.12); g.box(0, 8.52, 2.41, 1.7, 0.1, 0.12); g.box(0, 10.15, 2.44, 5.2, 0.24, 0.2)
+      if (!lite) for (let i = -4; i <= 4; i += 2) g.box(i * 0.17, 9.15, 2.4, 0.09, 1.2, 0.08, 0, 0b011100)
+      if (!lite) { g.box(0, 9.78, 2.41, 1.7, 0.1, 0.12); g.box(0, 8.52, 2.41, 1.7, 0.1, 0.12) } g.box(0, 10.15, 2.44, 5.2, 0.24, 0.2)
       g.mat = C.VERMILION; g.box(0, 8.62, 3.02, 6.1, 0.09, 0.09); g.box(0, 8.3, 3.02, 6.1, 0.07, 0.07)
-      for (let i = 0; i < 6; i++) g.box(-3.02 + i * 1.208, 8.3, 3.02, 0.09, 0.66, 0.09, 0, 0b1100)
-      g.mat = C.WOOD; for (let i = -1; i <= 1; i++) g.box(i * 1.9, 10.4, 2.75, 0.3, 0.28, 1.0)
+      if (!lite) for (let i = 0; i < 6; i++) g.box(-3.02 + i * 1.208, 8.3, 3.02, 0.09, 0.66, 0.09, 0, 0b1100)
+      g.mat = C.WOOD; if (!lite) for (let i = -1; i <= 1; i++) g.box(i * 1.9, 10.4, 2.75, 0.3, 0.28, 1.0)
       g.pop()
     }
-    roof(g, 4.9, 4.9, 10.45, 2.3, 1.75, 1.9)
+    roof(g, 4.9, 4.9, 10.45, 2.3, 1.75, 1.9, 4, lite ? 3 : 6)
     g.pop()
   }
   one(0, 1)

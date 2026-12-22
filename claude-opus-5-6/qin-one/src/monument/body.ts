@@ -3,7 +3,7 @@ import { Group, Mesh } from 'three'
 import { BUMP, surfaceMaterial, type LitMaterial } from '../render/lit.ts'
 import { Geo, rng, vnoise } from './geo.ts'
 import { BODY_GLSL } from './bodyglsl.ts'
-import { BUMP2, BLK_GLSL, CRACK, S, TIERS_GLSL } from './glsl.ts'
+import { BUMP2, BLK_GLSL, CRACK, MACRO_SHADOW, S, TOWER_LIGHT } from './glsl.ts'
 import { BATTER, CHOIR, PIER, PLINTH_R, PLINTH_Y, RE, RF, RS, SIGNAL, STEP, TIERS, TY, rampOf, rampY, wallFree, type Face } from './layout.ts'
 
 /** 塔身材质编号 */
@@ -12,7 +12,7 @@ export const K = { EARTH: 0, STONE: 1, PAVE: 2, STEP: 3, RELIEF: 4, CORE: 5, TIL
 /** 坡墙表面起伏：大块剥蚀与竖向冲沟 */
 function relief(u: number, v: number, S: number): number {
   const e = Math.min(1, v / 3) * Math.min(1, (S - v) / 3)
-  let w = (vnoise(u * 0.07 + 31, v * 0.09) - 0.5) * 1.7 + (vnoise(u * 0.31, v * 0.27 + 9) - 0.5) * 0.7
+  let w = (vnoise(u * 0.07 + 31, v * 0.09) - 0.5) * 1.1 + (vnoise(u * 0.31, v * 0.27 + 9) - 0.5) * 0.55
   const g = vnoise(u * 0.24 + 5, v * 0.022)
   w -= Math.max(0, g - 0.56) * 3.6 * (0.45 + 0.55 * (v / S))
   return w * e
@@ -38,7 +38,7 @@ function wall(g: Geo, f: Face, i: number, fine: number): void {
   const ramp = rampOf(f).cheek, hide = f === 0 && CHOIR.tiers.includes(i) ? CHOIR.x1 : ramp
   g.push().rotY(YAW[f]).move(0, y0, r0).rotX(Math.atan2(r1 - r0, y1 - y0))
   // 夯土面：按不规则四边形分块，每块自带侧壁，崩解时可见厚度
-  const cw = [9.6, 14, 17][fine], ch = [7.6, 11.5, 13][fine], sub = [3, 2, 1][fine]
+  const cw = [10.6, 16.5, 18][fine], ch = [8.4, 13, 14][fine], sub = [3, 2, 1][fine]
   const nx = Math.max(6, Math.round((2 * r0) / cw)), ny = Math.max(3, Math.round(len / ch))
   const nodes = new Float64Array((nx + 1) * (ny + 1) * 2)
   for (let b = 0; b <= ny; b++) for (let a = 0; a <= nx; a++) {
@@ -66,11 +66,11 @@ function wall(g: Geo, f: Face, i: number, fine: number): void {
       const p = [[0, 0], [1, 0], [1, 1], [0, 1]][e], r = [[1, 0], [1, 1], [0, 1], [0, 0]][e]
       const dx = X[(e + 1) & 3] - X[e], dy = Y[(e + 1) & 3] - Y[e]
       const k0 = g.n
-      for (let s = 0; s <= sub; s++) {
-        const c = at(p[0] + ((r[0] - p[0]) * s) / sub, p[1] + ((r[1] - p[1]) * s) / sub)
+      for (let s = 0; s < 2; s++) {
+        const c = at(s ? r[0] : p[0], s ? r[1] : p[1])
         g.v(c[0], c[1], -3.2, dy, -dx, 0, c[0], c[1], 0.8); g.v(c[0], c[1], relief(c[0], c[1], len), dy, -dx, 0, c[0], c[1])
       }
-      for (let s = 0; s < sub; s++) g.quad(k0 + s * 2, k0 + s * 2 + 2, k0 + s * 2 + 3, k0 + s * 2 + 1)
+      g.quad(k0, k0 + 2, k0 + 3, k0 + 1)
     }
     g.mat = K.EARTH
   }
@@ -156,7 +156,7 @@ function terrace(g: Geo, f: Face, i: number, fine: number): void {
       g.frustum(u, y, SIGNAL.r, h * 2 + 0.5, h * 2 + 0.5, y + SIGNAL.rise, h * 2, h * 2, 0.07, 0b100)
       if (k) { g.mat = K.MASONRY; g.box(u - s * SIGNAL.pitch / 2, y + 0.3, SIGNAL.r + 1.6, SIGNAL.pitch - 3.2, 0.6, 0.42, 0.05, 0b100) }
     }
-    paving(g, y, f & 1 ? inner : r + 0.4, inner - 0.6, r - 1.5, [6.5, 9, 13][fine], rnd)
+    paving(g, y, f & 1 ? inner : r + 0.4, inner - 0.6, r - 1.5, [7.6, 10, 13][fine], rnd)
   }
   g.pop()
 }
@@ -230,7 +230,7 @@ function ramp(g: Geo, f: Face, tiers: number[], base: boolean): void {
       const L = Math.hypot(rise, run), m = Math.max(1, Math.round(L / 4)), a = Math.atan2(run, rise)
       g.push().move(0, yA, rA).rotX(-a)
       for (let k = 0; k < m; k++) {
-        const v0 = (L * k) / m, v1 = (L * (k + 1)) / m
+        const v0 = (L * k) / m, v1 = (L * (k + 1)) / m - (k === m - 1 ? 0.42 : 0)
         g.block(0, (v0 + v1) / 2, -0.5, rnd()); g.mat = K.RELIEF
         g.slab(-danbi + 0.75, danbi - 0.75, v0, v1, -1.2, 0.26, 0)
         g.mat = K.STONE
@@ -346,8 +346,11 @@ function core(g: Geo): void {
     g.pop()
     g.push().rotY(YAW[f]).rotX(-Math.PI / 2)
     const inner = i + 1 < TIERS ? RF[i + 1] - 4 : 0
-    g.block(0, -(inner + b) / 2, y1, 0.98)
-    g.face([-b, -b, y1, b, -b, y1, inner, -inner, y1, -inner, -inner, y1], [-b, -b, b, -b, inner, -inner, -inner, -inner])
+    for (let k = 0; k < n; k++) {
+      const t0 = (k / n) * 2 - 1, t1 = ((k + 1) / n) * 2 - 1
+      g.block(((t0 + t1) / 2) * b, -(inner + b) / 2, y1, 0.75 + rnd() * 0.24)
+      g.face([t0 * b, -b, y1, t1 * b, -b, y1, t1 * inner, -inner, y1, t0 * inner, -inner, y1], [t0 * b, -b, t1 * b, -b, t1 * inner, -inner, t0 * inner, -inner])
+    }
     g.pop()
   }
   // 兜底实体，不参与崩解
@@ -370,7 +373,7 @@ export function bodyMaterial(): LitMaterial {
     vertex: /* glsl */ `
       vUv=aUv; vK=vec3(aKey.x,aKey.y/255.,aKey.z/255.); vR=P; vec3 C=aBlk.xyz*BLK_RANGE; vC=vec4(C,aBlk.w);
       if(aBlk.y*BLK_RANGE>-300.) crackMove(P,N,C,aBlk.w);`,
-    fragmentHead: BUMP + BUMP2 + TIERS_GLSL + BODY_GLSL,
+    fragmentHead: BUMP + BUMP2 + TOWER_LIGHT + MACRO_SHADOW + BODY_GLSL,
     surface: /* glsl */ `body(s,P);`,
   })
 }

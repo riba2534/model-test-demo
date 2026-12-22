@@ -43,12 +43,23 @@ export function wallFree(f: Face, tier: number, u: number, margin: number): bool
   return a < RE[tier] - 7
 }
 
+/** 御道垂带上的火盆：每段踏跺两座，每处平台一座；由塔脚向上排列 */
+export const RAMP_FIRE = Array.from({ length: TIERS }, (_, i) => [0.26, 0.74].map(t => RS[i] + (RE[i] - RS[i]) * t).concat(i + 1 < TIERS ? [(RE[i] + RS[i + 1]) / 2] : [])).flat()
+/** 合唱台脚下的火盆：离台脚的距离与面坐标 */
+export const CHOIR_FIRE = { out: 2.2, u: [25, 34, 43] }
+/** 塔基前沿照亮金人的大火盆 */
+export const PLAZA_FIRE = { r: 391.5, x0: 60, pitch: 36, n: 9, s: 2.1 }
+
 /** 塔顶陈设的位置（塔顶局部坐标，y 相对平台面） */
 export const TOP = {
   dings: [[-28.4, -28.4], [28.4, -28.4], [-28.4, 28.4], [28.4, 28.4]] as [number, number][],
   dingBase: { half: 3, rise: 0.7 },
   dais: { x: 0, z: -7.4, hw: 5.4, hd: 3.9, steps: 4, rise: 0.2, tread: 0.42 },
-  torches: [[-18.2, -33], [18.2, -33], [-10.6, 18.4], [10.6, 18.4]] as [number, number][],
+  /** 由点光源照明的庭燎 */
+  torches: [[-15.4, -31.6], [15.4, -31.6], [-9.3, -11.6], [9.3, -11.6]] as [number, number][],
+  /** 后半场的庭燎，与灯树一样只在着色器里近似照明 */
+  sconces: [[-10.6, 18.4], [10.6, 18.4]] as [number, number][],
+  lampTrees: [[-4.55, -5.5], [4.55, -5.5]] as [number, number][],
   drums: [[-31, -15], [31, -15], [-31, -4], [31, -4]] as [number, number][],
   jiangu: [[-9.4, -6.6], [9.4, -6.6]] as [number, number][],
   telescope: [12.6, -32.4] as [number, number],

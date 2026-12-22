@@ -1,6 +1,6 @@
 /** 塔身表面：夯土、条石、砌体、铺石、踏跺、丹陛、灰瓦、木构、方砖与星图 */
 export const BODY_GLSL = /* glsl */ `
-uniform sampler2D tCloud, tTile; uniform float uCrack;
+uniform sampler2D tCloud, tTile;
 float PX;
 /** 波长为 l 的细节在像素足迹超过它之前淡出 */
 float fil(float l){ return 1.-smoothstep(.16,.5,PX/l); }
@@ -39,14 +39,15 @@ vec3 earthC(vec2 uv, vec3 R, float sd, inout float cav){
   c*=1.-.3*smoothstep(.55,.95,g2)*fil(1.4); c*=1.+(vnoise(uv*vec2(1.7,2.6)+5.)-.5)*.3*fil(.6);
   c*=1.+(vnoise(uv*9.)-.5)*.24*fil(.2)+(vnoise(uv*37.)-.5)*.3*fil(.05); return c;
 }
-/** 錾痕：成组的短斜线，方向逐石不同 */
-float chisel(vec2 uv, float sd){ float a=sd*2.2-1.1; vec2 q=vec2(uv.x*cos(a)+uv.y*sin(a),-uv.x*sin(a)+uv.y*cos(a)); float g=floor(q.y*2.2); return vnoise(vec2(q.x*24.+hash11(g)*30.,q.y*2.2+q.x*.6)); }
-float stoneH(vec2 uv, float sd){ return (chisel(uv,sd)-.5)*.014*fil(.09)*(.35+.65*vnoise(uv*.9+sd*40.))+(vnoise(uv*4.3+sd*17.)-.5)*.034*fil(.22)+(vnoise(uv*29.)-.5)*.006*fil(.035)-.09*max(vnoise(uv*2.6+sd*9.)+.35*vnoise(uv*11.)-.92,0.)*fil(.3); }
+/** 錾痕：一行行平行的短槽，方向逐石不同，深浅有缺漏 */
+float chisel(vec2 uv, float sd){ float a=(sd-.5)*1.5; vec2 q=vec2(uv.x*cos(a)+uv.y*sin(a),-uv.x*sin(a)+uv.y*cos(a)); float y=q.y/.135+.3*vnoise(vec2(q.x*2.,sd*9.)), g=floor(y), v=y-g; float x=q.x/.031+hash11(g+sd*7.)*9.+.7*vnoise(q*7.), i=floor(x), f=abs(x-i-.5)*2.;
+  return 1.-(1.-smoothstep(.05,.8,f))*smoothstep(.1,.6,hash12(vec2(i,g+sd*50.)))*smoothstep(0.,.2,v)*smoothstep(1.,.75,v); }
+float stoneH(vec2 uv, float sd){ return (chisel(uv,sd)-.7)*.0085*fil(.05)*smoothstep(.25,.6,vnoise(uv*.9+sd*40.))+(vnoise(uv*4.3+sd*17.)-.5)*.034*fil(.22)+(vnoise(uv*29.)-.5)*.006*fil(.035)-.09*max(vnoise(uv*2.6+sd*9.)+.35*vnoise(uv*11.)-.92,0.)*fil(.3); }
 vec3 stoneC(vec2 uv, vec3 R, float sd, out float rough){
   float n=vnoise(uv*.8+sd*31.), n2=vnoise(uv*4.3+sd*17.), n3=vnoise(uv*29.);
   vec3 c=mix(vec3(.112,.117,.113),vec3(.215,.209,.188),sd*.55+n*.45);
   c=mix(c,vec3(.20,.158,.112),smoothstep(.5,.95,vnoise(uv*.23+sd*5.))*.6);
-  c*=1.+(n2-.5)*.3*fil(.22)+(n3-.5)*.34*fil(.035)+(chisel(uv,sd)-.5)*.22*fil(.09);
+  c*=1.+(n2-.5)*.3*fil(.22)+(n3-.5)*.34*fil(.035)+(chisel(uv,sd)-.7)*.30*fil(.05)*smoothstep(.25,.6,vnoise(uv*.9+sd*40.));
   float lich=smoothstep(.62,.8,vnoise(uv*2.7+90.)+.18*(n3-.5))*fil(.37); c=mix(c,vec3(.175,.19,.13),lich*.45);
   rough=.88-.14*n; return c;
 }
@@ -60,7 +61,8 @@ const vec2 MAS=vec2(2.6,1.15), PAV=vec2(1.7,1.7);
 /** 各类表面的高度场，供三点差分 */
 float surfH(int k, vec2 uv, float y, float sd){
   if(k==0) return earthH(uv,y);
-  if(k==1||k==3) return stoneH(uv,sd);
+  if(k==1) return stoneH(uv,sd);
+  if(k==3) return stoneH(uv,sd)*.5;
   if(k==7){ vec2 a=ashlar(uv,MAS); return stoneH(uv,a.x)+.035*smoothstep(0.,.08,a.y)*fil(.2)+(a.x-.5)*.03*fil(.3); }
   if(k==2){ vec2 a=ashlar(uv,PAV); return stoneH(uv,a.x)*.7+.028*smoothstep(0.,.07,a.y)*fil(.2); }
   return 0.;
@@ -71,18 +73,20 @@ const float TS=2.4;
 vec3 floorTile(vec2 q, vec3 P, inout vec3 N, inout float rough, inout float cav, float sd){
   vec2 t=q/TS, id=floor(t), f=t-id; float r=floor(hash12(id+3.)*4.); vec2 g=f; if(r>2.5) g=vec2(f.y,1.-f.x); else if(r>1.5) g=1.-f; else if(r>.5) g=vec2(1.-f.y,f.x);
   vec2 dx=dFdx(t), dy=dFdy(t), gx=dx, gy=dy; if(r>2.5){ gx=vec2(dx.y,-dx.x); gy=vec2(dy.y,-dy.x);} else if(r>1.5){ gx=-dx; gy=-dy; } else if(r>.5){ gx=vec2(-dx.y,dx.x); gy=vec2(-dy.y,dy.x); }
-  float wear=smoothstep(.35,.85,fbm(q*.16+7.)); float wear2=smoothstep(.4,.75,vnoise(q*.9)); float amp=mix(1.,.12,wear*.8+.2*wear2);
+  float wear=smoothstep(.35,.85,fbm(q*.16+7.)); float wear2=smoothstep(.4,.75,vnoise(q*.9)); float amp=mix(.85,.06,clamp(wear*.75+.4*wear2*wear2,0.,1.));
   float h=textureGrad(tTile,g,gx,gy).r, hx=textureGrad(tTile,g+gx,gx,gy).r, hy=textureGrad(tTile,g+gy,gx,gy).r;
   vec2 e2=min(f,1.-f)*TS; float e=min(e2.x,e2.y), j=smoothstep(.0,.022,e), kj=fil(.12);
   float n=vnoise(q*1.3+id*3.), n2=vnoise(q*13.), n3=vnoise(q*61.);
   vec3 c=mix(vec3(.052,.058,.060),vec3(.125,.125,.115),hash12(id)*.55+n*.35); c*=.86+.28*mix(.6,h,amp); c*=1.+(n2-.5)*.22*fil(.1)+(n3-.5)*.2*fil(.02);
-  c=mix(c,vec3(.17,.135,.095),wear*.35+.22*smoothstep(.6,.0,e/.25)*n);
+  // 细部看不清时换成等效的平均明度，免得远处像换了一种砖
+  float low=(1.-h)*fil(.12)*amp; c=mix(c,vec3(.17,.135,.095),clamp(wear*.35+.22*smoothstep(.6,.0,e/.25)*n+low*.30*smoothstep(.35,.7,n),0.,.8));
+  float chip=smoothstep(.80,.86,vnoise(q*5.3+id)+.22*(n3-.5)); c=mix(c,vec3(.135,.128,.112),chip*.6*fil(.1)); amp*=1.-.8*chip;
   float a=(hash12(id+9.)-.5)*.012, b=(hash12(id+17.)-.5)*.012; N=normalize(N+vec3(a,0.,b));
   N=bump2(N,P,(hx-h)*amp,(hy-h)*amp,.028*fil(.12));
   N=bump(N,P,(vnoise(q*7.)-.5)*.004*fil(.15)+j*.012*fil(.06),1.);
   c*=mix(1.,.28+.72*j,kj); cav*=mix(1.,.45+.55*j,kj)*mix(1.,.72+.28*h,amp*fil(.2));
   // 光泽：低处像留着夜露，踩磨处更亮
-  float damp=smoothstep(.50,.72,fbm(q*.11+31.)+.12*(n-.5)); rough=mix(.66,.34,damp)+.16*(n2-.5)*fil(.1)-.10*wear*(1.-damp); rough=mix(rough,.8,(1.-j)*kj); c*=mix(1.,.68,damp);
+  float damp=smoothstep(.42,.82,fbm(q*.13+31.)+.16*(n-.5))*.75; rough=mix(.70,.42,damp)+.16*(n2-.5)*fil(.1)-.08*wear*(1.-damp); rough=mix(rough,.8,(1.-j)*kj); c*=mix(1.,.74,damp);
   return c;
 }
 /** 地面星图：错金铜线嵌在黑石里，三圈赤道、黄道与二十八宿距星 */
@@ -120,7 +124,7 @@ void body(inout Surf s, vec3 P){
   else if(k==4){ // 丹陛：云气为主纹，边框回纹
     vec2 p=uv; float e=5.25-abs(p.x); vec2 q=p/6.+vec2(.5,0.), dx=dFdx(q), dy=dFdy(q);
     float inb=smoothstep(.95,1.,e), a=texture(tCloud,q).r, ax=textureGrad(tCloud,q+dx,dx,dy).r, ay=textureGrad(tCloud,q+dy,dx,dy).r;
-    c=stoneC(uv,R,.8,rough)*1.15; N=bump2(N,P,(ax-a)*inb,(ay-a)*inb,.17*fil(.3)); c*=mix(.72,mix(.36,1.,a),inb); cav*=mix(1.,mix(.4,1.,a),inb*.8);
+    c=stoneC(uv,R,.8,rough)*1.25; N=bump2(N,P,(ax-a)*inb,(ay-a)*inb,.17*fil(.3)); float fa=mix(.62,mix(.50,1.,a),fil(1.4)); c*=mix(.8,fa+.14,inb); cav*=mix(1.,mix(.55,1.,a),inb*.8*fil(1.));
     float bd=1.-smoothstep(.92,.97,e), w=leiwen(vec2(e/.92,p.y/.92)); N=bump(N,P,w*.03*bd*fil(.2),1.); c*=mix(1.,.6+.5*w,bd*fil(.3)); c*=1.-.5*smoothstep(.03,.0,abs(e-.97))*fil(.15); dust=.25; }
   else if(k==6){ c=floorTile(R.xz,P,N,rough,cav,sd); dust=0.; }
   else if(k==8){ c=starChart(uv,8.6,N,rough,metal,P); dust=0.; }
@@ -143,6 +147,6 @@ void body(inout Surf s, vec3 P){
   float up=smoothstep(.6,.95,s.N.y); c=mix(c,vec3(.262,.205,.142),up*dust*(.35+.5*vnoise(R.xz*.35)+.25*(vnoise(R.xz*3.)-.5)*fil(.35)));
   s.N=N; s.albedo=max(c,vec3(0)); s.rough=clamp(rough,.12,1.); s.metal=metal; s.ao=ao*cav; s.sunVis=mix(1.,ao,.5)*mix(1.,cav,.35);
   float dist=length(P-uCam); if(dist>560.&&uCrack<.02) s.sunVis*=mix(1.,macroShadow(R,s.N,uSunDir[0]),smoothstep(560.,740.,dist));
-  s.emissive=s.albedo*brazierLight(R,s.N)*(1.-uCrack);
+  s.emissive=s.albedo*s.ao*brazierLight(R,s.N);
 }
 `
