@@ -4,7 +4,7 @@
   --ink-soft: #57432c;
   --silk: #cdb688;
   --silk-lit: #e0cda3;
-  --cinnabar: #a4552a;
+  --cinnabar: #a92318;
   --patina: #5f8574;
   --bone: #f5ead3;
   --bamboo: #a98a52;
@@ -37,13 +37,13 @@ em { font-style: normal }
   background: linear-gradient(90deg, rgb(0 0 0 / .35), transparent 12%, rgb(255 240 200 / .16) 45%, transparent 82%, rgb(0 0 0 / .4)), repeating-linear-gradient(90deg, transparent 0 5px, rgb(80 50 10 / .13) 5px 6px), linear-gradient(#b89a60, #9c7d45);
   box-shadow: 0 6px 16px rgb(0 0 0 / .4); transition: transform .35s var(--ease), filter .25s;
 }
-.slip::before, .slip::after { content: ''; position: absolute; left: -2px; right: -2px; height: 3px; background: linear-gradient(#1d4250, #0f2731); box-shadow: 0 1px 1px rgb(0 0 0 / .5) }
+.slip::before, .slip::after { content: ''; position: absolute; left: -2px; right: -2px; height: 3px; background: linear-gradient(#5f1c12, #35100a); box-shadow: 0 1px 1px rgb(0 0 0 / .5) }
 .slip::before { top: 7px } .slip::after { bottom: 7px }
 .slip > * { flex: none }
 .slip b { font: 400 19px/1 var(--brush); letter-spacing: .08em }
 .slip small { font-size: 11px; line-height: 1; opacity: .7; text-orientation: upright }
 .slip:hover { filter: brightness(1.13) }
-.slip[aria-pressed=true] { transform: translateY(8px); background: linear-gradient(90deg, rgb(0 0 0 / .35), transparent 12%, rgb(255 240 200 / .12) 45%, transparent 82%, rgb(0 0 0 / .4)), linear-gradient(#24566a, #173c4b); color: var(--bone) }
+.slip[aria-pressed=true] { transform: translateY(8px); background: linear-gradient(90deg, rgb(0 0 0 / .35), transparent 12%, rgb(255 240 200 / .12) 45%, transparent 82%, rgb(0 0 0 / .4)), linear-gradient(#8f2a1c, #6d1a10); color: var(--bone) }
 
 .seal {
   width: 58px; height: 58px; flex: none; color: #f0dcc0; font: 400 34px/1 var(--brush); background: var(--cinnabar); border-radius: 4px; filter: url(#stamp);
@@ -67,8 +67,8 @@ em { font-style: normal }
 .boot.out { opacity: 0 }
 .boot-name { font: 400 clamp(54px, 10vh, 96px)/1 var(--brush); letter-spacing: .14em; text-indent: .14em }
 .boot-flags { display: flex; gap: 4px }
-.boot-flags i { width: clamp(4px, 1vw, 9px); height: 16px; background: #e2a63c; transform-origin: left; transition: background .3s, transform .5s var(--ease) }
-.boot-flags i.on { background: #2b5596; transform: skewY(-12deg) }
+.boot-flags i { width: clamp(4px, 1vw, 9px); height: 16px; background: var(--bone); transform-origin: left; transition: background .3s, transform .5s var(--ease) }
+.boot-flags i.on { background: var(--cinnabar); transform: skewY(-12deg) }
 .boot p { font-size: 14px; opacity: .75; max-width: min(520px, 84vw); text-align: center; min-height: 1.7em }
 
 .title { position: absolute; inset: 0; z-index: 12; transition: opacity .8s; background: linear-gradient(90deg, rgb(8 5 3 / .62), transparent 46%), linear-gradient(0deg, rgb(8 5 3 / .5), transparent 30%); pointer-events: none !important }
@@ -92,9 +92,9 @@ em { font-style: normal }
 
 /* —— 顶栏 —— */
 .head { position: absolute; left: var(--edge); top: var(--edge); display: flex; align-items: center; gap: 12px }
-.mark { display: flex; justify-content: center; gap: 1px; width: 48px; height: 48px; padding: 5px 4px; background: var(--cinnabar); color: #f0dcc0; border-radius: 3px; filter: url(#stamp) }
+.mark { display: flex; flex-direction: row-reverse; justify-content: center; gap: 1px; width: 48px; height: 48px; padding: 5px 4px; background: var(--cinnabar); color: #f0dcc0; border-radius: 3px; filter: url(#stamp) }
 .mark span { writing-mode: vertical-rl; font: 400 19px/1 var(--brush); display: flex; align-items: center }
-.mark:hover { background: #bd6735 }
+.mark:hover { background: #c02c1e }
 .head-name { font: 400 25px/1 var(--brush); text-shadow: var(--shade); letter-spacing: .08em }
 .head .txt { font-size: 13px }
 
@@ -132,7 +132,7 @@ em { font-style: normal }
 .row.wrong { background: rgb(169 35 24 / .24) }
 .flag { width: 21px; height: 14px; position: relative; display: inline-block; box-shadow: 0 1px 2px rgb(0 0 0 / .35) }
 .flag::before { content: ''; position: absolute; left: -2px; top: -1px; width: 2px; height: 22px; background: #5a3d1c }
-.flag.black { background: #1f3f7a } .flag.white { background: #e2a63c } .flag.none { background: repeating-linear-gradient(45deg, rgb(27 19 12 / .22) 0 3px, transparent 3px 6px) }
+.flag.black { background: #15110d } .flag.white { background: #fbf6ea } .flag.none { background: repeating-linear-gradient(45deg, rgb(27 19 12 / .22) 0 3px, transparent 3px 6px) }
 .cell { border: 1px dashed rgb(27 19 12 / .5); height: 30px }
 .cell:hover:not(:disabled) { background: rgb(255 250 235 / .55) }
 

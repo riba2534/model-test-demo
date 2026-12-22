@@ -5,7 +5,7 @@ import { BANK_CELLS, BANK_PITCH, BOARD_Z0, CELLS, CPU, CPU_H, CPU_W, DISK, DISPL
 
 /** 旗色（线性），下标即内存半字节与显存像素值。0 为不举旗 */
 export const PALETTE: readonly [number, number, number][] = [
-  [0.05, 0.045, 0.04], [0.86, 0.56, 0.17], [0.018, 0.075, 0.27], [0.62, 0.15, 0.045], [0.4, 0.02, 0.05], [0.8, 0.2, 0.02], [0.85, 0.5, 0.035], [0.72, 0.6, 0.3],
+  [0.05, 0.045, 0.04], [0.82, 0.79, 0.72], [0.012, 0.012, 0.014], [0.62, 0.028, 0.02], [0.4, 0.02, 0.05], [0.8, 0.2, 0.02], [0.85, 0.5, 0.035], [0.72, 0.6, 0.3],
   [0.06, 0.4, 0.09], [0.02, 0.24, 0.17], [0.1, 0.46, 0.42], [0.03, 0.17, 0.52], [0.035, 0.05, 0.28], [0.24, 0.05, 0.34], [0.33, 0.12, 0.045], [0.27, 0.26, 0.25],
 ]
 
@@ -21,7 +21,7 @@ export class Formation {
     fStep: { value: 0.004 },
     /** 布线传播在驰道旁长队列上的每人耗时 */
     fTraceStep: { value: 0.0006 },
-    /** 0 为匀整方阵，1 为已成算阵 */
+    /** 0 为匀整方阵，1 为已成计算机队列 */
     fForm: { value: 1 },
     /** 是否在举旗：0 全体偃旗 */
     fLive: { value: 1 },
@@ -112,7 +112,7 @@ const int K_NONE=0,K_CHIP=1,K_RAM=2,K_SHOW=3,K_SCRIBE=4,K_RESERVE=5,K_TRACE=6,K_
 struct Man { int kind; float white; float black; vec3 color; float hue; float yaw; float busy; float form; int block; float glow; };
 float cellHash(ivec2 c){ uint h=uint(c.x)*374761393u+uint(c.y)*668265263u; h=(h^(h>>13))*1274126177u; return float((h^(h>>16))&0xffffffu)/16777215.; }
 vec2 cellPos(ivec2 c){ return vec2((float(c.x-CELLS/2)+.5)*CS, BZ0-(float(c.y)+.5)*CS); }
-/** 信号沿队列传到第 d 人时的取值，返回举蓝旗的程度 0–1 */
+/** 信号沿队列传到第 d 人时的取值，返回举黑旗的程度 0–1 */
 float signalAt(uint net, float d){
   vec4 s=texelFetch(fNet, ivec2(int(net)&255,int(net)>>8),0);
   float a=fClock-d*fStep; const float W=.16;

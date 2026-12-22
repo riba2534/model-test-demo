@@ -12,7 +12,6 @@ import { Dust } from '../world/dust.ts'
 import { Formation } from '../world/formation.ts'
 import { Ground } from '../world/ground.ts'
 import { Troupe } from '../world/people.ts'
-import { River } from '../world/river.ts'
 import { Torches } from '../world/torches.ts'
 import { Court } from './court.ts'
 
@@ -26,16 +25,14 @@ export const TIERS: Record<Tier, TierSpec> = {
 }
 
 /** 天色。角度为弧度，方位 0 朝 -z、正向为 +x */
-export interface Weather { el: number; az: number; haze: number; clouds: number; stars: number; torch: number; rain: number; wind: number; power: number }
+export interface Weather { el: number; az: number; haze: number; clouds: number; stars: number; torch: number; snow: number; wind: number; power: number }
 export const SKY = {
   /** 长夜将尽 */
-  dawn: { el: 0.012, az: 1.02, haze: 1.5, clouds: 0.5, stars: 0.35, torch: 1, rain: 0, wind: 0.6, power: 1 },
-  morning: { el: 0.2, az: 1.12, haze: 1.15, clouds: 0.42, stars: 0, torch: 0, rain: 0, wind: 0.9, power: 1 },
-  day: { el: 0.5, az: 0.9, haze: 1, clouds: 0.35, stars: 0, torch: 0, rain: 0, wind: 1, power: 1 },
-  dusk: { el: 0.055, az: -1.25, haze: 1.6, clouds: 0.55, stars: 0.05, torch: 0.65, rain: 0, wind: 0.8, power: 1 },
-  /** 雨夜 */
-  storm: { el: -0.05, az: -1.7, haze: 1.7, clouds: 0.95, stars: 1.2, torch: 1, rain: 1, wind: 1.7, power: 1 },
-  night: { el: -0.4, az: -1.7, haze: 1, clouds: 0.3, stars: 1, torch: 1, rain: 0, wind: 0.5, power: 1 },
+  dawn: { el: 0.012, az: 1.02, haze: 1.5, clouds: 0.5, stars: 0.35, torch: 1, snow: 0, wind: 0.6, power: 1 },
+  morning: { el: 0.2, az: 1.12, haze: 1.15, clouds: 0.42, stars: 0, torch: 0, snow: 0, wind: 0.9, power: 1 },
+  day: { el: 0.5, az: 0.9, haze: 1, clouds: 0.35, stars: 0, torch: 0, snow: 0, wind: 1, power: 1 },
+  dusk: { el: 0.055, az: -1.25, haze: 1.6, clouds: 0.55, stars: 0.05, torch: 0.65, snow: 0, wind: 0.8, power: 1 },
+  night: { el: -0.4, az: -1.7, haze: 1, clouds: 0.3, stars: 1, torch: 1, snow: 0, wind: 0.5, power: 1 },
 } satisfies Record<string, Weather>
 
 /** 场景全体：渲染、方阵、塔、人物与天色 */
@@ -47,7 +44,6 @@ export class World {
   readonly court: Court
   readonly cavalry: Cavalry
   readonly dust = new Dust()
-  readonly river = new River()
   readonly monument: Monument
   readonly chip: Chip
   readonly sky: Weather = { ...SKY.dawn }
@@ -56,6 +52,8 @@ export class World {
   crack = 0
   /** 主日视半径（弧度） */
   sunSize = 0.012
+  /** 另外两颗太阳：相对 0 号日的角偏移与视半径 */
+  extra: { dx: number; dy: number; angular: number; power: number; tint: Color }[] = []
   tier: Tier
   private goal: Weather | null = null
   private from: Weather = { ...SKY.dawn }
@@ -80,7 +78,7 @@ export class World {
     this.court = new Court(lib, monument, f)
     const riders = new Troupe('rider', lib.rider.map(toGeometry), { pose: FIGURE_POSE, surface: FIGURE_SURFACE }, 2600, [16, 70, 260, 3200], f)
     this.cavalry = new Cavalry(riders, this.dust)
-    this.stage.scene.add(this.ground.mesh, this.crowd.group, this.court.group, riders.group, this.dust.mesh, this.river.group, new Torches(f).group, monument.group)
+    this.stage.scene.add(this.ground.mesh, this.crowd.group, this.court.group, riders.group, this.dust.mesh, new Torches(f).group, monument.group)
     this.riders = riders
     this.stage.shadows.onCascade = (c, cam) => this.crowd.cascade(c, cam)
     this.setTier(tier)
@@ -111,10 +109,12 @@ export class World {
     const s = this.sky, st = this.stage.sky.state
     const dir = (el: number, az: number) => new Vector3(Math.sin(az) * Math.cos(el), Math.sin(el), -Math.cos(az) * Math.cos(el))
     st.suns = [{ dir: dir(s.el, s.az), power: s.power, angular: this.sunSize, tint: SUN_TINT }]
+    for (const e of this.extra) st.suns.push({ dir: dir(s.el + e.dy, s.az + e.dx), power: e.power, angular: e.angular, tint: e.tint })
     st.haze = s.haze; st.clouds = s.clouds; st.stars = s.stars
     G.uTorch.value = s.torch
     // 从高处俯瞰时减薄近地尘霾，让阵列的明暗分得开
     G.uAir.value.x = 1e-4 * MathUtils.lerp(1, 0.32, MathUtils.smoothstep(this.stage.camera.position.y, 200, 1400))
+    this.formation.uniforms.fSnow.value = s.snow
     const gust = 0.75 + 0.25 * Math.sin(this.time * 0.21) + 0.2 * Math.sin(this.time * 0.077 + 2)
     G.uWind.value.set(0.95 * s.wind * gust, 0.32 * s.wind * gust)
   }
@@ -133,10 +133,6 @@ export class World {
     const dim = MathUtils.clamp(1 - this.sky.el / 0.22, 0, 1), flick = 0.93 + 0.07 * Math.sin(this.time * 9) * Math.sin(this.time * 5.3)
     G.uLight.value[8]!.set(-3.2, 304.4, -18.6, 16); G.uLightCol.value[8]!.setRGB(1, 0.62, 0.34).multiplyScalar(13 * dim * flick)
     G.uLight.value[9]!.set(4.6, 304.2, -17.2, 14); G.uLightCol.value[9]!.setRGB(1, 0.55, 0.28).multiplyScalar(8 * dim * flick)
-    this.river.update(dt, this.sky.rain)
-    // 离镜头最近的两座水闸各有一盏大灯
-    const cam = this.stage.camera.position, near = [0, 1, 2, 3, 4].map(i => this.river.sluice(i)).sort((a, b) => a.distanceToSquared(cam) - b.distanceToSquared(cam)), lamp = this.river.uniforms.rLamp.value
-    for (const n of [0, 1]) { const v = near[n]!; G.uLight.value[10 + n]!.set(v.x - 34, 22, v.z, 150); G.uLightCol.value[10 + n]!.setRGB(1, 0.58, 0.28).multiplyScalar(620 * lamp * flick) }
     this.monument.update(this.time, dt, { fire: this.fire, torch: this.sky.torch, crack: this.crack })
   }
 

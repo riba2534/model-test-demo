@@ -3,7 +3,6 @@ import { BUMP, surfaceMaterial, type LitMaterial } from '../render/lit.ts'
 import { NOISE } from '../render/shared.ts'
 import { FORMATION, type Formation } from './formation.ts'
 import { CPU } from './board.ts'
-import { riverX } from './river.ts'
 
 /**
  * 地面与远处的方阵。
@@ -48,7 +47,7 @@ export class Ground {
 ${NOISE}
 ${FORMATION}
 void main(){ ivec2 c=ivec2(uOrigin+floor(gl_FragCoord.xy)*uScale+floor(uScale*.5)); Man m=manAt(c,true); float up=max(m.white,m.black);
-  vec3 f; float a; if(m.kind==K_CHIP||m.kind==K_TRACE){ f=vec3(.86,.56,.17)*m.white+vec3(.018,.075,.27)*m.black; a=up; } else { f=m.color*up; a=up*(m.kind==K_SHOW?1.:.85); }
+  vec3 f; float a; if(m.kind==K_CHIP||m.kind==K_TRACE){ f=vec3(.82,.79,.72)*m.white+vec3(.012)*m.black; a=up; } else { f=m.color*up; a=up*(m.kind==K_SHOW?1.:.85); }
   if(m.glow>0.){ f=mix(f,vec3(1.,.5,.05),m.glow); a=max(a,m.glow); }
   bool on=m.kind!=K_NONE; vec3 r=on?robeOf(c,m):vec3(0); if(on){ float keep=m.kind==K_LEAVING?smoothstep(.96,.86,m.form):1.; r=mix(r,vec3(.05,.037,.03),m.kind==K_SCRIBE?.15:.5)*keep; oBody=vec4(sqrt(r),keep); } else oBody=vec4(0);
   oFlag=vec4(sqrt(f),a); }`,
@@ -97,9 +96,7 @@ function terrain(): BufferGeometry {
     let n = 0, a = 1, f = 1 / 5200
     for (let i = 0; i < 6; i++) { n += a * Math.abs(noise(x * f + 31, z * f + 17) * 2 - 1); a *= 0.5; f *= 2.03 }
     const r = Math.max(0, 1.55 - n)
-    // 衍河穿过的谷地保持平坦
-    const q = Math.min(1, Math.max(0, (Math.abs(x - riverX(z)) - 700) / 2400)), valley = q * q * (3 - 2 * q)
-    return valley * (k * k * (r * 150 + noise(x / 900, z / 900) * 50) + far * r * r * 900)
+    return k * k * (r * 150 + noise(x / 900, z / 900) * 50) + far * r * r * 900
   }
   for (let i = 0; i < rings.length; i++) for (let j = 0; j <= seg; j++) {
     const a = (j / seg) * Math.PI * 2, x = cx + Math.sin(a) * rings[i]!, z = cz + Math.cos(a) * rings[i]!, y = height(x, z)
@@ -114,7 +111,6 @@ function terrain(): BufferGeometry {
 }
 
 const GROUND_FN = /* glsl */ `
-float riverAt(float z){ return -4200.+260.*sin(z*.00042+.6)+90.*sin(z*.0013); }
 /** 夯土：近处有裂纹、脚印与碎石，远处只留色块 */
 vec3 loess(vec3 P, float px, out float h){
   float a=fbm(P.xz*.013), b=fbm(P.xz*.21+7.); vec3 c=mix(vec3(.285,.200,.125),vec3(.40,.295,.19),a*1.1); c*=.72+.5*b; h=b*.05;
@@ -168,11 +164,6 @@ const GROUND = /* glsl */ `
     float d=length(P.xz-vec2(0.,-3460.)); float slope=1.-s.N.y; vec3 rock=vec3(.26,.2,.145)*(.7+.6*fbm(P.xz*.004)); s.albedo=mix(s.albedo,rock,smoothstep(6000.,9000.,d)*.6);
     float terr=smoothstep(.35,.65,fract(P.y/14.+fbm(P.xz*.002)*.6)); s.albedo*=mix(1.,.82+.3*terr,smoothstep(.02,.12,slope));
     float field=vnoise(floor(P.xz/vec2(90.,55.))*1.7); s.albedo=mix(s.albedo,mix(vec3(.17,.15,.085),vec3(.33,.26,.15),field),.42*smoothstep(3300.,4600.,d)*smoothstep(12000.,6500.,d));
-    // 衍河两岸的水田与草坡：田块顺河排开，田埂把水面分成一格一格
-    float rd=abs(P.x-riverAt(P.z)); float lush=smoothstep(2600.,700.,rd+500.*(fbm(P.xz*.0011)-.5))*smoothstep(170.,215.,rd);
-    if(lush>0.){ vec2 fq=vec2((P.x-riverAt(P.z))/74.,P.z/46.); vec2 fi=floor(fq), ff=abs(fract(fq)-.5); float fw=max(length(fwidth(fq)),1e-4), id=hash12(fi);
-      vec3 crop=mix(vec3(.105,.135,.045),vec3(.235,.225,.085),id)*(.75+.5*fbm(P.xz*.35)); float wetf=step(.62,hash12(fi+9.)); crop=mix(crop,vec3(.05,.06,.045),wetf*.75);
-      float ridge=smoothstep(.5-.028-fw,.5-.028,max(ff.x,ff.y)); crop=mix(crop,vec3(.27,.21,.13),ridge*min(1.,.09/fw+.15)); s.albedo=mix(s.albedo,crop,lush*.92); s.rough=mix(s.rough,.12,lush*wetf*(1.-ridge)); }
     // 辐射向四方的粮道
     if(gRoads>0.&&d>3000.){ float a=atan(P.x,P.z+3460.); float n=44.; float k=a/6.2831853*n; float id=floor(k+.5); float off=(k-id)*6.2831853/n*d+ (fbm(vec2(id*7.,d*.0007))-.5)*d*.06; float wd=max(7.,length(fwidth(P.xz))*.7); float r=smoothstep(wd,wd*.35,abs(off))*step(hash11(id+4.),.86); s.albedo=mix(s.albedo,vec3(.56,.45,.31),r*.8*gRoads);
       float cart=step(.82,fract(d*.02+uTime*.05*(hash11(id)*.5+.7)+hash11(id+9.)))*r; s.albedo=mix(s.albedo,vec3(.05,.04,.03),cart*.7*smoothstep(12.,2.,px)); }
