@@ -6,7 +6,6 @@ import type { Formation } from '../world/formation.ts'
 /** 演示节奏：auto 由慢到快，其余固定。数值为每条指令的秒数 */
 export type Pace = 'auto' | 'beat' | 'steady' | 'quick' | 'rush'
 export const PACE_SECONDS = { beat: 24, steady: 5.5, quick: 1.3 } as const
-export const PHASE_NAMES = ['取令', '译令', '取数', '演算', '访存', '归档'] as const
 
 type Action = { t: number; run: () => void }
 

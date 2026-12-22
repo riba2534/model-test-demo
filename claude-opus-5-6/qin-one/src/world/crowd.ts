@@ -77,6 +77,9 @@ void main(){ ivec2 c=ivec2(gl_FragCoord.xy)+vOrg; Man m=manAt(c,true); float mov
   }
 }
 
+/** 方阵中心的 z 坐标 */
+const MID_Z = BOARD_Z0 - (CELLS / 2) * S
+
 /** 近处的实体士兵：每块 n×n 个站位一批实例，站位的一切由 manAt 决定 */
 export class Crowd {
   readonly group = new Group()
@@ -263,7 +266,7 @@ ${fig.pose}`,
     const n = b.n, w = n * S, half = w * 0.7072 + 3
     const arr = b.tiles, max = arr.length / 2, occ = this.formation.uniforms.fForm.value >= 1 ? this.occupied[b.lod] : undefined, side = CELLS / n
     let k = 0
-    const h2 = far * far - eye.y * eye.y
+    const h2 = far * far - eye.y * eye.y, lift = this.formation.uniforms.fLift.value
     if (h2 > 0) {
       const r = Math.sqrt(h2), tmax = CELLS / n - 1
       const vLo = scribe ? Math.floor(DISK.v / n) : 0, vHi = scribe ? tmax : Math.min(tmax, Math.ceil(DISK.v / n))
@@ -277,7 +280,10 @@ ${fig.pose}`,
           const x = (u + 0.5) * w - 3000
           const dx = x - eye.x, dz = z - eye.z, d = Math.sqrt(dx * dx + dz * dz + eye.y * eye.y)
           if (d - half > far || d + half < near) continue
-          s.center.set(x, 1.3, z); s.radius = half
+          // 升空时块内的人散布在地面到最高处之间，按整段高度判断（与着色器中的 lift 上限一致）
+          let top = 0
+          if (lift.y > 0) { const t = Math.max(0, lift.x - (Math.hypot(x, z - MID_Z) - half) / S * 0.0009); top = t * t * 0.85 * lift.y }
+          s.center.set(x, 1.3 + top / 2, z); s.radius = half + top * 0.62
           if (!this.frustum.intersectsSphere(s)) continue
           arr[k * 2] = u; arr[k * 2 + 1] = v; k++
         }

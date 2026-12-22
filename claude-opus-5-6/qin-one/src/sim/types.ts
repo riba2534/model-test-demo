@@ -162,8 +162,6 @@ export const FB_WORDS = 3072
 /** 写此地址即把一个字交给外存（文吏）记录 */
 export const IO_DISK = 0xff00
 
-/** 旗色表，显存像素值与内存半字节共用。0 为不举旗 */
-export const PALETTE_NAMES = ['偃', '素', '玄', '赤', '绛', '橙', '黄', '缃', '绿', '青', '碧', '蓝', '靛', '紫', '赭', '灰'] as const
 
 /** 三体推演写往外存的格式：每条记录 8 个字，依次为 t、x1、y1、x2、y2、x3、y3、标志位（位 0–2 表示各日是否在地平线上），坐标为 Q16.16 */
 export const THREEBODY_RECORD = 8

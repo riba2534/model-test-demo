@@ -1,6 +1,6 @@
 import { Color, Vector3 } from 'three'
 import { Gate } from '../sim/types.ts'
-import { CPU, DISK, DISPLAY, RAM_U_RIGHT, RAM_V, SPINE, cellX, cellZ } from '../world/board.ts'
+import { CPU, DISK, DISPLAY, RAM_U_RIGHT, RAM_V, cellX, cellZ } from '../world/board.ts'
 import type { GateView } from '../ui/ui.ts'
 import { count } from '../ui/ui.ts'
 import { dolly, drift, shot } from './director.ts'
@@ -40,7 +40,7 @@ export async function chapterGates(g: Game, s: Scope): Promise<void> {
   // 认旗
   g.flow.fast = false; ui.skippable(false)
   const names = ['入一', '入二', '出'], bits: [Bit, Bit] = [0, 0]
-  const tags = c.trio.map((p, i) => ui.addTag(names[i]!, new Vector3(p.x, p.y, p.z).add(off), () => g.onGateClick?.(i as 0 | 1 | 2)))
+  c.trio.forEach((p, i) => ui.addTag(names[i]!, new Vector3(p.x, p.y, p.z).add(off), () => g.onGateClick?.(i as 0 | 1 | 2)))
   c.show(0, 0); c.show(1, 0)
   let turned = 0
   ui.say('冯·诺伊曼', '前面两人叫「入」，后面这人叫「出」。先让两名「入」换换旗。')
@@ -91,7 +91,7 @@ export async function chapterGates(g: Game, s: Scope): Promise<void> {
     ui.say('冯·诺伊曼', r.done)
     await s.wait(1.9)
   }
-  ui.gate(null); ui.clearTags(); void tags; g.onGateClick = null; ui.task(null)
+  ui.gate(null); ui.clearTags(); g.onGateClick = null; ui.task(null)
 
   // 越练越快
   ui.skippable(true); g.music('command')
@@ -168,7 +168,6 @@ export async function chapterFormation(g: Game, s: Scope, direct: boolean): Prom
     ['文吏', '外存', `阵尾坐着识字的人，人手一卷竹简一支笔，把结果写下来。`, shot(-60, 5, cellZ(DISK.v) + 26, 30, 0, cellZ(DISK.v + 50), 44), shot(10, 12, cellZ(DISK.v) + 34, 60, 0, cellZ(DISK.v + 90), 44)],
     ['显示阵列', '二百五十六乘九十六', `离塔最近的方阵。每个像素三十六人，举同色大旗，从塔上看就是一幅画。`, shot(0, 420, 40, 0, 0, cellZ(DISPLAY.v + DISPLAY.h / 2), 50), shot(0, 700, -40, 0, 0, cellZ(DISPLAY.v + DISPLAY.h / 2), 50)],
   ]
-  void SPINE
   for (const [name, sub, body, a, b] of tour) {
     if (g.flow.fast) break
     if (name === '显示阵列') { await s.of(g.loadGlyphs('秦一号')); g.banner('秦一号', 3) }
@@ -182,7 +181,7 @@ export async function chapterFormation(g: Game, s: Scope, direct: boolean): Prom
 // ———— 三　自检 ————
 
 export async function chapterSelftest(g: Game, s: Scope, direct: boolean): Promise<void> {
-  const w = g.world, c = w.court, ui = g.ui, k = g.conductor, chip = w.chip
+  const w = g.world, c = w.court, ui = g.ui, k = g.conductor
   if (direct) { g.reset(true); w.weather(SKY.morning); w.setFire(1, true) }
   ui.clear(); c.pose(c.emperor, { raiseR: 0 }, 2); ui.chapter(2); ui.skippable(true)
   await s.of(g.loadGlyphs('自检锁死启动秦一号'))
@@ -207,7 +206,6 @@ export async function chapterSelftest(g: Game, s: Scope, direct: boolean): Promi
   g.banner('秦一号', 3)
   ui.say('信号官', '自检完成。秦一号，启动。')
   await s.wait(3.4)
-  void chip
 }
 
 interface Spot { gates: [number, number, number]; bad: number; net: number; value: Bit }
@@ -315,7 +313,7 @@ export async function finale(g: Game, s: Scope): Promise<void> {
   w.weather({ ...SKY.night, torch: 1 }); w.setFire(1, true); g.music('night'); w.extra = []
   g.shoot(S.wide, 24)
   await g.fadeIn(s, 1.2)
-  await g.line(s, '', '机器算了一年零两个月。按它给出的轨道，此刻该天亮了。')
+  await g.line(s, '', '机器不分昼夜地算完了。按它给出的轨道，此刻该天亮了。')
   await g.line(s, '牛顿', '陛下，请看东方。', S.newton)
   // 日出
   w.weather({ ...SKY.dawn, el: 0.02, az: 0.3, torch: 0.8 }, 5)
@@ -358,7 +356,7 @@ export async function finale(g: Game, s: Scope): Promise<void> {
   g.shoot(dolly(shot(cu, 2.2, cv, cu + 6, 4, cv - 40, 46), shot(cu + 2, 3.4, cv - 4, cu + 6, 26, cv - 44, 50)), 9)
   ui.say('', '先是旗，然后是人。')
   await s.wait(7.5, false)
-  g.shoot(dolly(shot(cu - 60, 6, cv - 120, cu - 30, 60, cv - 220, 56), shot(cu - 60, 58, cv - 130, cu - 26, 210, cv - 300, 60)), 9)
+  g.shoot(dolly(shot(cu - 60, 9, cv - 120, cu - 40, 26, cv - 240, 56), shot(cu - 60, 74, cv - 130, cu - 36, 112, cv - 330, 60)), 9)
   ui.say('', '几千万人离开地面，像倒流的雨。')
   await s.wait(8, false)
   g.shoot(dolly(shot(-640, 250, -900, 0, 190, -60, 44), shot(-520, 420, -860, 0, 330, -60, 44)), 10)

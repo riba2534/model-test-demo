@@ -480,5 +480,4 @@ export class Game {
     for (let i = 0; i < px.length; i++) if (px[i]) words[i >> 3] = (words[i >> 3]! | (color << ((i & 7) * 4))) >>> 0
     for (let a = 0; a < FB_WORDS; a++) this.world.formation.setWord(FB_ADDR + a, words[a]!, this.conductor.clock)
   }
-  readonly amber = new Color('#ffb76a')
 }
