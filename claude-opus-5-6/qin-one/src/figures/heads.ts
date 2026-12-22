@@ -89,7 +89,7 @@ export const HEADS: readonly HeadSpec[] = [
   { face: { jaw: 1.03, cheek: 1.1, bone: 0.95, noseW: 1.2, noseH: 0.7, brow: 0.9, eye: 0.84, slant: 4, age: 0.2, stubble: 0.3, crow: 0.3, lip: 1.15, fat: 0.45, crease: 0.35 }, style: 'knot', at: [0.02, -0.002, -0.004], fat: 1.12, tache: 0.7, brow: 1, skew: -0.9, seed: 61 },
 ]
 /** 文吏：束发戴小冠，久坐少晒，须都修剪过 */
-export const SAGES: readonly HeadSpec[] = [
+const SAGES: readonly HeadSpec[] = [
   { face: { jaw: 0.9, cheek: 0.9, bone: 1.25, noseL: 1.05, noseW: 1.04, noseH: 1.1, deep: 1.2, gaunt: 0.24, eye: 0.8, slant: 1, age: 1, stubble: 0.1, crow: 1, lip: 0.82 }, style: 'crown', at: [0.026, -0.004, -0.008], fat: 0.9, tache: 1.6, chin: 2.6, long: 3.1, brow: 1.2, front: 0.088, gray: 0.75, skew: 1.1, seed: 73 },
   { face: { jaw: 1.02, cheek: 1.08, bone: 0.95, noseW: 1.1, noseH: 0.85, eye: 0.88, slant: 3, age: 0.45, stubble: 0.12, crow: 0.4, fat: 0.4, lip: 1.05 }, style: 'crown', at: [0.026, -0.004, -0.008], tache: 1.3, chin: 1.3, long: 1.3, brow: 1, skew: -0.9, seed: 83 },
   { face: { jaw: 0.9, cheek: 1, bone: 0.92, noseW: 0.96, noseH: 0.9, brow: 0.8, eye: 1.02, slant: 5, age: 0.05, stubble: 0.03, crow: 0, lip: 1.05, crease: 0.8 }, style: 'crown', at: [0.026, -0.004, -0.008], tache: 0.35, brow: 0.85, skew: 0.7, seed: 97 },

@@ -29,7 +29,7 @@ interface Bucket { mesh: Mesh; geometry: InstancedBufferGeometry; pos: Instanced
 /** 特写级的最远距离（米） */
 const CLOSE = 6
 /** 一类人物的造型：whole 为整个人；pieces 为近处拼装的各件，此时 whole 只用其中远处的几级 */
-export interface Model { whole: Sculpt; pieces?: Sculpt[] }
+interface Model { whole: Sculpt; pieces?: Sculpt[] }
 
 /** 成群人物：每帧按距离分配到各级 LOD */
 export class Troupe {

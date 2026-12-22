@@ -137,7 +137,7 @@ export function sheet(c: Cloth): Skin {
   return { tri, nor, ch }
 }
 /** 按面积加权的顶点法线 */
-export function normals(t: Tri): Float64Array {
+function normals(t: Tri): Float64Array {
   const { pos, idx } = t, nor = new Float64Array(pos.length)
   for (let i = 0; i < idx.length; i += 3) {
     const a = idx[i]! * 3, b = idx[i + 1]! * 3, d = idx[i + 2]! * 3, ux = pos[b]! - pos[a]!, uy = pos[b + 1]! - pos[a + 1]!, uz = pos[b + 2]! - pos[a + 2]!, vx = pos[d]! - pos[a]!, vy = pos[d + 1]! - pos[a + 1]!, vz = pos[d + 2]! - pos[a + 2]!

@@ -7,7 +7,7 @@ export const dice = (seed: number) => { let x = (seed * 2654435761) >>> 0 || 1; 
 const unit = (a: V3): V3 => { const l = Math.hypot(...a) || 1; return [a[0] / l, a[1] / l, a[2] / l] }
 
 /** 自外侧向头轴投射，落在皮肤上。a 为方位角（0 为正前），返回位置与法线 */
-export function onSkin(f: F3, a: number, y: number): { p: V3; n: V3 } {
+function onSkin(f: F3, a: number, y: number): { p: V3; n: V3 } {
   const s = Math.sin(a), c = Math.cos(a)
   let r = 0.17
   for (let i = 0; i < 40; i++) { const d = f(s * r, y, c * r); r -= d * 0.85; if (Math.abs(d) < 1e-5 || r < 0) break }

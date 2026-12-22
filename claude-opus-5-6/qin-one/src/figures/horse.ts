@@ -51,7 +51,7 @@ function hull(axis: 'y' | 'z', keys: readonly Station[], power = 2, round = 0.01
 }
 
 /** 局部坐标系：先依次绕 x、y、z 转（度），再平移 */
-export interface Frame { into: (p: V3) => V3; out: (p: V3) => V3; turn: (d: V3) => V3 }
+interface Frame { into: (p: V3) => V3; out: (p: V3) => V3; turn: (d: V3) => V3 }
 export function frame(at: V3, rot: V3): Frame {
   const r = Math.PI / 180, [a, b, c, e, g, h] = [Math.cos(rot[0] * r), Math.sin(rot[0] * r), Math.cos(rot[1] * r), Math.sin(rot[1] * r), Math.cos(rot[2] * r), Math.sin(rot[2] * r)] as const
   const m = [c * g, b * e * g - a * h, a * e * g + b * h, c * h, b * e * h + a * g, a * e * h - b * g, -e, b * c, a * c] as const
@@ -172,7 +172,7 @@ function hind(c: Clay): void {
 
 /** 头：局部坐标以顶项为原点，-y 沿面部向下，+z 为额面朝向 */
 export const HEAD = frame([0, 1.655, 0.905], [-40, 0, 0])
-export const EYE_AT: V3 = [0.0705, -0.214, 0.013]
+const EYE_AT: V3 = [0.0705, -0.214, 0.013]
 function head(): Clay {
   const c = new Clay()
   c.add(hull('y', [
@@ -223,7 +223,7 @@ function lens(y: number, z: number): number {
 }
 
 /** 耳：自身坐标 +y 向耳尖，+z 为耳口 */
-export const EAR = frame(HEAD.out([0.05, 0.012, -0.018]), [6, 34, -13])
+const EAR = frame(HEAD.out([0.05, 0.012, -0.018]), [6, 34, -13])
 export function ear(): Clay {
   const c = new Clay().add(hull('y', [[-0.03, 0.016, -0.022, 0.02], [0, 0.022, -0.025, 0.0245], [0.045, 0.022, -0.025, 0.028], [0.085, 0.014, -0.019, 0.0215], [0.115, 0.006, -0.01, 0.0115], [0.134, 0.002, -0.003, 0.003, -0.0005, -0.004]], 2, 0.002))
   c.sub(hull('y', [[0.004, 0.05, -0.008, 0.008], [0.025, 0.05, -0.016, 0.018], [0.055, 0.05, -0.0195, 0.0225], [0.09, 0.05, -0.0135, 0.0165], [0.118, 0.05, -0.0065, 0.0075], [0.131, 0.05, -0.001, 0.002]], 2, 0.002), 0.004)

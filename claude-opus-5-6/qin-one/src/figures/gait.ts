@@ -27,7 +27,7 @@ const GALLOP: Gait = {
   fore: { duty: 0.21, reach: [[0, 0.54], [0.21, -0.6], [0.32, -0.54], [0.46, 0.12], [0.61, 0.95], [0.76, 1.18], [0.9, 0.9]], fold: [[0, 0], [0.19, 0.02], [0.3, 0.75], [0.45, 1.7], [0.61, 1.68], [0.78, 1.0], [0.91, 0.16]], fetlock: [[0, -0.1], [0.11, -0.72], [0.2, -0.3], [0.33, 0.85], [0.55, 0.9], [0.8, 0.35], [0.94, 0]] },
   hind: { duty: 0.21, reach: [[0, 0.54], [0.22, -0.62], [0.32, -0.7], [0.48, -0.3], [0.65, 0.32], [0.81, 0.74], [0.93, 0.7]], fold: [[0, 0.06], [0.1, 0.12], [0.23, -0.2], [0.33, 0.1], [0.5, 0.95], [0.68, 1.12], [0.85, 0.6], [0.95, 0.2]], fetlock: [[0, -0.1], [0.11, -0.62], [0.2, -0.25], [0.33, 0.7], [0.55, 0.75], [0.8, 0.3], [0.94, 0]] },
 }
-export const GAITS = [WALK, TROT, GALLOP] as const
+const GAITS = [WALK, TROT, GALLOP] as const
 
 /** 周期三次插值 */
 function periodic(keys: Keys): (t: number) => number {
@@ -42,7 +42,7 @@ function periodic(keys: Keys): (t: number) => number {
   }
 }
 /** 常数项、四个余弦系数、四个正弦系数 */
-export function series(keys: Keys): number[] {
+function series(keys: Keys): number[] {
   const f = periodic(keys), N = 256, o = [0, 0, 0, 0, 0, 0, 0, 0, 0]
   for (let i = 0; i < N; i++) { const t = i / N, v = f(t); o[0]! += v / N; for (let k = 1; k <= 4; k++) { o[k]! += 2 * v * Math.cos(2 * Math.PI * k * t) / N; o[k + 4]! += 2 * v * Math.sin(2 * Math.PI * k * t) / N } }
   return o

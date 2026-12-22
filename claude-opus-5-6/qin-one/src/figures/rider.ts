@@ -119,12 +119,8 @@ function robe(): { f: F3; hem: F3 } {
 const GUISE = head(HEADS[3]!)
 function riderParts(): Part[] {
   const list: Part[] = [], add = (p: Part) => list.push(p), base: V3 = [0, HEAD_Y, 0]
-  // 脸与眉须取自步卒的第四张脸；鼻梁高，根部用一条芯填实
-  const solid = (f: F3, b: Box): F3 => new Clay().add(fn(f, b)).add(cap([0, -0.008, 0.081], [0, -0.037, 0.0865], 0.005, 0.006), 0.006).build()
-  for (const p of GUISE.parts) {
-    if (p.name === 'eye' || p.name === 'whiskers') add(p)
-    if (p.name === 'face' || p.name === 'face1') add({ ...p, f: solid(p.f, p.box), ...(p.fine ? { fine: { ...p.fine, ...(p.fine.f ? { f: solid(p.fine.f, p.box) } : {}) } } : {}) })
-  }
+  // 脸与眉须取自步卒的第四张脸
+  for (const p of GUISE.parts) if (['eye', 'whiskers', 'face', 'face1'].includes(p.name)) add(p)
   add(plainHead({ tris: [0, 0, 20] }))
   // 落到脸皮上，再抬起 d
   const face = GUISE.parts[0]!.f, on = (d: number, ...p: V3): V3 => { for (let i = 0; i < 8; i++) { const e = 0.001, k = face(...p) - d, n = unit([face(p[0] + e, p[1], p[2]) - face(p[0] - e, p[1], p[2]), face(p[0], p[1] + e, p[2]) - face(p[0], p[1] - e, p[2]), face(p[0], p[1], p[2] + e) - face(p[0], p[1], p[2] - e)]); p = [p[0] - n[0] * k, p[1] - n[1] * k, p[2] - n[2] * k] } return p }

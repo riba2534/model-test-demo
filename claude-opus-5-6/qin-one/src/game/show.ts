@@ -10,7 +10,7 @@ import { march, syzygy } from './story.ts'
 import { SKY } from './world.ts'
 
 /** 一个场面：点了就演，镜头全程编排好，计算照样是真算 */
-export interface Show { name: string; line: string; play(g: Game, s: Scope): Promise<string> }
+interface Show { name: string; line: string; play(g: Game, s: Scope): Promise<string> }
 
 const ZD = cellZ(DISPLAY.v + DISPLAY.h / 2)
 /** 切到一个镜头，停 seconds 秒。note 为随镜头换上的字幕 */
