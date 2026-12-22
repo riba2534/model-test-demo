@@ -3,7 +3,7 @@
  * 布筒按 rows × cols 的网格排布，行自上而下，列绕一周。
  */
 import type { Tri } from './mesh.ts'
-import { clamp, cross, smooth, sub3, unit, type F3, type V3 } from './sdf.ts'
+import { clamp, cross, dice, smooth, sub3, unit, type F3, type V3 } from './sdf.ts'
 
 export interface Cloth { pos: Float64Array; rows: number; cols: number }
 interface Garment {
@@ -31,11 +31,9 @@ interface Garment {
   seed: number
 }
 
-const rand = (s: number) => { let x = (s * 2654435761) >>> 0 || 1; return () => { x ^= x << 13; x >>>= 0; x ^= x >>> 17; x ^= x << 5; x >>>= 0; return x / 4294967296 } }
-
 /** 扩展位置动力学：先用粗网格定下大褶，再加密一倍补出细褶 */
 export function drape(g: Garment): Cloth {
-  const rnd = rand(g.seed), R = g.rows >> 1, C = g.cols >> 1, P = new Float64Array((R + 1) * C * 3), ph = [rnd() * 6.28, rnd() * 6.28, rnd() * 6.28]
+  const rnd = dice(g.seed), R = g.rows >> 1, C = g.cols >> 1, P = new Float64Array((R + 1) * C * 3), ph = [rnd() * 6.28, rnd() * 6.28, rnd() * 6.28]
   for (let j = 0; j <= R; j++) {
     const t = j / R, ring: V3[] = Array.from({ length: C }, (_, i) => g.at(t, i / C * Math.PI * 2)), c = [0, 1, 2].map(k => ring.reduce((s, p) => s + p[k]!, 0) / C) as [number, number, number]
     let l = 0

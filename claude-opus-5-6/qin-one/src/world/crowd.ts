@@ -10,11 +10,12 @@ interface Glsl { pose: string; surface: string }
 /** 各级 LOD 的最远距离（米），与每块的站位边长 */
 interface CrowdRange { lod: [number, number, number, number] }
 const TILE = [4, 4, 16, 32] as const
-const MAX_TILES = [6000, 0, 2600, 2400] as const
+/** 近处逐人挑选时最多的 4×4 块数；第 2、3 级各自最多的块数 */
+const NEAR_TILES = 6000, FAR_TILES = [2600, 2400] as const
 const ROLL_W = 2048
 
 /** 中远处：整块站位一批，由着色器查点名册决定谁在 */
-interface Batch { mesh: Mesh; geometry: InstancedBufferGeometry; tiles: Float32Array; n: number; lod: number; count: number; /** x 为点名册起始行，y 为首块在块表中的序号 */ base: IUniform<Vector2> }
+interface Batch { mesh: Mesh; geometry: InstancedBufferGeometry; tiles: Float32Array; n: number; lod: number; /** x 为点名册起始行，y 为首块在块表中的序号 */ base: IUniform<Vector2> }
 /** 近处：一件造型的一级精度，逐人列出 */
 interface Rail { mesh: Mesh; geometry: InstancedBufferGeometry; men: InstancedBufferAttribute; n: number }
 /** 一群可逐人挑选的造型：rails[级][件]，级 0 为特写 */
@@ -122,7 +123,7 @@ export class Crowd {
   private readonly renderer: WebGLRenderer
   private readonly formation: Formation
   private readonly materials = new Map<string, LitMaterial>()
-  private readonly tiles = new Float32Array(MAX_TILES[0] * 2)
+  private readonly tiles = new Float32Array(NEAR_TILES * 2)
   private readonly lib: FigureLibrary
   /** 成阵后每 4×4 个站位里哪些有人（16 位），及 4、8、16、32 各级块边长下哪些块里有人 */
   private masks: Uint16Array | null = null
@@ -136,7 +137,7 @@ export class Crowd {
     this.near = [rack('soldier', false), rack('scribe', false)]
     this.shadowNear = [rack('soldier', true), rack('scribe', true)]
     for (const l of [2, 3] as const) {
-      const pair = (shadow: boolean) => ({ men: this.batch(lib.instance('soldier', l), glsl, l, false, shadow, shadow ? 900 : MAX_TILES[l]), scribes: this.batch(lib.instance('scribe', l), glsl, l, true, shadow, shadow ? 900 : MAX_TILES[l]) })
+      const pair = (shadow: boolean) => ({ men: this.batch(lib.instance('soldier', l), glsl, l, false, shadow, shadow ? 900 : FAR_TILES[l - 2]!), scribes: this.batch(lib.instance('scribe', l), glsl, l, true, shadow, shadow ? 900 : FAR_TILES[l - 2]!) })
       this.far.push(pair(false)); this.shadowFar.push(pair(true))
     }
     this.endShadow()
@@ -174,7 +175,7 @@ void main(){ ivec2 b=ivec2(gl_FragCoord.xy)*4; int n=0; for(int i=0;i<16;i++) if
     const mesh = new Mesh(g, shadow ? mat.depth : mat)
     mesh.frustumCulled = false
     this.group.add(mesh)
-    return { mesh, geometry: g, tiles: new Float32Array(max * 2), n: TILE[lod]!, lod, count: 0, base }
+    return { mesh, geometry: g, tiles: new Float32Array(max * 2), n: TILE[lod]!, lod, base }
   }
   /** level 0 为特写级，1、2 对应第 0、1 级。材质按级共用 */
   private rail(g: InstancedBufferGeometry, glsl: Glsl, level: number, scribe: boolean, shadow: boolean, max: number): Rail {
@@ -195,8 +196,8 @@ void main(){ ivec2 b=ivec2(gl_FragCoord.xy)*4; int n=0; for(int i=0;i<16;i++) if
     return surfaceMaterial({
       name: `crowd${fine ? 'F' : lod}${scribe ? 's' : ''}`, side: DoubleSide,
       uniforms: { ...f.uniforms, ...this.uniforms, ...(base ? { rBase: base } : {}), rA: { value: roll[0] }, rB: { value: roll[1] }, rTile: { value: book.blocks } },
-      defines: { FIGURE_LOD: lod, FIGURE_KIND: scribe ? 1 : 0, TILE: TILE[lod]!, ...(fine ? { FINE: 1 } : {}), ...(base ? {} : { SINGLE: 1 }), ...(scribe ? { SCRIBE: 1 } : {}), ...(shadow ? { SHADOW_BATCH: 1 } : lod < 2 ? { FLUX: '(fForm>0.&&fForm<1.)||fLift.y>0.?.6:0.' } : {}) }, // 成阵与升空时近处的人都在走动，少用历史画面，脸才不糊
-      varyings: `VARY vec3 vRest; VARY vec3 vRestN; VARY vec4 vPaint; flat VARY int vMat; flat VARY ivec2 vCell; flat VARY vec4 vFlagW; flat VARY vec4 vFlagB; flat VARY vec2 vInfo; VARY float vHigh;`,
+      defines: { FIGURE_LOD: lod, FIGURE_KIND: scribe ? 1 : 0, TILE: TILE[lod]!, ...(fine ? { FINE: 1 } : {}), ...(base ? {} : { SINGLE: 1 }), ...(shadow ? { SHADOW_BATCH: 1 } : lod < 2 ? { FLUX: '(fForm>0.&&fForm<1.)||fLift.y>0.?.6:0.' } : {}) }, // 成阵与升空时近处的人都在走动，少用历史画面，脸才不糊
+      varyings: `VARY vec3 vRest; VARY vec3 vRestN; VARY vec4 vPaint; flat VARY int vMat; flat VARY ivec2 vCell; flat VARY vec3 vFlagW; flat VARY vec3 vFlagB; flat VARY vec2 vInfo;`,
       vertexHead: `in uvec4 aRig; in vec4 aPaint;
 #ifdef SINGLE
 in uvec4 aMan;
@@ -218,7 +219,7 @@ ${fig.pose}`,
   #if defined(SHADOW_BATCH) || defined(SINGLE)
   ok=true;
   #else
-  ok=dist<cLod[FIGURE_LOD]${lod > 0 ? '&&dist>=cLod[FIGURE_LOD-1]' : ''};
+  ok=dist<cLod[FIGURE_LOD]&&dist>=cLod[FIGURE_LOD-1];
   #if FIGURE_LOD==3
   ok=ok&&h1>smoothstep(cLod[3]*.72,cLod[3],dist);
   #endif
@@ -226,14 +227,14 @@ ${fig.pose}`,
   Man man; man.kind=K_NONE; vec2 shift=vec2(0); float moving=0.;
   if(ok){ vec4 a=texelFetch(rA,at,0); int code=int(a.x+.5); man.kind=code&7; ok=man.kind!=K_NONE&&(man.kind==K_SCRIBE)==(FIGURE_KIND==1);
     if(ok){ vec4 b=texelFetch(rB,at,0); man.block=(code>>3)&7; man.color=fPalette[(code>>6)&15]; man.white=man.kind==K_LEAVING?0.:a.y; man.black=a.z; man.yaw=a.w; man.form=man.kind==K_LEAVING?a.y:1.; shift=b.xy; moving=b.z; man.busy=b.w; } }
-  if(!ok){ gl_Position=vec4(0.,0.,0.,-1.); vP=vec3(0); vO=vec3(0); vN=vec3(0,1,0); vRest=vec3(0); vRestN=vec3(0,1,0); vPaint=vec4(0); vMat=0; vCell=cell; vFlagW=vec4(0); vFlagB=vec4(0); vInfo=vec2(0); vHigh=0.; return; }
+  if(!ok){ gl_Position=vec4(0.,0.,0.,-1.); vP=vec3(0); vO=vec3(0); vN=vec3(0,1,0); vRest=vec3(0); vRestN=vec3(0,1,0); vPaint=vec4(0); vMat=0; vCell=cell; vFlagW=vec3(0); vFlagB=vec3(0); vInfo=vec2(0); return; }
   vec3 p=position, n=normal;
   Pose q; q.swayR=sin(uTime*1.7+h0*40.)*.05; q.swayL=sin(uTime*1.5+h1*40.)*.05;
   q.raiseR=man.white*(.93+.07*h1); q.raiseL=man.black*(.93+.07*h2);
   float leave=man.kind==K_LEAVING?1.:0.;
-  q.walk=uTime*(9.+h0*2.)+h1*6.283; q.stride=moving*(1.3+leave*.7); q.headYaw=(h2-.5)*.35+sin(uTime*.4+h0*60.)*.08; q.headPitch=(h1-.5)*.12-.05; q.lean=moving*.12; q.breathe=uTime*1.4+h0*6.28; q.kneel=0.; q.wind=length(uWind)*(.75+.5*vnoise(vec2(cell)*.05+uTime*.6)); q.seed=h0;
-  #ifdef SCRIBE
-  q.kneel=uTime*(3.+7.*man.busy)+h0*50.; q.headYaw*=.4; q.lean=man.busy*.15;
+  q.walk=uTime*(9.+h0*2.)+h1*6.283; q.stride=moving*(1.3+leave*.7); q.headYaw=(h2-.5)*.35+sin(uTime*.4+h0*60.)*.08; q.headPitch=(h1-.5)*.12-.05; q.lean=moving*.12; q.breathe=uTime*1.4+h0*6.28; q.write=0.; q.wind=length(uWind)*(.75+.5*vnoise(vec2(cell)*.05+uTime*.6)); q.seed=h0;
+  #if FIGURE_KIND == 1
+  q.write=uTime*(3.+7.*man.busy)+h0*50.; q.headYaw*=.4; q.lean=man.busy*.15;
   #endif
   // 引力上托
   float lift=0.; vec3 fly=vec3(0); if(fLift.y>0.){ float t=max(fLift.x-h0*5.-length(vec2(cell-CELLS/2))*.0009,0.); lift=t*t*(.35+.5*h1)*fLift.y; fly=vec3(sin(h1*40.+t*.2),0.,cos(h2*40.+t*.17))*lift*.12; q.raiseR=mix(q.raiseR,.6+.4*sin(uTime*2.+h0*50.),min(t,1.)); q.raiseL=mix(q.raiseL,.6+.4*cos(uTime*2.3+h1*50.),min(t,1.)); q.stride=min(t,1.)*.8; }
@@ -243,13 +244,13 @@ ${fig.pose}`,
   if(lift>0.){ float a=lift*.05*(h1-.5)*4.; float ca=cos(a),sa=sin(a); p.y-=.9; p.yz=mat2(ca,sa,-sa,ca)*p.yz; n.yz=mat2(ca,sa,-sa,ca)*n.yz; p.y+=.9; }
   float cy=cos(yaw),sy=sin(yaw); p.xz=mat2(cy,-sy,sy,cy)*p.xz; n.xz=mat2(cy,-sy,sy,cy)*n.xz; p*=sc;
   vec3 off=rel+p+vec3((h0-.5)*.16+shift.x*CS,lift,(h1-.5)*.16-shift.y*CS)+fly;
-  vHigh=position.y; vRest=position; vRestN=normal; vPaint=aPaint; vMat=int(aRig.w); vCell=cell;
+  vRest=position; vRestN=normal; vPaint=aPaint; vMat=int(aRig.w); vCell=cell;
   #if FIGURE_KIND == 0 && !defined(SINGLE)
   vMat=worn(vMat,aPaint.y,dressOf(cellHash(cell+ivec2(${DRESS_AT}))));
   #endif
   bool dual=man.kind==K_CHIP||man.kind==K_TRACE;
-  vFlagW=vec4(dual?vec3(.82,.79,.72):man.color,1.); vFlagB=vec4(dual?vec3(.012,.012,.014):man.color,1.);
-  if(man.kind==K_RESERVE||man.kind==K_LEAVING||man.kind==K_SCRIBE){ vFlagW.rgb=vec3(.7,.66,.58); vFlagB.rgb=vec3(.015); }
+  vFlagW=dual?vec3(.82,.79,.72):man.color; vFlagB=dual?vec3(.012,.012,.014):man.color;
+  if(man.kind==K_RESERVE||man.kind==K_LEAVING||man.kind==K_SCRIBE){ vFlagW=vec3(.7,.66,.58); vFlagB=vec3(.015); }
   vInfo=vec2(float(man.kind)+.125*float(man.block),dist);
   P=off+uCam; N=normalize(n);
   vP=P; vN=N; vO=off; mat4 vr=viewMatrix; vr[3]=vec4(0,0,0,1);
@@ -262,15 +263,15 @@ ${fig.pose}`,
       surface: /* glsl */ `
   Man man; man.kind=int(vInfo.x+.01); man.block=int(fract(vInfo.x+.001)*8.+.3); float h=cellHash(vCell+ivec2(13,7));
   FigureTint t; t.robe=robeOf(vCell,man); t.armor=mix(vec3(.040,.030,.024),vec3(.072,.045,.030),h); if(man.kind==K_CHIP) t.armor=mix(vec3(.022,.018,.017),vec3(.04,.028,.022),h);
-  t.cord=mix(vec3(.38,.03,.02),vec3(.28,.05,.03),h); t.trouser=mix(vec3(.08,.07,.06),vec3(.05,.07,.09),fract(h*7.)); t.flagR=vFlagW.rgb; t.flagL=vFlagB.rgb; t.skin=fract(h*13.); t.wear=fract(h*29.); t.fade=fract(h*53.);
-  figureSurface(vMat,vRest,normalize(vRestN),vPaint,t,1.,s);
-  if(fSnow>0.){ float w=fSnow*smoothstep(.45,.8,s.N.y)*smoothstep(.9,1.5,vHigh)*(vMat==8||vMat==9?0.:1.); s.albedo=mix(s.albedo,vec3(.75,.78,.82),w*.8); }
+  t.cord=mix(vec3(.38,.03,.02),vec3(.28,.05,.03),h); t.trouser=mix(vec3(.08,.07,.06),vec3(.05,.07,.09),fract(h*7.)); t.flagR=vFlagW; t.flagL=vFlagB; t.skin=fract(h*13.); t.wear=fract(h*29.); t.fade=fract(h*53.);
+  figureSurface(vMat,vRest,normalize(vRestN),vPaint,t,s);
+  if(fSnow>0.){ float w=fSnow*smoothstep(.45,.8,s.N.y)*smoothstep(.9,1.5,vRest.y)*(vMat==8||vMat==9?0.:1.); s.albedo=mix(s.albedo,vec3(.75,.78,.82),w*.8); }
   // 入夜后显示旗阵脚下点灯，灯光透过旗面
-  if(man.kind==K_SHOW&&(vMat==8||vMat==9)) s.emissive+=vFlagW.rgb*uTorch*LANTERN*2.2;
+  if(man.kind==K_SHOW&&(vMat==8||vMat==9)) s.emissive+=vFlagW*uTorch*LANTERN*2.2;
   // 前后左右的袍泽彼此遮挡：级联阴影之外用解析近似
   float el=max(uSunDir[0].y,.0)/max(length(uSunDir[0].xz),.05); float lit=1.68-CS*1.25*el; float dense=man.kind==K_LEAVING?.6:1.;
   float self=smoothstep(lit-.22,lit+.16,vP.y); float farMix=smoothstep(70.,125.,vInfo.y); if(fLift.y<=0.) s.sunVis=mix(1.,mix(1.,self,dense),farMix);
-  s.ao*=mix(.32,1.,smoothstep(.0,1.55,vHigh))*mix(1.,.86,dense);`,
+  s.ao*=mix(.32,1.,smoothstep(.0,1.55,vRest.y))*mix(1.,.86,dense);`,
     })
   }
 
@@ -307,15 +308,14 @@ ${fig.pose}`,
       const R = Math.sqrt(h2), big = 16 * S, u0 = Math.max(0, Math.floor(worldU(eye.x - R) / 16)), u1 = Math.min(CELLS / 16 - 1, Math.floor(worldU(eye.x + R) / 16)), v0 = Math.max(0, Math.floor(worldV(eye.z + R) / 16)), v1 = Math.min(CELLS / 16 - 1, Math.floor(worldV(eye.z - R) / 16)), side = CELLS / 4
       const occ = live ? this.occupied : [], masks = live ? this.masks : null, tiles = this.tiles
       let k = 0
-      const rise = (x: number, z: number, half: number): number => { if (!lift) return 0; const f = this.formation.uniforms.fLift.value, t = Math.max(0, f.x - (Math.hypot(x, z - MID_Z) - half) / S * 0.0009); return t * t * 0.85 * f.y }
-      const seen = (x: number, z: number, half: number): boolean => { const top = rise(x, z, half), d = Math.sqrt((x - eye.x) ** 2 + (z - eye.z) ** 2 + eye.y * eye.y); s.center.set(x, 1.35 + top / 2, z); s.radius = half + 1.7 + top * 0.62; return d - half <= max && F.intersectsSphere(s) }
+      const seen = (x: number, z: number, half: number): boolean => { const top = this.rise(x, z, half), d = Math.sqrt((x - eye.x) ** 2 + (z - eye.z) ** 2 + eye.y * eye.y); s.center.set(x, 1.35 + top / 2, z); s.radius = half + 1.7 + top * 0.62; return d - half <= max && F.intersectsSphere(s) }
       for (let v = v0; v <= v1; v++) for (let u = u0; u <= u1; u++) {
         if (occ[2] && !occ[2][v * (CELLS / 16) + u]) continue
         if (!seen((u + 0.5) * big - 3000, BOARD_Z0 - (v + 0.5) * big, big * 0.7072)) continue
         for (let j = 0; j < 4; j++) for (let i = 0; i < 4; i++) {
           const a = u * 4 + i, b = v * 4 + j
           if (masks && !masks[b * side + a]) continue
-          if (k < MAX_TILES[0] && seen((a + 0.5) * 4 * S - 3000, BOARD_Z0 - (b + 0.5) * 4 * S, 4 * S * 0.7072)) { tiles[k * 2] = a; tiles[k * 2 + 1] = b; k++ }
+          if (k < NEAR_TILES && seen((a + 0.5) * 4 * S - 3000, BOARD_Z0 - (b + 0.5) * 4 * S, 4 * S * 0.7072)) { tiles[k * 2] = a; tiles[k * 2 + 1] = b; k++ }
         }
       }
       const at = roll.add(tiles, k, 4), per = ROLL_W / 4, cx = this.uniforms.cCell.value.x, cy = this.uniforms.cCell.value.y, fr = this.uniforms.cFrac.value
@@ -334,9 +334,11 @@ ${fig.pose}`,
     for (const r of racks) for (const l of r.rails) for (const q of l) { q.geometry.instanceCount = q.n; q.mesh.visible = q.n > 0; if (q.n) { q.men.clearUpdateRanges(); q.men.addUpdateRange(0, q.n * 4); q.men.needsUpdate = true } }
   }
 
+  /** 升空时一块站位里的人散布在地面到这个高度之间（与着色器中 lift 的上限一致） */
+  private rise(x: number, z: number, half: number): number { const f = this.formation.uniforms.fLift.value; if (f.y <= 0) return 0; const t = Math.max(0, f.x - (Math.hypot(x, z - MID_Z) - half) / S * 0.0009); return t * t * 0.85 * f.y }
   private commit(b: Batch, roll: Roll, k: number): void {
     const r = roll.add(b.tiles, k, b.n)
-    b.base.value.set(r.row, r.first); b.count = r.count
+    b.base.value.set(r.row, r.first)
     b.geometry.instanceCount = r.count * b.n * b.n
     b.mesh.visible = r.count > 0
   }
@@ -345,7 +347,7 @@ ${fig.pose}`,
     const n = b.n, w = n * S, half = w * 0.7072 + 3
     const arr = b.tiles, max = arr.length / 2, occ = this.formation.uniforms.fForm.value >= 1 ? this.occupied[b.lod] : undefined, side = CELLS / n
     let k = 0
-    const h2 = far * far - eye.y * eye.y, lift = this.formation.uniforms.fLift.value
+    const h2 = far * far - eye.y * eye.y
     if (h2 > 0) {
       const r = Math.sqrt(h2), tmax = CELLS / n - 1
       const vLo = scribe ? Math.floor(DISK.v / n) : 0, vHi = scribe ? tmax : Math.min(tmax, Math.ceil(DISK.v / n) - 1)
@@ -359,9 +361,7 @@ ${fig.pose}`,
           const x = (u + 0.5) * w - 3000
           const dx = x - eye.x, dz = z - eye.z, d = Math.sqrt(dx * dx + dz * dz + eye.y * eye.y)
           if (d - half > far || d + half < near) continue
-          // 升空时块内的人散布在地面到最高处之间，按整段高度判断（与着色器中的 lift 上限一致）
-          let top = 0
-          if (lift.y > 0) { const t = Math.max(0, lift.x - (Math.hypot(x, z - MID_Z) - half) / S * 0.0009); top = t * t * 0.85 * lift.y }
+          const top = this.rise(x, z, half)
           s.center.set(x, 1.3 + top / 2, z); s.radius = half + top * 0.62
           if (!this.frustum.intersectsSphere(s)) continue
           arr[k * 2] = u; arr[k * 2 + 1] = v; k++

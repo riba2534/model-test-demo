@@ -1,4 +1,4 @@
-import { Color, Matrix4, Vector2, Vector3, Vector4, type IUniform, type Texture } from 'three'
+import { AddEquation, Color, ConstantAlphaFactor, Matrix4, OneFactor, Vector2, Vector3, Vector4, type IUniform, type Texture } from 'three'
 
 export const MAX_LIGHTS = 12
 export const MAX_SUNS = 3
@@ -53,3 +53,9 @@ float vnoise3(vec3 p){ vec3 i=floor(p),f=fract(p); f=f*f*(3.-2.*f);
 float fbm(vec2 p){ float a=.5,s=0.; for(int i=0;i<5;i++){ s+=a*vnoise(p); p=mat2(1.6,1.2,-1.2,1.6)*p+17.3; a*=.5; } return s; }
 float fbm3(vec3 p){ float a=.5,s=0.; for(int i=0;i<4;i++){ s+=a*vnoise3(p); p=p*2.03+11.7; a*=.5; } return s; }
 `
+
+/**
+ * 火焰与火星不写深度，跨帧累积找不到它们的去向。混合时在透明度通道里留下大于一的记号，累积时多取当前帧：
+ * 片元的透明度直接累加；grow 是每盖一层放大的倍数，给透明度恒为零的火星用。
+ */
+export const flux = (grow = 1) => ({ blendEquationAlpha: AddEquation, blendSrcAlpha: OneFactor, blendDstAlpha: ConstantAlphaFactor, blendAlpha: grow }) as const

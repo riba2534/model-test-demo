@@ -10,7 +10,7 @@ import { cuirassPlates, pauldronPlates } from './lamellar.ts'
 import { grip } from './human.ts'
 import { mirrored, rigid, type BoneFn, type FigureDef, type Part } from './part.ts'
 import { box, cap, Clay, ell, loft, mix3, smooth, type F3 } from './sdf.ts'
-import { armBone, chest, fistParts, handFlags, lapel, legBone, shoe, skirtBone, torsoBone, trousers, YOKE } from './soldier.ts'
+import { armBone, chest, COLLAR, fistParts, handFlags, lapel, legBone, shoe, skirtBone, torsoBone, trousers, YOKE } from './soldier.ts'
 import { Bone, Mat } from './types.ts'
 
 const def = (parts: Part[], raws: FigureDef['raws'] = []): FigureDef => ({ kind: 'soldier', lods: 2, parts, raws, radius: 1.5 })
@@ -32,10 +32,10 @@ function gusset(): Part {
   const c = new Clay().add(ell([0.142, 1.383, -0.012], [0.046, 0.054, 0.055], [0, 0, -20])).shape((x, y, z, d) => d - 0.0035 * Math.sin(Math.atan2(z + 0.012, y - 1.383) * 9 + x * 40))
   return { name: 'gusset', mat: Mat.ROBE, f: c.build(), box: c.box, h: 0.007, tris: [130, 24], fine: { h: 0.0045, tris: 520 }, bone: rigid(Bone.TORSO), pair: true, solid: false, margin: 1, ao: 0.5, paint: (_x, _y, _z, p) => { p[1] = 0.45 } }
 }
-/** 交领与中衣；open 时衣领敞成 V 形，中衣只留领口以上的一块 */
+/** 交领与中衣；open 时外衣的领已连在衣身上，只出中衣，且只留领口以上的一块 */
 export function collars(open = false): Part[] {
   const list: Part[] = [], fine = { h: 0.0026, tris: 620 }
-  for (const [n, s, o, w, lift, linen] of [['lapelL', 1, 0.007, 0.037, 0, 0], ['lapelR', -1, 0.0005, 0.037, 0, 0], ['innerL', 1, -0.0035, 0.03, 0.017, 1], ['innerR', -1, -0.005, 0.03, 0.017, 1]] as const) {
+  for (const [n, s, o, w, lift, linen] of open ? COLLAR.slice(2) : COLLAR) {
     const c = lapel(s, o, w, YOKE, lift)
     list.push({ name: n, mat: Mat.ROBE, f: c.build(), box: c.box, h: 0.0048, tris: linen ? [110, 0] : [190, 26], fine, bone: torsoBone, margin: open ? 1 : 0.002, paint: (_x, _y, _z, p) => { p[0] = linen; p[1] = 0.5; p[2] = 1 } })
   }
@@ -75,7 +75,7 @@ export function robe(seed: number): FigureDef {
     { name: 'tail', mat: Mat.LEATHER, f: tail.build(), box: tail.box, h: 0.004, tris: [36, 0], fine: { h: 0.003, tris: 90 }, bone: torsoBone },
   ]
   // 领口里的中衣
-  return def([...list, ...collars(true).filter(p => !p.name.startsWith('lapel'))])
+  return def([...list, ...collars(true)])
 }
 
 /** 手、腿、履与双旗，人人相同 */

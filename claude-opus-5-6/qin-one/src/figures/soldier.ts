@@ -55,6 +55,8 @@ function sleeve(r0 = 0.066, r1 = 0.057, r2 = 0.05): Clay {
 
 /** 领下的躯干外形：颈根向肩胸展开 */
 export const YOKE: [number, number, number, number][] = [[1.24, 0.17, 0.118, 0.004], [1.33, 0.163, 0.114, 0.002], [1.4, 0.136, 0.1, -0.004], [1.44, 0.098, 0.086, -0.01], [1.475, 0.0745, 0.074, -0.014], [1.51, 0.0665, 0.068, -0.018], [1.55, 0.065, 0.066, -0.02]]
+/** 交领两片、中衣领两片：名字、左右、抬出、宽、上移、是否中衣 */
+export const COLLAR = [['lapelL', 1, 0.007, 0.037, 0, 0], ['lapelR', -1, 0.0005, 0.037, 0, 0], ['innerL', 1, -0.0035, 0.03, 0.017, 1], ['innerR', -1, -0.005, 0.03, 0.017, 1]] as const
 /**
  * 交领：贴着颈胸的窄带，由一个斜面截出。side 为 1 是左襟（在外，压向右侧）；reach 为越过中线的距离，low 为下端高度
  */
@@ -140,7 +142,7 @@ export function bodyParts(): Part[] {
   const list: Part[] = [], add = (p: Part) => list.push(p)
   const sl = sleeve()
   add({ name: 'sleeve', mat: Mat.ROBE, f: sl.build(), box: sl.box, h: 0.008, tris: [245, 48, 0], bone: armBone, pair: true, paint: (_x, y, z, p) => { p[2] = 0.5 + (0.921 - y + (z - 0.05) * 0.35) * 6 } })
-  for (const [n, s, o, w, lift, linen] of [['lapelL', 1, 0.007, 0.037, 0, 0], ['lapelR', -1, 0.0005, 0.037, 0, 0], ['innerL', 1, -0.0035, 0.03, 0.017, 1], ['innerR', -1, -0.005, 0.03, 0.017, 1]] as const) {
+  for (const [n, s, o, w, lift, linen] of COLLAR) {
     const c = lapel(s, o, w, YOKE, lift)
     add({ name: n, mat: Mat.ROBE, f: c.build(), box: c.box, h: 0.0048, tris: linen ? [70, 0, 0] : [170, 24, 0], bone: torsoBone, margin: 0.002, paint: (_x, _y, _z, p) => { p[0] = linen; p[2] = 1 } })
   }

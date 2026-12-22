@@ -1,6 +1,6 @@
 /** 火：鼎中烈焰用体积步进，火把与灯苗用公告板，另有火星与浓烟 */
 import { BufferAttribute, BufferGeometry, CustomBlending, AddEquation, DoubleSide, GLSL3, InstancedBufferAttribute, InstancedBufferGeometry, Mesh, OneFactor, OneMinusSrcAlphaFactor, ShaderMaterial } from 'three'
-import { G, NOISE } from '../render/shared.ts'
+import { flux, G, NOISE } from '../render/shared.ts'
 import type { V3 } from './geo.ts'
 import { S } from './glsl.ts'
 
@@ -16,12 +16,12 @@ const quad = (): InstancedBufferGeometry => {
 }
 const blend = { transparent: true, depthWrite: false, side: DoubleSide, blending: CustomBlending, blendEquation: AddEquation, blendSrc: OneFactor, blendDst: OneMinusSrcAlphaFactor } as const
 
-function make(name: string, at: Float32Array, vertex: string, fragment: string, order: number): Mesh {
+function make(name: string, at: Float32Array, vertex: string, fragment: string, order: number, grow?: number): Mesh {
   const g = quad()
   g.setAttribute('aAt', new InstancedBufferAttribute(at, 4))
   g.instanceCount = at.length / 4
   const m = new Mesh(g as BufferGeometry, new ShaderMaterial({
-    name, glslVersion: GLSL3, uniforms: { ...G, ...S }, ...blend,
+    name, glslVersion: GLSL3, uniforms: { ...G, ...S }, ...blend, ...(grow ? flux(grow) : {}),
     vertexShader: `${NOISE}${AIR} uniform float uFire,uBrazier,uCrack; in vec4 aAt; out vec2 q; out vec3 wp; flat out vec4 at; flat out float k; void main(){ at=aAt; q=position.xy; ${vertex} }`,
     fragmentShader: `precision highp float; ${NOISE}${AIR} uniform float uFire,uBrazier,uGlow; uniform vec3 uAmb[6]; uniform vec3 uSunCol[3]; in vec2 q; in vec3 wp; flat in vec4 at; flat in float k; layout(location=0) out vec4 o; ${fragment}`,
   }))
@@ -63,7 +63,7 @@ function pyres(at: V3[]): Mesh {
       for(int i=0;i<N;i++){ vec3 p=ro+rd*(t0+(float(i)+j)*dt); vec2 f=flame(p,uTime,H); if(f.x<=.002) continue;
         float tc=f.y; vec3 e=mix(vec3(.55,.035,.002),vec3(1.05,.20,.016),smoothstep(.05,.38,tc)); e=mix(e,vec3(1.75,.70,.10),smoothstep(.32,.72,tc)); e=mix(e,vec3(2.5,1.45,.42),smoothstep(.72,1.,tc));
         float ab=1.-exp(-f.x*(1.15-.35*tc)*dt); col+=T*ab*e; T*=1.-ab; if(T<.03) break; }
-      float a=1.-T; if(a<.003) discard; float air=airT(wp); o=vec4(col*uGlow*mix(.5,1.,k)*air,a*.82*air); }`, 40)
+      float a=1.-T; if(a<.003) discard; float air=airT(wp); o=vec4(col*uGlow*mix(.5,1.,k)*air,a*.82*air); }`, 40, 1.35)
 }
 
 /** 小火：xyz 为火口，w 为高度；w 取负时为常燃的灯苗 */
@@ -77,7 +77,7 @@ function torches(list: [V3, number][]): Mesh {
       x+=(vnoise(vec2(x*1.3+sd,y*2.2-t*2.4))-.5)*y*1.5*fr+(vnoise(vec2(x*3.4+sd,y*5.-t*4.6))-.5)*y*.7*fr; float w=.62*pow(max(1.-y,0.),.72)*smoothstep(-.02,.20,y);
       float n=vnoise(vec2(x*4.+sd,y*4.2-t*4.))*.6+vnoise(vec2(x*9.,y*8.-t*7.))*.4; float d=1.-abs(x)/max(w,.01); float e=d+(n-.55)*(.5+1.5*y)*fr-y*.25; float den=smoothstep(.02,.45,e); if(den<.004) discard;
       vec3 c=mix(vec3(.9,.07,.006),vec3(1.,.27,.03),smoothstep(.1,.55,e)); c=mix(c,vec3(1.,.56,.17),smoothstep(.5,1.05,e+.12*(1.-y))); float air=airT(wp);
-      o=vec4(c*den*(.55+1.75*smoothstep(.2,1.,e))*uGlow*k*air*(.88+.12*sin(uTime*13.+sd)), den*.55*k*air); }`, 41)
+      o=vec4(c*den*(.55+1.75*smoothstep(.2,1.,e))*uGlow*k*air*(.88+.12*sin(uTime*13.+sd)), den*.55*k*air); }`, 41, 1.35)
 }
 
 /** 火星 */
@@ -88,7 +88,7 @@ function sparks(at: V3[]): Mesh {
     #define PATH(q) (vec3((h.x-.5)*2.4,0.,(h.z-.5)*2.4)*(.5+q)+vec3(uWind.x,0,uWind.y)*(q*q*9.)+vec3(sin(q*11.+s)*.6*q,1.2+q*(8.+7.*h.y)-q*q*3.,cos(q*9.+s*2.)*.6*q))
     vec3 p=aAt.xyz+PATH(a), p2=aAt.xyz+PATH((a+.012)); vec3 v=normalize(p2-p), e=normalize(uCam-p), r=normalize(cross(v,e)); float D=length(uCam-p), px=2.*D/(projectionMatrix[1][1]*uRes.y), z=max(.018+.02*h.z,px*.7);
     k=uFire*(1.-a)*smoothstep(0.,.06,a)*min(1.,(.03/z))*(.6+.4*sin(uTime*30.+s)); wp=p+r*position.x*z+v*(position.y-.5)*z*7.; gl_Position=k<.01?vec4(2.,2.,2.,0.):projectionMatrix*viewMatrix*vec4(wp,1.);`, /* glsl */ `
-    void main(){ float d=1.-length(vec2(q.x,(q.y-.5)*2.)); if(d<=0.) discard; o=vec4(vec3(1.,.36,.07)*d*k*5.*uGlow*airT(wp),0.); }`, 42)
+    void main(){ float d=1.-length(vec2(q.x,(q.y-.5)*2.)); if(d<=0.) discard; o=vec4(vec3(1.,.36,.07)*d*k*5.*uGlow*airT(wp),0.); }`, 42, 2)
 }
 
 /** 烟柱：由下至上变大变淡的烟团 */

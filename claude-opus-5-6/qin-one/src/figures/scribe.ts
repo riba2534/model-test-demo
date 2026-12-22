@@ -72,7 +72,7 @@ export function gown(seed: number): FigureDef {
     bodicePart(seed + 5),
     { name: 'sash', mat: Mat.CORD, f: sa.build(), box: sa.box, h: 0.006, tris: [260, 40], fine: { h: 0.0042, tris: 1000 }, bone: onTorso, margin: 0.003 },
     { name: 'knot', mat: Mat.CORD, f: knot.build(), box: knot.box, h: 0.0036, tris: [150, 0], fine: { h: 0.0024, tris: 620 }, bone: onTorso, margin: 0.004 },
-    ...collars(true).filter(p => !p.name.startsWith('lapel')),
+    ...collars(true),
   ], (x, y, z) => Math.min(arms[0]!(x, y, z), arms[1]!(x, y, z), tr(x, y, z)))
 }
 

@@ -1,4 +1,4 @@
-import { AddEquation, ConstantAlphaFactor, OneFactor, PerspectiveCamera, Scene, WebGLRenderer, type Material, type Mesh } from 'three'
+import { PerspectiveCamera, Scene, WebGLRenderer } from 'three'
 import { Atmosphere } from './atmosphere.ts'
 import { Pipeline, type PipelineQuality } from './pipeline.ts'
 import { G } from './shared.ts'
@@ -37,19 +37,6 @@ export class Stage {
     this.camera.aspect = w / h; this.camera.zoom = Math.min(1, Math.max(0.52, w / h / 1.2))
     this.camera.updateProjectionMatrix()
     this.pipeline.resize(Math.round(w * this.pixelRatio), Math.round(h * this.pixelRatio))
-  }
-
-  /**
-   * 火焰与火星不写深度，跨帧累积找不到它们的去向。让它们在主缓冲的透明度通道里留下大于一的记号，累积时多取当前帧。
-   * `grow` 是每盖一层放大的倍数，越大越信当前帧。场景搭好后调用。
-   */
-  markFlames(names: readonly string[], grow: number): void {
-    this.scene.traverse(o => {
-      const m = (o as Mesh).material as Material | undefined
-      if (!m || !names.includes(o.name)) return
-      // 火焰按自身浓度记；火星只发光不遮挡，透明度恒为零，改为每盖一层放大一次
-      m.blendEquationAlpha = AddEquation; m.blendSrcAlpha = OneFactor; m.blendDstAlpha = ConstantAlphaFactor; m.blendAlpha = grow
-    })
   }
 
   render(time: number, dt: number): void {

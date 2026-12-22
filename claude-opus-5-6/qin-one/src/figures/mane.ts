@@ -9,8 +9,8 @@ import { emptyRaw, join, rigid, type BoneFn, type Raw } from './part.ts'
 import { clamp, cross, gradient, lerp, smooth, unit, type V3 } from './sdf.ts'
 import { Bone, Mat } from './types.ts'
 
-/** 固定种子的随机数，保证每次雕刻的结果一致 */
-function dice(seed: number): () => number { let s = seed >>> 0; return () => { s = (s + 0x6d2b79f5) >>> 0; let t = Math.imul(s ^ (s >>> 15), 1 | s); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296 } }
+/** 与 dice 同用途，数列不同；鬃毛的形状照它定下，换掉会变样 */
+function roll(seed: number): () => number { let s = seed >>> 0; return () => { s = (s + 0x6d2b79f5) >>> 0; let t = Math.imul(s ^ (s >>> 15), 1 | s); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296 } }
 const add = (a: V3, b: V3, k = 1): V3 => [a[0] + b[0] * k, a[1] + b[1] * k, a[2] + b[2] * k]
 const grad = (p: V3): V3 => gradient(skin, p, 0.004)
 
@@ -74,21 +74,21 @@ export function hair(lod: number): Raw {
   const neck: BoneFn = (_x, y, z, o) => horseBone(0, Math.max(y, 1.18), z, o)
 
   // 长鬃：大半披在右侧，几束翻到左侧，相邻的束梢聚成绺
-  let R = dice(11)
+  let R = roll(11)
   for (let i = 0; i < L.mane; i++) {
     const t = (i + R()) / L.mane, c = crest(t), side = R() < 0.7 ? -1 : 1, clump = Math.floor(t * 13), aim = ((clump + 0.5) / 13 - t) * 0.5, layer = R(), len = lerp(0.19, 0.29, Math.sin(Math.PI * clamp(t * 1.05 + 0.1, 0, 1))) * (0.62 + 0.55 * R()) * (side > 0 ? 0.8 : 1)
     const root: V3 = [-side * 0.013 * R(), c[1] - 0.004, c[2]]
     put(fall(root, [side * (0.6 + 0.4 * R()), 0.55 - 0.35 * layer, -0.3 + 0.35 * (R() - 0.5)], len, L.seg, 0.004 + 0.016 * layer, 18, [0, 0, -aim * 14 - 1.2]), (0.0105 + 0.006 * R()) * wide, id(LONG, R()), [0.5, 0.6 + 0.4 * layer], neck)
   }
   // 剪短的立鬃：一簇簇直立，微微外翻
-  R = dice(23)
+  R = roll(23)
   for (let i = 0; i < L.brush; i++) {
     const t = (i + R()) / L.brush, c = crest(t * 0.97), s = R() * 2 - 1, tuft = 0.92 + 0.14 * Math.sin(t * 62), root: V3 = [s * 0.012, c[1] - 0.009, c[2]], len = lerp(0.06, 0.09, Math.sin(Math.PI * clamp(t + 0.12, 0, 1))) * tuft * (0.86 + 0.22 * R()), n = Math.max(1, Math.min(L.seg, 3))
     const g = grad([0, c[1], c[2]])
     put(fall(root, add(g, [s * 0.22, 0, -0.22 + 0.16 * (R() - 0.5)]), len, n, 0, 3), (0.0125 + 0.005 * R()) * wide, id(SHORT, R()), [0.5, 0.95], neck)
   }
   // 额发：自两耳之间垂向额面
-  R = dice(37)
+  R = roll(37)
   for (let i = 0; i < L.fore; i++) {
     const s = R() * 2 - 1, root = HEAD.out([s * 0.024, 0.006, -0.012 + 0.016 * R()]), d = HEAD.turn([s * 0.28, 0.25, 1])
     put(fall(root, d, 0.12 + 0.1 * R(), L.seg, 0.003 + 0.012 * R(), 16, HEAD.turn([s * 0.5, -6, 0])), (0.011 + 0.005 * R()) * wide, id(i % 3 ? LONG : SHORT, R()), [0.5, 0.95], rigid(Bone.NECK))
@@ -97,7 +97,7 @@ export function hair(lod: number): Raw {
   const dock = (s: number): V3 => s < 0.35 ? [0, lerp(1.268, 1.235, s / 0.35), lerp(-0.735, -0.79, s / 0.35)] : [0, lerp(1.235, 1.0, (s - 0.35) / 0.65), lerp(-0.79, -0.828, (s - 0.35) / 0.65)]
   const trail: BoneFn = (_x, y, z, o) => { o[0] = Bone.HORSE; o[1] = Bone.TAIL; o[2] = smooth(-0.715, -0.775, z + (y - 1.25) * 0.4) }
   // 散尾：发自尾骨两侧与背面，垂到飞节以下，梢部参差
-  R = dice(53)
+  R = roll(53)
   for (let i = 0; i < L.tail; i++) {
     const s = Math.max(0, (i + 0.5 * R()) / L.tail * 1.12 - 0.12), a = (R() * 2 - 1) * 2.1, q = dock(s * 0.95), rad = 0.022, layer = R(), root: V3 = [q[0] + Math.sin(a) * rad, q[1] + 0.024 * smooth(0.12, 0, s), q[2] - Math.cos(a) * rad * 0.8 + 0.03 * smooth(0.12, 0, s)]
     const end = lerp(0.62, 0.36, Math.sqrt(R())), len = q[1] - end, n = L.long, path: V3[] = [], out: V3[] = [], sway = (R() - 0.5) * 0.05, bulge = 0.026 + 0.034 * layer
@@ -109,7 +109,7 @@ export function hair(lod: number): Raw {
     put({ path, out }, (0.0095 + 0.007 * R()) * wide, id(LONG, R()), [0.55, 0.55 + 0.45 * layer], trail)
   }
   // 绾结的尾：束成一股，中段打结，结下留一截短梢
-  R = dice(71)
+  R = roll(71)
   const waist = (t: number) => 0.024 + 0.012 * Math.sin(Math.PI * clamp(t / 0.5, 0, 1)) + 0.03 * Math.exp(-(((t - 0.6) / 0.075) ** 2)) - 0.012 * Math.exp(-(((t - 0.72) / 0.04) ** 2)) + 0.012 * smooth(0.74, 0.86, t)
   for (let i = 0; i < L.club; i++) {
     const a = (i / L.club) * Math.PI * 2 + R() * 0.4, tail = 0.86 + 0.14 * R(), n = L.long + 2, path: V3[] = [], out: V3[] = []
@@ -121,7 +121,7 @@ export function hair(lod: number): Raw {
   }
   // 距毛：球节后的一小撮
   if (lod <= 0) for (const [j, up, lo, sgn] of [[HJ.fore.low, Bone.FL_LO, Bone.FR_LO, 1], [HJ.hind.low, Bone.HL_LO, Bone.HR_LO, 1]] as const) for (const s of [1, -1]) {
-    R = dice(up * 7 + s)
+    R = roll(up * 7 + s)
     for (let i = 0; i < (lod < 0 ? 12 : 5); i++) {
       const u = R() * 2 - 1, root: V3 = [s * j[0] + u * 0.02, j[1] + 0.012 * R(), j[2] - 0.034 * sgn + Math.abs(u) * 0.008], len = 0.035 + 0.03 * R(), path: V3[] = [], out: V3[] = []
       for (let k = 0; k <= 3; k++) { const t = k / 3; path.push([root[0] + u * 0.006 * t, root[1] - len * t, root[2] - 0.012 * Math.sin(t * 2.2) - 0.004]); out.push([u * 0.5, 0, -1]) }

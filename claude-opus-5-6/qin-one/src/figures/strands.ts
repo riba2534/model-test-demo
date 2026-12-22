@@ -1,9 +1,7 @@
 /** 眉、睫、须、碎发：每根是一条细长的三角带 */
 import { emptyRaw, type Raw } from './part.ts'
-import { clamp, gradient, unit, type F3, type V3 } from './sdf.ts'
+import { clamp, dice, gradient, unit, type F3, type V3 } from './sdf.ts'
 import { Bone, Mat } from './types.ts'
-
-export const dice = (seed: number) => { let x = (seed * 2654435761) >>> 0 || 1; return () => { x ^= x << 13; x >>>= 0; x ^= x >>> 17; x ^= x << 5; x >>>= 0; return x / 4294967296 } }
 
 /** 自外侧向头轴投射，落在皮肤上。a 为方位角（0 为正前），返回位置与法线 */
 function onSkin(f: F3, a: number, y: number): { p: V3; n: V3 } {

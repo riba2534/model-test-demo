@@ -9,6 +9,8 @@ export interface Prim { f: F3; cx: number; cy: number; cz: number; r: number; bo
 export const clamp = (x: number, a: number, b: number) => x < a ? a : x > b ? b : x
 export const lerp = (a: number, b: number, t: number) => a + (b - a) * t
 export const smooth = (a: number, b: number, x: number) => { const t = clamp((x - a) / (b - a), 0, 1); return t * t * (3 - 2 * t) }
+/** 固定种子的随机数，保证每次雕刻的结果一致 */
+export const dice = (seed: number) => { let x = (seed * 2654435761) >>> 0 || 1; return () => { x ^= x << 13; x >>>= 0; x ^= x >>> 17; x ^= x << 5; x >>>= 0; return x / 4294967296 } }
 export const smin = (a: number, b: number, k: number) => { const h = k - Math.abs(a - b); return h > 0 ? Math.min(a, b) - h * h / (4 * k) : Math.min(a, b) }
 export const smax = (a: number, b: number, k: number) => -smin(-a, -b, k)
 

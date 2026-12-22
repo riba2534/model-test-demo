@@ -19,7 +19,7 @@ if (!isMainThread) {
 } else {
   const root = new URL('../', import.meta.url), out = BATCHES.map(b => new URL(`src/gen/${b}.bin`, root)), stamp = new URL('src/gen/men.hash', root), dir = new URL('src/figures/', root)
   const h = createHash('sha256').update(readFileSync(new URL(import.meta.url)))
-  for (const f of readdirSync(dir).sort()) if (f !== 'glsl.ts' && f !== 'index.ts' && f !== 'tint.ts') h.update(f).update(readFileSync(new URL(f, dir)))
+  for (const f of readdirSync(dir).sort()) if (!['glsl.ts', 'index.ts', 'tint.ts', 'gait.ts', 'wardrobe.ts'].includes(f)) h.update(f).update(readFileSync(new URL(f, dir)))
   const key = h.digest('hex')
   if ([...out, stamp].every(f => existsSync(f)) && readFileSync(stamp, 'utf8') === key) console.log('人物模型没有变化，沿用上次的结果')
   else {

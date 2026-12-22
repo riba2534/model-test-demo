@@ -82,7 +82,6 @@ export class World {
     this.cavalry = new Cavalry(riders, this.dust)
     this.stage.scene.add(this.ground.mesh, this.crowd.group, this.court.group, riders.group, this.dust.mesh, new Torches(f).group, monument.group)
     this.riders = riders
-    this.stage.markFlames(['pagoda-pyre', 'pagoda-torch'], 1.35); this.stage.markFlames(['pagoda-spark'], 2)
     this.stage.shadows.onCascade = (c, cam) => this.crowd.cascade(c, cam)
     this.stage.shadows.onDone = () => this.crowd.endShadow()
     this.setTier(tier)
