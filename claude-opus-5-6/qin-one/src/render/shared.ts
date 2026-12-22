@@ -2,6 +2,8 @@ import { Color, Matrix4, Vector2, Vector3, Vector4, type IUniform, type Texture 
 
 export const MAX_LIGHTS = 12
 export const MAX_SUNS = 3
+/** 日影级联数。四级拼成 2 × 2 的一张深度图 */
+export const CASCADES = 4
 
 /** 所有材质按引用共享的全局 uniform。改 value 即对全部材质生效 */
 export const G = {
@@ -17,10 +19,18 @@ export const G = {
   uAir: { value: new Vector4(1.0e-4, 420, 0.4, 1) },
   uDust: { value: new Color(0.62, 0.46, 0.3) },
   uShadowMap: { value: null as Texture | null },
-  uShadowMat: { value: [new Matrix4(), new Matrix4(), new Matrix4()] },
-  /** 各级联每纹素的世界尺寸 */
-  uShadowTexel: { value: new Vector3(1, 1, 1) },
+  /** 同一批投影的原始深度，越靠近太阳越大，用来估计遮挡物有多远 */
+  uShadowRaw: { value: null as Texture | null },
+  uShadowMat: { value: Array.from({ length: CASCADES }, () => new Matrix4()) },
+  /** 各级联每纹素的世界尺寸（米） */
+  uShadowTexel: { value: new Vector4(1, 1, 1, 1) },
+  /** 各级联深度对米的变化率，朝太阳为正；未反转深度时为负 */
+  uShadowSpan: { value: new Vector4(1, 1, 1, 1) },
   uShadowOn: { value: 1 },
+  /** 日轮视半径的正切，决定半影随距离变宽的快慢。0 为固定宽度 */
+  uShadowSoft: { value: 0 },
+  /** 随机旋转所用的帧号。没有跨帧抗锯齿时恒为 0，免得噪声跳动 */
+  uFrame: { value: 0 },
   uLight: { value: Array.from({ length: MAX_LIGHTS }, () => new Vector4(0, -1e4, 0, 1)) },
   uLightCol: { value: Array.from({ length: MAX_LIGHTS }, () => new Color(0, 0, 0)) },
   /** 方阵里无数火炬的亮度 */
@@ -34,6 +44,8 @@ float hash11(float p){ p=fract(p*.1031); p*=p+33.33; p*=p+p; return fract(p); }
 float hash12(vec2 p){ vec3 p3=fract(vec3(p.xyx)*.1031); p3+=dot(p3,p3.yzx+33.33); return fract((p3.x+p3.y)*p3.z); }
 vec2 hash22(vec2 p){ vec3 p3=fract(vec3(p.xyx)*vec3(.1031,.1030,.0973)); p3+=dot(p3,p3.yzx+33.33); return fract((p3.xx+p3.yz)*p3.zy); }
 float hash13(vec3 p3){ p3=fract(p3*.1031); p3+=dot(p3,p3.zyx+31.32); return fract((p3.x+p3.y)*p3.z); }
+/** 逐帧错开的交错梯度噪声：相邻像素与相邻帧都均匀铺开，适合交给跨帧累积去平均 */
+float dither(vec2 p, float f){ p+=5.588238*f; return fract(52.9829189*fract(dot(p,vec2(.06711056,.00583715)))); }
 float vnoise(vec2 p){ vec2 i=floor(p),f=fract(p); f=f*f*(3.-2.*f); return mix(mix(hash12(i),hash12(i+vec2(1,0)),f.x),mix(hash12(i+vec2(0,1)),hash12(i+vec2(1,1)),f.x),f.y); }
 float vnoise3(vec3 p){ vec3 i=floor(p),f=fract(p); f=f*f*(3.-2.*f);
   return mix(mix(mix(hash13(i),hash13(i+vec3(1,0,0)),f.x),mix(hash13(i+vec3(0,1,0)),hash13(i+vec3(1,1,0)),f.x),f.y),

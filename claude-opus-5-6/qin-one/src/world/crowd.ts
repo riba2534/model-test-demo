@@ -112,8 +112,8 @@ export class Crowd {
       this.main.push(this.batch(formation, figures.soldier[l]!, figures, l, false, false, MAX_TILES[l]!))
       this.scribes.push(this.batch(formation, figures.scribe[l]!, figures, l, true, false, MAX_TILES[l]!))
     }
-    // 投影用更省的网格：第 0 级联用 LOD2，第 1 级联用 LOD3
-    for (const l of [2, 3] as const) {
+    // 投影用更省的网格：第 0、1、2 级联依次用 LOD1、LOD2、LOD3，第 3 级联只投塔与远景
+    for (const l of [1, 2, 3] as const) {
       const b = this.batch(formation, figures.soldier[l]!, figures, l, false, true, 900)
       b.mesh.visible = false
       this.shadow.push(b)
@@ -297,8 +297,8 @@ ${fig.pose}`,
     this.m4.multiplyMatrices(cam.projectionMatrix, cam.matrixWorldInverse)
     this.frustum.setFromProjectionMatrix(this.m4, cam.coordinateSystem, cam.reversedDepth)
     const n = b.n, w = n * S, arr = b.tiles, max = arr.length / 2, tmax = CELLS / n - 1
-    const eye = this.uniforms.cFrac.value, reach = c === 0 ? 70 : 220, occ = this.formation.uniforms.fForm.value >= 1 ? this.occupied[b.lod] : undefined
-    if (eye.y > (c === 0 ? 30 : 150)) return
+    const eye = this.uniforms.cFrac.value, reach = [60, 90, 220][c]!, occ = this.formation.uniforms.fForm.value >= 1 ? this.occupied[b.lod] : undefined
+    if (eye.y > [30, 60, 150][c]!) return
     const cu = this.uniforms.cCell.value.x, cv = this.uniforms.cCell.value.y
     let k = 0
     const r = Math.ceil(reach / w)

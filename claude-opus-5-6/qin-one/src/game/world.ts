@@ -1,4 +1,4 @@
-import { Color, MathUtils, Vector3 } from 'three'
+import { Color, MathUtils, Vector3, type Mesh, type ShaderMaterial } from 'three'
 import { toGeometry, type FigureLibrary } from '../figures/index.ts'
 import { FIGURE_POSE, FIGURE_SURFACE } from '../figures/glsl.ts'
 import type { Monument } from '../monument/types.ts'
@@ -16,12 +16,12 @@ import { Torches } from '../world/torches.ts'
 import { Court } from './court.ts'
 
 export type Tier = 'low' | 'medium' | 'high' | 'ultra'
-interface TierSpec { lod: [number, number, number, number]; ratio: number; shadow: number; board: number; bake: number; pipe: PipelineQuality }
+interface TierSpec { lod: [number, number, number, number]; ratio: number; shadow: number; /** 半影随遮挡物远近变宽。与投影尺寸一样，开机时选定 */ soft: boolean; board: number; bake: number; pipe: PipelineQuality }
 const TIERS: Record<Tier, TierSpec> = {
-  low: { lod: [6, 20, 70, 190], ratio: 0.85, shadow: 1024, board: 1024, bake: 4, pipe: { samples: 0, ao: false, rays: false, dof: false } },
-  medium: { lod: [9, 32, 120, 340], ratio: 1, shadow: 1024, board: 2048, bake: 3, pipe: { samples: 4, ao: false, rays: true, dof: false } },
-  high: { lod: [12, 46, 180, 560], ratio: 1.25, shadow: 2048, board: 2048, bake: 2, pipe: { samples: 4, ao: true, rays: true, dof: true } },
-  ultra: { lod: [15, 64, 240, 800], ratio: 2, shadow: 2048, board: 2048, bake: 1, pipe: { samples: 4, ao: true, rays: true, dof: true } },
+  low: { lod: [6, 20, 70, 190], ratio: 0.85, shadow: 1024, soft: false, board: 1024, bake: 4, pipe: { samples: 0, ao: false, rays: false, dof: false, taa: false } },
+  medium: { lod: [9, 32, 120, 340], ratio: 1, shadow: 1024, soft: false, board: 2048, bake: 3, pipe: { samples: 4, ao: false, rays: true, dof: false, taa: true } },
+  high: { lod: [12, 46, 180, 560], ratio: 1.25, shadow: 2048, soft: true, board: 2048, bake: 2, pipe: { samples: 4, ao: true, rays: true, dof: true, taa: true } },
+  ultra: { lod: [15, 64, 240, 800], ratio: 2, shadow: 2048, soft: true, board: 2048, bake: 1, pipe: { samples: 4, ao: true, rays: true, dof: true, taa: true } },
 }
 
 /** 天色。角度为弧度，方位 0 朝 -z、正向为 +x */
@@ -72,16 +72,21 @@ export class World {
   constructor(canvas: HTMLCanvasElement, chip: Chip, lib: FigureLibrary, monument: Monument, tier: Tier) {
     this.chip = chip; this.tier = this.preset = tier; this.monument = monument
     const q = TIERS[tier]
-    this.stage = new Stage({ canvas, shadowSize: q.shadow, quality: { ...q.pipe }, pixelRatio: Math.min(devicePixelRatio, q.ratio) })
+    this.stage = new Stage({ canvas, shadowSize: q.shadow, softShadow: q.soft, quality: { ...q.pipe }, pixelRatio: Math.min(devicePixelRatio, q.ratio) })
     this.formation = new Formation(chip)
     const f = this.formation.uniforms
     this.crowd = new Crowd(this.stage.renderer, this.formation, { soldier: lib.soldier.lods.map(toGeometry), scribe: lib.scribe.lods.map(toGeometry), pose: FIGURE_POSE, surface: FIGURE_SURFACE })
     this.ground = new Ground(this.stage.renderer, this.formation, q.board)
     this.court = new Court(lib, monument, f)
     const riders = new Troupe('rider', lib.rider, { pose: FIGURE_POSE, surface: FIGURE_SURFACE }, 2600, [16, 70, 260, 3200], f)
+    // 奔马的四肢一帧能移开好几个像素，按步态少用历史画面
+    for (const m of riders.group.children as Mesh[]) (m.material as ShaderMaterial).defines.FLUX = 'min(iPose.w*.25,.7)'
+    // 成阵与升空时近处的人都在走动，同样少用历史画面，脸才不糊；远处的仍完整累积
+    for (const m of this.crowd.group.children as Mesh[]) { const mat = m.material as ShaderMaterial; if (mat.name === 'crowd0' || mat.name === 'crowd1') mat.defines.FLUX = '(fForm>0.&&fForm<1.)||fLift.y>0.?.6:0.' }
     this.cavalry = new Cavalry(riders, this.dust)
     this.stage.scene.add(this.ground.mesh, this.crowd.group, this.court.group, riders.group, this.dust.mesh, new Torches(f).group, monument.group)
     this.riders = riders
+    this.stage.markFlames(['pagoda-pyre', 'pagoda-torch'], 1.35); this.stage.markFlames(['pagoda-spark'], 2)
     this.stage.shadows.onCascade = (c, cam) => this.crowd.cascade(c, cam)
     this.stage.shadows.onDone = () => this.crowd.endShadow()
     this.setTier(tier)
@@ -113,7 +118,7 @@ export class World {
     const dir = (el: number, az: number) => new Vector3(Math.sin(az) * Math.cos(el), Math.sin(el), -Math.cos(az) * Math.cos(el))
     st.suns = [{ dir: dir(s.el, s.az), power: s.power, angular: this.sunSize, tint: SUN_TINT }]
     for (const e of this.extra) st.suns.push({ dir: dir(s.el + e.dy, s.az + e.dx), power: e.power, angular: e.angular, tint: e.tint })
-    st.haze = s.haze; st.clouds = s.clouds; st.stars = s.stars
+    st.haze = s.haze; st.clouds = s.clouds; st.stars = s.stars; st.snow = s.snow
     G.uTorch.value = s.torch
     // 从高处俯瞰时减薄近地尘霾，让阵列的明暗分得开
     G.uAir.value.x = 1e-4 * MathUtils.lerp(1, 0.32, MathUtils.smoothstep(this.stage.camera.position.y, 200, 1400))

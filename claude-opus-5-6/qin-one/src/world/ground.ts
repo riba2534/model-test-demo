@@ -1,5 +1,5 @@
-import { BufferAttribute, BufferGeometry, GLSL3, LinearFilter, LinearMipmapLinearFilter, Mesh, OrthographicCamera, PlaneGeometry, Scene, ShaderMaterial, UnsignedByteType, WebGLRenderTarget, type WebGLRenderer } from 'three'
-import { BUMP, surfaceMaterial, type LitMaterial } from '../render/lit.ts'
+import { BufferAttribute, BufferGeometry, GLSL3, LinearFilter, LinearMipmapLinearFilter, Mesh, OrthographicCamera, PlaneGeometry, Scene, ShaderMaterial, UnsignedByteType, Vector2, WebGLRenderTarget, type WebGLRenderer } from 'three'
+import { surfaceMaterial, type LitMaterial } from '../render/lit.ts'
 import { NOISE } from '../render/shared.ts'
 import { FORMATION, type Formation } from './formation.ts'
 import { CELLS, CPU, DISPLAY } from './board.ts'
@@ -18,6 +18,8 @@ export class Ground {
     gFade: { value: 800 },
     /** 终章：人去阵空后地面上的印痕 */
     gImprint: { value: 0 },
+    /** 镜头位置对 64 米取余。近处的砂石纹路按它定位，阵地离原点再远也有毫米级精度 */
+    gLocal: { value: new Vector2() },
   }
   /** 每隔多少帧重烘一次整阵 */
   interval = 1
@@ -58,12 +60,13 @@ void main(){ ivec2 c=ivec2(uOrigin+floor(gl_FragCoord.xy)*uScale+floor(uScale*.5
       name: 'ground', uniforms: { ...formation.uniforms, ...this.uniforms },
       varyings: 'VARY float vFar;',
       vertex: `vFar=length(P.xz-uCam.xz);`,
-      fragmentHead: `uniform sampler2D gBoard,gBoardBody,gChip,gChipBody; uniform float gFade,gImprint;\n${FORMATION}\n${BUMP}\n${GROUND_FN}`,
+      fragmentHead: `uniform sampler2D gBoard,gBoardBody,gChip,gChipBody; uniform float gFade,gImprint; uniform vec2 gLocal;\n${FORMATION}\n${GROUND_FN}`,
       surface: GROUND,
     })
     this.mesh = new Mesh(terrain(), this.material)
     this.mesh.frustumCulled = false
     this.mesh.renderOrder = 5
+    this.mesh.onBeforeRender = (_r, _s, cam) => { const w = (v: number) => v - Math.floor(v / 64) * 64; this.uniforms.gLocal.value.set(w(cam.position.x), w(cam.position.z)) }
   }
 
   /** 重烘俯视图 */
@@ -109,17 +112,57 @@ function terrain(): BufferGeometry {
 }
 
 const GROUND_FN = /* glsl */ `
-/** 夯土：近处有裂纹、脚印与碎石，远处只留色块 */
-vec3 loess(vec3 P, float px, out float h){
-  float a=fbm(P.xz*.013), b=fbm(P.xz*.21+7.); vec3 c=mix(vec3(.285,.200,.125),vec3(.40,.295,.19),a*1.1); c*=.72+.5*b; h=b*.05;
-  float n1=smoothstep(.35,.05,px); if(n1>0.){ float g=fbm(P.xz*2.7); float gr=vnoise(P.xz*31.); h+=(g*.05+gr*.006)*n1; c*=mix(1.,.8+.36*g+.1*gr,n1);
-    vec2 sp=P.xz*5.3; vec2 id=floor(sp); vec2 o=hash22(id); float st=length(fract(sp)-.3-.4*o); float r=.06+.16*o.x*o.x; float m=step(.86,hash12(id+3.))*smoothstep(r,r*.6,st); c=mix(c,vec3(.33,.3,.26)*(.7+.6*o.y),m*n1); h+=m*.03*n1; }
-  return c;
+/** 黄土的大片色调 */
+vec3 loess(vec3 P, out float broad){ float a=fbm(P.xz*.013); broad=fbm(P.xz*.21+7.); return mix(vec3(.285,.200,.125),vec3(.40,.295,.19),a*1.1)*(.72+.5*broad); }
+
+/** 近处的土面以 64 米为一个周期，格子数一律取二的幂。散列用整数算，走到哪里都不丢精度 */
+vec3 rnd(ivec2 c, int n, uint k){ uvec3 v=uvec3(uvec2(c&(n-1)),k)*1664525u+1013904223u; v.x+=v.y*v.z; v.y+=v.z*v.x; v.z+=v.x*v.y; v^=v>>16u; v.x+=v.y*v.z; v.y+=v.z*v.x; v.z+=v.x*v.y; return vec3(v>>8u)*(1./16777216.); }
+float lump(vec2 q, float f, uint k){ q*=f; int n=int(f*64.); vec2 i=floor(q), t=q-i; t=t*t*(3.-2.*t); ivec2 c=ivec2(i); return mix(mix(rnd(c,n,k).x,rnd(c+ivec2(1,0),n,k).x,t.x),mix(rnd(c+ivec2(0,1),n,k).x,rnd(c+ivec2(1,1),n,k).x,t.x),t.y); }
+/** 尺寸为 s 米的纹路在一个像素覆盖 px 米时还剩多少，随距离淡出而不闪烁 */
+float seen(float s, float px){ return smoothstep(s*.62,s*.2,px); }
+/** 碎石：f 为每米格数，keep 为有石头的格子比例。返回高度，tone 为石色，lap 为覆盖，shut 为石脚周围的暗圈 */
+float stones(vec2 q, float f, uint k, float keep, inout vec3 tone, inout float lap, inout float shut){
+  vec2 g=q*f; int n=int(f*64.); ivec2 c=ivec2(floor(g)); vec3 a=rnd(c,n,k); if(a.z>keep) return 0.;
+  vec3 b=rnd(c,n,k+1u); float r=.09+.17*b.x*b.x*b.x+.05*b.y; vec2 d=g-vec2(c)-.36-.28*a.xy; float t=b.y*6.283, cs=cos(t), sn=sin(t); d=mat2(cs,sn,-sn,cs)*d; d.y*=1.1+.35*b.z;
+  float w=atan(d.y,d.x), l=length(d)/r*(1.+.07*sin(w*3.+t)+.045*sin(w*5.+a.x*9.)); if(l>1.7) return 0.; shut=max(shut,smoothstep(1.7,.8,l)); if(l>1.) return 0.;
+  float m=smoothstep(1.,.85,l); tone=mix(tone,mix(vec3(.30,.255,.205),vec3(.20,.175,.155),b.z)*(.75+.5*a.x),m); lap=max(lap,m); return r/f*.7*sqrt(1.-l*l);
+}
+/** 干裂：到最近裂缝的距离，以格为单位 */
+float crack(vec2 q, float f, uint k){ vec2 g=q*f; int n=int(f*64.); ivec2 c=ivec2(floor(g)); vec2 t=g-vec2(c), mr=vec2(0); float md=9.; ivec2 mb=ivec2(0);
+  for(int j=-1;j<=1;j++) for(int i=-1;i<=1;i++){ ivec2 b=ivec2(i,j); vec2 r=vec2(b)+.12+.76*rnd(c+b,n,k).xy-t; float d=dot(r,r); if(d<md){ md=d; mr=r; mb=b; } }
+  md=9.; for(int j=-1;j<=1;j++) for(int i=-1;i<=1;i++){ ivec2 b=mb+ivec2(i,j); vec2 r=vec2(b)+.12+.76*rnd(c+b,n,k).xy-t, d=r-mr; if(dot(d,d)>1e-4) md=min(md,dot(.5*(mr+r),normalize(d))); }
+  return md; }
+/** 履印：平底麻履，前掌略宽、足弓略收。返回凹下的深浅，rim 为挤起的边 */
+float sole(vec2 q, uint k, float keep, out float rim){ rim=0.; float sum=0.; vec2 g=q*2.;
+  ivec2 c0=ivec2(floor(g-.5)); for(int j=0;j<2;j++) for(int i=0;i<2;i++){ ivec2 c=c0+ivec2(i,j); vec3 a=rnd(c,128,k), b=rnd(c,128,k+1u); if(b.z>keep) continue;
+    vec2 d=(g-vec2(c)-.25-.5*a.xy)*.5; float t=(b.x-.5)*1.1+step(.72,a.z)*3.1416, cs=cos(t), sn=sin(t); d=mat2(cs,sn,-sn,cs)*d; d.x+=.012*sign(b.y-.5)*cos(d.y*14.);
+    float wide=mix(.036,.047,smoothstep(-.06,.05,d.y))-.007*exp(-(d.y+.015)*(d.y+.015)*900.); vec2 z=pow(abs(d/vec2(wide,.132)),vec2(2.5)); float e=pow(z.x+z.y,.4); if(e>1.6) continue;
+    float w=.35+.65*b.y; sum=max(sum,smoothstep(1.12,.72,e)*w); rim=max(rim,smoothstep(1.6,1.2,e)*smoothstep(.95,1.2,e)*w); }
+  return sum; }
+
+/** 近看的土面：返回高度（米）。tint 乘到底色上，rock 为碎石的颜色与覆盖，worn 为踩实的程度 */
+float soil(vec2 q, float px, float worn, out vec3 tint, out vec4 rock){
+  tint=vec3(1.); rock=vec4(0.); float h=0., loose=1.-.75*worn, s;
+  s=seen(.5,px); if(s<=0.) return 0.;
+  vec2 bend=vec2(lump(q,2.,3u),lump(q,2.,4u))-.5; float mound=lump(q+bend*.3,2.,1u), clod=lump(q+bend*.12,8.,2u), patchy=lump(q,.5,9u);
+  h+=s*(.020*mound+.007*clod)*loose; tint*=1.+s*(.16*(mound-.5)+.12*(clod-.5));
+  s=seen(.09,px); if(s>0.){
+    float n1=lump(q+bend*.05,32.,5u), n2=lump(q,64.,6u); h+=s*(.0027*n1+.0013*n2)*mix(.45,1.,loose); tint*=1.+s*(.13*(n1-.5)+.1*(n2-.5));
+    float rim, p=sole(q,20u,.3+.5*worn,rim)*s; h+=.0009*rim*s-.0052*p; tint*=1.-.24*p+.04*rim*s;
+    // 裂纹只出现在踩硬又晒干的地块，边缘参差
+    float dry=smoothstep(.55,.75,patchy)*(1.-p); if(dry>0.){ vec2 z=q+bend*.16+.012*(vec2(n1,clod)-.5); float w=crack(z,4.,30u)/4., v=crack(z+.37,16.,34u)/16.; float a=smoothstep(.0052+px*.6,.0012,w)*seen(.012,px*.55), b=smoothstep(.0021+px*.5,.0004,v)*.55*seen(.006,px*.5); float k=max(a*(.35+.65*smoothstep(.25,.6,lump(q,4.,11u))),b)*dry; h-=.0018*k; tint*=1.-.8*k; }
+  }
+  vec3 tone=vec3(0.); float lap=0., shut=0., few=mix(1.,.45,worn)*(.5+patchy);
+  s=seen(.045,px); if(s>0.) h+=s*stones(q,4.,40u,.045*few,tone,lap,shut);
+  s=seen(.016,px); if(s>0.) h+=s*stones(q+.11,16.,44u,.12*few,tone,lap,shut);
+  s=seen(.009,px); if(s>0.){ float l2=0.; h+=s*stones(q+.07,64.,48u,.3*few,tone,l2,shut); lap=max(lap,l2*s);
+    float n3=lump(q,128.,7u), n4=lump(q,256.,8u); s=seen(.011,px); h+=s*(.0009*n3+.0005*n4)*(1.-.4*worn); tint*=1.+s*(.2*(n3-.5)+.24*(n4-.5)); }
+  tint*=1.-.25*shut; rock=vec4(tone,lap); return h;
 }
 `
 const GROUND = /* glsl */ `
   float dist=length(P-uCam); vec3 V=normalize(uCam-P); float px=max(length(fwidth(P.xz)),1e-4);
-  float h; vec3 earth=loess(P,px,h); vec2 bc=vec2(P.x/CS+float(CELLS/2),(BZ0-P.z)/CS); vec2 uvB=bc/float(CELLS);
+  float broad, worn=.25; vec3 earth=loess(P,broad); vec2 bc=vec2(P.x/CS+float(CELLS/2),(BZ0-P.z)/CS); vec2 uvB=bc/float(CELLS);
   bool onBoard=all(greaterThan(bc,vec2(0.)))&&all(lessThan(bc,vec2(float(CELLS))));
   s.rough=.94; s.metal=0.; s.albedo=earth; vec3 crowd=vec3(0); float cover=0.; vec3 extra=vec3(0);
   if(onBoard){
@@ -134,7 +177,7 @@ const GROUND = /* glsl */ `
     vec2 sq=(bc-vec2(${DISPLAY.u}.,${DISPLAY.v}.))/vec2(${DISPLAY.w}.,${DISPLAY.h}.); float show=step(0.,min(sq.x,sq.y))*step(max(sq.x,sq.y),1.);
     float occ=bd.a; float gone=fLift.y>0.?smoothstep(2.,14.,fLift.x-length(bc-float(CELLS/2))*.0009):0.;
     // 踩实的地面：人站过的地方更暗更紧，留下回路的印痕
-    float tread=occ*(.55+.45*smoothstep(.5,0.,px)); float imprint=mix(.2,.62,gImprint); s.albedo*=mix(vec3(1.),vec3(.55,.52,.5),tread*imprint*1.3); if(gImprint>0.) s.albedo=mix(s.albedo,vec3(.045,.036,.03),occ*gImprint*.72);
+    float tread=occ*(.55+.45*smoothstep(.5,0.,px)); float imprint=mix(.2,.62,gImprint); worn=.2+.8*bd.a; s.albedo*=mix(vec3(1.),vec3(.55,.52,.5),tread*imprint*1.3); if(gImprint>0.) s.albedo=mix(s.albedo,vec3(.045,.036,.03),occ*gImprint*.72);
     float road=(1.-occ); s.albedo*=mix(1.,1.16,road*smoothstep(3.,40.,dist));
     occ*=1.-gone; fl*=1.-gone;
     // 近处：脚下的接触阴影与人影
@@ -170,7 +213,10 @@ const GROUND = /* glsl */ `
     if(d>3000.){ float a=atan(P.x,P.z+3460.); float n=44.; float k=a/6.2831853*n; float id=floor(k+.5); float off=(k-id)*6.2831853/n*d+ (fbm(vec2(id*7.,d*.0007))-.5)*d*.06; float wd=max(7.,length(fwidth(P.xz))*.7); float r=smoothstep(wd,wd*.35,abs(off))*step(hash11(id+4.),.86); s.albedo=mix(s.albedo,vec3(.56,.45,.31),r*.8);
       float cart=step(.82,fract(d*.02+uTime*.05*(hash11(id)*.5+.7)+hash11(id+9.)))*r; s.albedo=mix(s.albedo,vec3(.05,.04,.03),cart*.7*smoothstep(12.,2.,px)); }
   }
+  // 近处的土面：细砂、履印、碎石与裂纹。高度在相邻三点各取一次，得到不受像素块影响的法线
+  { vec2 q=vO.xz+gLocal, u=dFdx(vO.xz), v=dFdy(vO.xz); float lo=min(length(u),length(v)), hi=max(length(u),length(v)), fp=max(lo*pow(hi/max(lo,1e-6),.55),1e-5);
+    if(fp<.31){ vec3 k, t; vec4 rock, r; float e=max(fp*.8,.0005), h=soil(q,fp,worn,k,rock); vec2 g=vec2(soil(q+vec2(e,0.),fp,worn,t,r),soil(q+vec2(0.,e),fp,worn,t,r))-h;
+      s.albedo=mix(s.albedo*k,mix(rock.rgb*(.6+.8*broad),s.albedo*1.12,.5),rock.a); s.rough=mix(s.rough,.8,rock.a); s.N=normalize(s.N-vec3(g.x,0.,g.y)/e); s.ao*=clamp(1.+h*14.*(1.-rock.a),.62,1.); } }
   if(fSnow>0.) s.albedo=mix(s.albedo,vec3(.72,.76,.82),fSnow*smoothstep(.3,.75,fbm(P.xz*.02)+.35)*(onBoard?.55:.95));
-  s.N=bump(s.N,P,h,smoothstep(.6,.05,px)*1.4);
   if(cover>0.||extra.r>0.){ s.albedo*=1.-cover; s.emissive=crowd*cover+extra; }
 `
