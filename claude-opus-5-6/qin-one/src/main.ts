@@ -1,17 +1,13 @@
-import '@fontsource/ma-shan-zheng/index.css'
-import '@fontsource/noto-serif-sc/400.css'
-import '@fontsource/noto-serif-sc/700.css'
-import '@fontsource/noto-serif-sc/900.css'
 import './ui/style.css'
 import { MathUtils } from 'three'
 import { createSound } from './audio/index.ts'
-import { loadFigures, loadRest } from './figures/index.ts'
+import { loadFigures } from './figures/index.ts'
 import { Game } from './game/game.ts'
 import { SHOWS } from './game/show.ts'
 import { World, type Tier } from './game/world.ts'
 import { buildMonument } from './monument/index.ts'
 import { createMachine, type Chip, type Rasterize } from './sim/index.ts'
-import { fontReady } from './ui/font.ts'
+import { titleFonts } from './ui/font.ts'
 import { UI } from './ui/ui.ts'
 
 /** 按显卡与屏幕给出起始画质，之后由动态分辨率微调 */
@@ -57,36 +53,48 @@ async function boot(): Promise<void> {
   const ui = new UI(document.querySelector<HTMLElement>('#ui')!, SHOWS), load = ui.loading(), canvas = document.querySelector<HTMLCanvasElement>('#view')!
   try {
     if (!document.createElement('canvas').getContext('webgl2')) throw new Error('这台设备的浏览器不支持 WebGL2，无法列阵。请换用较新的 Chrome、Edge、Safari 或 Firefox。')
-    let men = 0, chipDone = 0
-    const show = () => load.set(0.06 + men * 0.5 + chipDone * 0.16, men < 1 ? '点选兵卒' : '排布门电路')
-    show()
-    const [chip, lib] = await Promise.all([buildChipInWorker().then(c => { chipDone = 1; show(); return c }), loadFigures(k => { men = k; show() }), fontReady('400 40px "Ma Shan Zheng"', '秦一号'), fontReady('900 64px "Noto Serif SC"', '秦一号推演三日')])
-    const dress = loadRest(), pause = () => new Promise(r => requestAnimationFrame(() => setTimeout(r)))
-    load.set(0.76, '垒夯土高台'); await pause()
+    // 人物、字体、门电路与着色器互不等待。进度只进不退：人物占四成，着色器占六成
+    let got = 0, built = 0, bar = 0, label = '垒夯土高台'
+    const show = () => load.set(bar = Math.max(bar, 0.04 + got * 0.4 + built * 0.56), label), pause = () => new Promise(r => requestAnimationFrame(() => setTimeout(r)))
+    const figures = loadFigures(k => { got = k; show() }), fonts = titleFonts(load.ink)
+    figures.men.catch(() => {}) // 出错时在下面等它的地方报
+    const wiring = buildChipInWorker()
+    wiring.catch(() => {})
+    show(); await pause()
     const monument = buildMonument()
-    load.set(0.84, '大军入场'); await pause()
-    const world = new World(canvas, chip, lib, monument, guessTier()), machine = createMachine(chip), sound = createSound()
-    load.set(0.9, '点燃四鼎'); await pause()
-    await world.warm()
-    const dressed = dress(lib)
+    label = '排布门电路'; show()
+    const chip = await wiring
+    const world = new World(canvas, chip, figures.lib, monument, guessTier()), machine = createMachine(chip), sound = createSound()
+    label = '点燃四鼎'; show()
+    await Promise.all([fonts, world.settle(k => { built = k * 0.6; show() })])
     const game = new Game(world, machine, ui, sound, rasterize)
-    load.set(1, '候旨')
     addEventListener('resize', () => world.stage.resize())
     document.addEventListener('visibilitychange', () => { if (document.hidden) sound.suspend(); else sound.resume() })
     canvas.addEventListener('webglcontextrestored', () => world.stage.resize())
+    const q = new URLSearchParams(location.search), jump = q.get('chapter'), scene = q.get('show')
+    if (jump) game.chapter(Number(jump) - 1)
+    else if (scene) game.show(MathUtils.clamp(Math.floor(Number(scene)) || 1, 1, SHOWS.length) - 1, scene === 'all')
+    else game.title()
+    // 时间停住，先画一帧看看眼前这一幕还要用哪些着色器，等它们编好
+    const still = () => { game.update(0); world.render(game.conductor.clock, 0) }
+    still(); await world.settle(k => { built = 0.6 + k * 0.4; show() })
+    label = '大军入场'; built = 1; show()
+    await figures.men
+    // 网格上传、日影与量空地都在头几帧，多画几帧把停顿留在幕后
+    for (let i = 0; i < 5; i++) { still(); await world.settle(); await pause() }
+    label = '候旨'; load.set(1, label)
+    performance.mark('open')
+    const dressed = figures.rest()
     let last = performance.now(), frames = 0
     world.stage.renderer.setAnimationLoop(now => {
       const ms = now - last, dt = Math.min(ms / 1000, 0.08)
       last = now
       game.update(dt)
       world.render(game.conductor.clock, dt)
+      world.stage.programs.step()
       if (frames++ > 90 && ms < 400) world.adapt(ms)
       if (frames === 3) document.title = '秦一号 · QIN ONE'
     })
-    const q = new URLSearchParams(location.search), jump = q.get('chapter'), scene = q.get('show')
-    if (jump) game.chapter(Number(jump) - 1)
-    else if (scene) game.show(MathUtils.clamp(Math.floor(Number(scene)) || 1, 1, SHOWS.length) - 1, scene === 'all')
-    else game.title()
     ;(window as unknown as { qin: Game }).qin = game
     await pause(); await pause()
     await load.done()

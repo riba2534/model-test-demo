@@ -111,12 +111,12 @@ export class UI {
 
   // ———— 片头 ————
 
-  /** 开场的部署进度：一排旗由白翻黑 */
-  loading(): { set(p: number, label: string): void; fail(text: string): void; done(): Promise<void> } {
-    const flags = Array.from({ length: 40 }, () => h('i')), label = h('p', '', '列阵'), box = h('div', 'boot', h('div', 'boot-name', '秦一号'), h('div', 'boot-flags', ...flags), label)
-    this.root.append(box)
+  /** 开场的部署进度：一排旗由白翻红。画面写在 index.html 里，脚本到之前就已看得见；字体到了再调用 ink 显出名字 */
+  loading(): { set(p: number, label: string): void; ink(): void; fail(text: string): void; done(): Promise<void> } {
+    const box = this.root.querySelector<HTMLElement>('.boot')!, flags = box.querySelectorAll('i'), label = box.querySelector('p')!
     return {
       set: (p, t) => { flags.forEach((f, i) => f.classList.toggle('on', i < p * flags.length)); label.textContent = t },
+      ink: () => box.querySelector('.boot-name')!.classList.add('inked'),
       fail: t => { box.classList.add('bad'); label.textContent = t },
       done: () => new Promise(ok => { box.classList.add('out'); setTimeout(() => { box.remove(); ok() }, 900) }),
     }

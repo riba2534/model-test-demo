@@ -32,7 +32,8 @@ vec3 airLight(vec3 dir){ vec3 h=normalize(vec3(dir.x,max(dir.y,.015),dir.z)); ve
   float dusk=dot(sun,vec3(.33)); return mix(c, uDust*(dot(c,vec3(.33))*1.15)+uDust*sun, uAir.z); }
 vec3 applyAir(vec3 c, vec3 P){ float t=exp(-airDepth(uCam,P)); return mix(airLight(normalize(P-uCam)), c, t); }
 
-float shadowTap(vec2 uv, int c, float z){ return texture(uShadowMap, vec3((clamp(uv,.0012,.9988)+vec2(c&1,c>>1))*.5, z)); }
+// 深度图没有多级渐远，指明取第 0 级：循环里不必求导，Windows 上的编译器就不会把整个循环展开
+float shadowTap(vec2 uv, int c, float z){ return textureLod(uShadowMap, vec3((clamp(uv,.0012,.9988)+vec2(c&1,c>>1))*.5, z), 0.); }
 /** 圆盘上均匀铺开的第 i 个采样点，首个在圆心 */
 vec2 vogel(int i, float n, float a){ float t=a+float(i)*2.39996; return vec2(cos(t),sin(t))*sqrt(float(i)/n); }
 /** 日影。N 为几何法线；reach 把受影点朝太阳推出一段：皮肤透光，薄布不被自己的褶皱挡住。blur 为半影的最小宽度（米），皮下散射会把影缘晕开。其余按遮挡物的远近放宽 */
@@ -51,7 +52,7 @@ float sunShadow(vec3 P, vec3 N, float reach, float blur){
     float r=tx*(c==0?1.4:1.25), s=0.;
     if(uShadowSoft>0.&&c<2){
       float R=max(uShadowSoft*(c==0?12.:18.),tx*2.5), up=0., k=0.;
-      for(int i=0;i<6;i++){ vec2 d=vogel(i,5.5,a)*R; float z=q.z+dot(d,slope)*span, h=(texture(uShadowRaw,(clamp(q.xy+d*side,.0012,.9988)+vec2(c&1,c>>1))*.5).r-(span>0.?z:1.-z))/abs(span); if(h>.004){ up+=h; k++; } }
+      for(int i=0;i<6;i++){ vec2 d=vogel(i,5.5,a)*R; float z=q.z+dot(d,slope)*span, h=(textureLod(uShadowRaw,(clamp(q.xy+d*side,.0012,.9988)+vec2(c&1,c>>1))*.5,0.).r-(span>0.?z:1.-z))/abs(span); if(h>.004){ up+=h; k++; } }
       if(k<.5) return 1.;
       r=clamp(uShadowSoft*up/k,tx*.95,R);
     }

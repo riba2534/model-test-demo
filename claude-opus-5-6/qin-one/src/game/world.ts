@@ -1,5 +1,5 @@
 import { Color, MathUtils, Vector3 } from 'three'
-import type { FigureLibrary } from '../figures/index.ts'
+import type { FigureLibrary } from '../figures/library.ts'
 import { FIGURE_POSE, FIGURE_SURFACE } from '../figures/glsl.ts'
 import type { Monument } from '../monument/types.ts'
 import type { PipelineQuality } from '../render/pipeline.ts'
@@ -77,16 +77,18 @@ export class World {
     this.stage = new Stage({ canvas, shadowSize: q.shadow, softShadow: q.soft, quality: { ...q.pipe }, pixelRatio: ratioOf(q) })
     this.formation = new Formation(chip)
     const f = this.formation.uniforms
-    this.crowd = new Crowd(this.stage.renderer, this.formation, lib, { pose: FIGURE_POSE, surface: FIGURE_SURFACE })
+    this.crowd = new Crowd(this.stage.renderer, this.stage.programs, this.formation, lib, { pose: FIGURE_POSE, surface: FIGURE_SURFACE })
     this.ground = new Ground(this.stage.renderer, this.formation, q.board)
-    this.court = new Court(lib, monument, f)
-    const riders = new Troupe('rider', lib, { pose: FIGURE_POSE, surface: FIGURE_SURFACE }, 2600, [16, 70, 260, 3200], f)
+    this.court = new Court(lib, this.stage.programs, monument, f)
+    const riders = new Troupe('rider', lib, this.stage.programs, { pose: FIGURE_POSE, surface: FIGURE_SURFACE }, 2600, [16, 70, 260, 3200], f)
     this.cavalry = new Cavalry(riders, this.dust)
-    this.stage.scene.add(this.ground.mesh, this.crowd.group, this.court.group, riders.group, this.dust.mesh, new Torches(f).group, monument.group)
+    const torches = new Torches(f)
+    this.stage.scene.add(this.ground.mesh, this.crowd.group, this.court.group, riders.group, this.dust.mesh, torches.group, monument.group)
     this.riders = riders
     this.stage.shadows.onCascade = (c, cam) => this.crowd.cascade(c, cam)
     this.stage.shadows.onDone = () => this.crowd.endShadow()
     this.setTier(tier)
+    this.stage.enlist([this.ground.baker, ...this.crowd.tools, this.ground.mesh, monument.group, torches.group, this.dust.mesh, ...this.crowd.coarse, ...this.court.coarse, riders.coarse])
   }
   private readonly riders: Troupe
   private clock = 0
@@ -157,7 +159,7 @@ export class World {
 
   /** 按帧时长调节分辨率：连续偏慢时降，长时间有余量时升 */
   adapt(ms: number): void {
-    if (!this.adaptive) return
+    if (!this.adaptive || (ms > 100 && this.stage.programs.busy)) return // 后台编译着色器引起的停顿不算画质的账
     if (ms > 24) { this.slow += ms; this.good = 0 } else { this.slow = Math.max(0, this.slow - ms * 0.5); if (ms < 15) this.good += ms; else this.good = Math.max(0, this.good - ms) }
     const p = this.stage.pipeline
     if (this.slow > 900) {
@@ -171,10 +173,12 @@ export class World {
     } else if (this.good > 9000 && this.scale < 1) { this.good = 0; this.scale = Math.min(1, this.scale * 1.12); p.scale = this.scale; this.stage.resize() }
   }
 
-  /** 重建渲染目标之外的预热：把各材质都编译一遍 */
-  async warm(): Promise<void> {
-    const r = this.stage.renderer
-    if (r.compileAsync) await Promise.race([r.compileAsync(this.stage.scene, this.stage.camera), new Promise(ok => setTimeout(ok, 12000))])
+  /** 等用得着的着色器都编好。onProgress 收到 0–1 */
+  async settle(onProgress: (k: number) => void = () => {}): Promise<void> {
+    const p = this.stage.programs, end = performance.now() + PATIENCE
+    for (let most = p.missing; p.missing && performance.now() < end; most = Math.max(most, p.missing)) { p.step(true); onProgress(1 - p.missing / most); await new Promise(ok => setTimeout(ok, 12)) }
   }
 }
+/** 开演前最多为着色器等多久（毫秒）。到时仍没好的，开演后陆续出现 */
+const PATIENCE = 20000
 const SUN_TINT = new Color(1, 1, 1)

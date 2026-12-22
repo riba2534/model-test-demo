@@ -1,7 +1,8 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
-import { batch, BATCHES } from '../src/figures/catalog.ts'
-import { decode, encode, unpack } from '../src/figures/pack.ts'
+import { batch, BATCHES, type CastId } from '../src/figures/catalog.ts'
+import { FigureLibrary } from '../src/figures/library.ts'
+import { encode, unpack } from '../src/figures/pack.ts'
 import type { FigureMesh, Sculpt } from '../src/figures/types.ts'
 import { costume } from '../src/figures/wardrobe.ts'
 
@@ -26,18 +27,32 @@ function same(a: FigureMesh, b: FigureMesh): void {
   }
 }
 
+/** 按造型与级号取用解开的网格 */
+const open = (src: Uint8Array) => new Map([...unpack(src)].map(r => [r.id + r.lod, r.mesh]))
+
 test('人物包：打包再解开，位置误差不过 0.04 毫米，骨骼与附加通道一字不差', () => {
-  const lib: Record<string, Sculpt> = { a: { fine: sheet(20, 1), lods: [sheet(9, 2), sheet(3, 3)] }, b: { fine: null, lods: [sheet(270, 4)] } }, got = decode(encode(lib))
-  same(lib.a!.fine!, got.a!.fine!); same(lib.a!.lods[1]!, got.a!.lods[1]!); same(lib.b!.lods[0]!, got.b!.lods[0]!)
-  assert.deepEqual(got.a!.late, [])
+  const lib: Record<string, Sculpt> = { a: { fine: sheet(20, 1), lods: [sheet(9, 2), sheet(3, 3)] }, b: { fine: null, lods: [sheet(270, 4)] } }, got = open(encode(lib))
+  assert.deepEqual([...got.keys()], ['a-1', 'a0', 'a1', 'b0'])
+  same(lib.a!.fine!, got.get('a-1')!); same(lib.a!.lods[1]!, got.get('a1')!); same(lib.b!.lods[0]!, got.get('b0')!)
 })
 
-test('人物包：三批互补，缺的级都记在开演那一批的 late 里', () => {
+test('人物包：三批互补', () => {
   const lib: Record<string, Sculpt> = { limbs: { fine: sheet(6, 1), lods: [sheet(4, 2), sheet(2, 3)] }, emperor: { fine: null, lods: [sheet(5, 4), sheet(2, 5)] } }
-  const [men, court, detail] = BATCHES.map(b => encode(lib, (id, lod) => batch(id, lod) === b)), first = decode(men!), near = [...unpack(court!)], fine = [...unpack(detail!)]
-  assert.deepEqual(first.limbs!.late, [-1]); assert.deepEqual(first.emperor!.late, [0])
-  assert.equal(first.limbs!.fine, null); assert.equal(first.emperor!.lods[0], undefined); same(lib.emperor!.lods[1]!, first.emperor!.lods[1]!)
-  assert.deepEqual([near, fine].map(l => l.map(r => [r.id, r.lod])), [[['emperor', 0]], [['limbs', -1]]]); same(lib.limbs!.fine!, fine[0]!.mesh)
+  const [men, court, detail] = BATCHES.map(b => open(encode(lib, (id, lod) => batch(id, lod) === b)))
+  assert.deepEqual([men, court, detail].map(m => [...m!.keys()]), [['limbs0', 'limbs1', 'emperor1'], ['emperor0'], ['limbs-1']])
+  same(lib.emperor!.lods[1]!, men!.get('emperor1')!); same(lib.limbs!.fine!, detail!.get('limbs-1')!)
+})
+
+test('人物库：先建后填，没到货的级先由远一级的顶替，到货后换上', () => {
+  const lib = new FigureLibrary({ rider: [0, 1, 2] }), id: CastId = 'rider', size = (g: { index: { count: number } | null }) => g.index?.count ?? 0
+  const near = lib.instance(id, 0), far = lib.instance(id, 2)
+  assert.ok(lib.has(id, 0) && !lib.has(id, 3)); assert.equal(lib.ready([id], 0), false)
+  // 垫着的只有一个三角形，但属性齐全
+  assert.equal(size(near), 3); assert.deepEqual(Object.keys(near.attributes).sort(), ['aPaint', 'aRig', 'normal', 'position'])
+  lib.put(id, 2, sheet(1, 1)); assert.equal(size(far), 6); assert.equal(size(near), 6); assert.equal(lib.ready([id], 2), true)
+  lib.put(id, 1, sheet(2, 1)); assert.equal(size(near), 24); assert.equal(size(far), 6); assert.equal(size(lib.instance(id, 0)), 24)
+  lib.put(id, 0, sheet(4, 1)); assert.equal(size(near), 96); assert.equal(size(far), 6); assert.equal(lib.ready([id], 0), true)
+  assert.throws(() => lib.instance(id, 3))
 })
 
 test('穿戴：每个随机数都配得出一身一头，各式都有人穿', () => {

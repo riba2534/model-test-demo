@@ -76,7 +76,7 @@ export class Atmosphere {
   /** 供曝光使用：场景平均照度的估计 */
   luminance = 1
   private lut = new WebGLRenderTarget(256, 160, { type: HalfFloatType, minFilter: LinearFilter, magFilter: LinearFilter, depthBuffer: false })
-  private pass: Pass
+  readonly pass: Pass
   private probe = new Float32Array(0)
 
   constructor() {

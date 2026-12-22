@@ -1,5 +1,5 @@
 /**
- * 人物着色器。使用方需要定义宏 FIGURE_LOD（0–3）与 FIGURE_KIND（见 tint.ts，默认步卒）；依赖 shared.ts 的 NOISE 与 uTime。
+ * 人物着色器。使用方需要定义宏 FIGURE_LOD（0–3）与 FIGURE_KIND（见 tint.ts，默认步卒）；步卒、文吏与骑兵的近处几级一律定义为 0，另以 uniform uGrade 区分。依赖 shared.ts 的 NOISE 与 uTime。
  * 材质请用 DoubleSide：旗面与部件开口都是单层面。
  */
 import { GAIT_GLSL } from './gait.ts'
@@ -386,6 +386,12 @@ export const FIGURE_SURFACE = /* glsl */ `
 #ifndef FIGURE_KIND
 #define FIGURE_KIND 0
 #endif
+// 0 特写，1 起依次为第 0 至 3 级。步卒、文吏与骑兵的前三级只差几处细节，共用一个程序，省下两次编译
+#if FIGURE_LOD < 2 && FIGURE_KIND < 3
+uniform float uGrade;
+#else
+const float uGrade=float(FIGURE_LOD+1);
+#endif
 ${LIFT}
 // 步卒与骑兵同样风吹日晒：肤色、褪色、沾土与甲片的磨损共用一套
 #define TROOP (FIGURE_KIND==0||FIGURE_KIND==2)
@@ -547,9 +553,7 @@ void horseCoat(vec3 rest, vec4 paint, FigureTint t, bool near, vec3 rx, vec3 ry,
     float a=vnoise3(q*vec3(980.,980.,95.)), b=vnoise3(q*vec3(330.,330.,42.)), h0=pelt(q,fine);
     c*=mix(1.,.6+.8*a,fine*.6)*mix(1.,.76+.48*b,smoothstep(.009,.003,px)*.75)*(.84+.32*blot);
     float hx=pelt(qx,fine)-h0, hy=pelt(qy,fine)-h0;
-    #ifdef FINE
-    float v0=veins(rest); hx+=.0011*(veins(rest+rx)-v0); hy+=.0011*(veins(rest+ry)-v0);
-    #endif
+    if(uGrade<.5){ float v0=veins(rest); hx+=.0011*(veins(rest+rx)-v0); hy+=.0011*(veins(rest+ry)-v0); }
     N=relief(N,hx,hy); s.rough+=.12*(b-.5);
     // 汗：颈侧、胸前、鞍后，颜色略深、毛贴成绺
     float wet=smoothstep(.45,.75,blot*.6+.4*k.rnd.z)*max(smoothstep(.3,.5,rest.z)*smoothstep(.86,.7,rest.z)*smoothstep(1.4,1.1,rest.y),smoothstep(.12,0.,abs(rest.z+.02)-.3))*smoothstep(.75,.95,rest.y); c*=1.-.32*wet; s.rough-=.14*wet;
@@ -589,9 +593,9 @@ void tackLeather(vec3 rest, vec4 paint, FigureTint t, bool near, vec3 rx, vec3 r
 void horseHair(vec3 rest, vec4 paint, FigureTint t, bool near, inout vec3 N, inout Surf s){
   Coat k=coatOf(t); float u=paint.y, v=paint.z, id=paint.w; vec3 c=k.mane*(.75+.5*hash11(id*91.7)); s.rough=.74; s.fuzz=.05;
   c=mix(c,c*1.3+vec3(.008,.005,.0025),v*v*.8);
-  #if FIGURE_LOD < 1
+  #if FIGURE_LOD < 2
   // 发丝：片缘与梢部散开成缕
-  float e=abs(u*2.-1.), thin=vnoise(vec2(u*13.+id*300.,v*2.5+id*70.)); if(fwidth(u)<.07&&thin<.62*e*e*e+.7*smoothstep(.35,1.05,v)) discard;
+  float e=abs(u*2.-1.), thin=vnoise(vec2(u*13.+id*300.,v*2.5+id*70.)); if(uGrade<1.5&&fwidth(u)<.07&&thin<.62*e*e*e+.7*smoothstep(.35,1.05,v)) discard;
   #endif
   if(near){ float a=vnoise(vec2(u*13.+id*300.,v*2.5+id*70.)), b=vnoise(vec2(u*37.+id*700.,v*6.)); c*=.35+.8*a+.55*b; s.rough=.64+.2*b; s.ao*=.5+.6*a;
     vec3 dx=dFdx(vO), dy=dFdy(vO); float du=dFdx(u), dw=dFdy(u); vec3 w=dx*du+dy*dw; N=normalize(N+w/max(length(w),1e-9)*(a-.5+.6*(b-.5))*.9); }
@@ -621,23 +625,17 @@ void figureSurface(int mat, vec3 rest, vec3 restN, vec4 paint, FigureTint t, ino
     { float sun=smoothstep(-.02,.05,rest.z)*smoothstep(1.52,1.66,rest.y)*(FIGURE_KIND==1?.45:1.); c*=mix(vec3(1.),vec3(.86,.78,.72),sun*(.3+.7*t.wear)); if(near){ float b=vnoise3(rest*22.+t.fade*30.), g2=vnoise3(rest*75.+t.wear*11.); c*=mix(vec3(1.04,1.,.98),vec3(.94,.88,.84),b); c=mix(c,vec3(.24,.17,.105),(FIGURE_KIND==1?.16:.34)*t.wear*smoothstep(.5,.85,g2*.6+grime*.4)); } }
     #endif
     if(near){ float m=vnoise3(rest*190.),k=vnoise3(rest*620.); c*=.93+.14*vnoise3(rest*38.); 
-      #ifdef FINE
-      float bw=brow(rest)*.45;
-      #else
-      float bw=brow(rest);
-      #endif
+      float bw=brow(rest)*(uGrade<.5?.45:1.);
       float hair=max(paint.z,bw)*(.5+.8*vnoise(vec2(rest.y*1500.-abs(rest.x)*750.,abs(rest.x)*330.+rest.y*160.))); c=mix(c,HAIRY,clamp(hair,0.,1.)*.92);
       #define PORE(r) (.00005*vnoise3((r)*900.)+.00016*vnoise3((r)*230.)+.0005*vnoise3((r)*70.))
       float h0=PORE(rest); N=relief(N,(PORE(rest+rx)-h0),(PORE(rest+ry)-h0)); s.rough=.5+.14*k-.1*paint.y-.06*warm; }
     else { c=mix(c,HAIRY,max(paint.z,brow(rest))*.8); s.rough=.58; }
-    #if FIGURE_LOD > 0
-    { vec2 e=vec2((abs(rest.x)-.0312)/.0145,(rest.y-HEAD_Y-.0008)/.0044); float k=dot(e,e); if(rest.z>.04&&k<1.) c=mix(vec3(.34,.29,.25),vec3(.012,.008,.006),max(smoothstep(.4,.2,abs(e.x)),smoothstep(.45,.95,k)));
+    if(uGrade>1.5){ vec2 e=vec2((abs(rest.x)-.0312)/.0145,(rest.y-HEAD_Y-.0008)/.0044); float k=dot(e,e); if(rest.z>.04&&k<1.) c=mix(vec3(.34,.29,.25),vec3(.012,.008,.006),max(smoothstep(.4,.2,abs(e.x)),smoothstep(.45,.95,k)));
       float x=abs(rest.x), y=rest.y-HEAD_Y; if(rest.z>.05){ c*=1.-.6*smoothstep(.0022,.0008,abs(y+.0658))*step(x,.026);
-        #if FIGURE_KIND != 4 && FIGURE_KIND != 5 && (FIGURE_KIND > 1 || FIGURE_LOD > 1)
-        c=mix(c,vec3(.016,.012,.01),smoothstep(.0042,.0022,abs(y+.0555+.12*x))*smoothstep(.036,.03,x)*.9);
+        #if FIGURE_KIND != 4 && FIGURE_KIND != 5
+        if(FIGURE_KIND>1||uGrade>2.5) c=mix(c,vec3(.016,.012,.01),smoothstep(.0042,.0022,abs(y+.0555+.12*x))*smoothstep(.036,.03,x)*.9);
         #endif
       } }
-    #endif
     s.albedo=c*(.55+.45*ao); s.trans=.12; s.skin=1.;
   } else if(mat==1){ // 发
     float tone=.5; s.albedo=vec3(.017,.0135,.0115); s.rough=.46;
@@ -718,18 +716,16 @@ void figureSurface(int mat, vec3 rest, vec3 restN, vec4 paint, FigureTint t, ino
     #endif
     s.albedo=c;
   }
-  #if TROOP && FIGURE_LOD == 0
+  #if TROOP && FIGURE_LOD < 2
   else if(mat==20){ // 逐片雕出的甲片：髹漆皮革，缘口磨出底色，低处积灰
     float code=floor(paint.w*255.+.5)-1., sort=floor(code/84.), id=fract(code*.6180339+t.wear), r=hash11(code+t.wear*61.); vec2 q=paint.yz*2.-1., hs=sort>1.5?vec2(.0272,.0275):vec2(.0275,.033); vec2 d=(1.-abs(q))*hs; float e=min(d.x,d.y);
     vec3 c=t.armor*(.55+.75*r); float sc=vnoise3(rest*vec3(110.,320.,110.)), big=vnoise3(rest*34.+r*7.);
     float worn=smoothstep(.0036,.0004,e+.0085*(vnoise3(rest*95.)-.3))*(.25+.6*t.wear), rub=smoothstep(.62,.86,big)*.55*t.wear;
     c=mix(c,vec3(.135,.082,.05)*(.7+.6*sc),clamp(worn+rub,0.,1.)*.8); s.rough=.4+.07*sc+.25*clamp(worn+rub,0.,1.)+.08*r;
     if(near){ float h0=.00007*vnoise3(rest*vec3(150.,420.,150.))+.0006*vnoise3(rest*31.+r*5.); N=relief(N,(.00007*vnoise3((rest+rx)*vec3(150.,420.,150.))+.0006*vnoise3((rest+rx)*31.+r*5.)-h0),(.00007*vnoise3((rest+ry)*vec3(150.,420.,150.))+.0006*vnoise3((rest+ry)*31.+r*5.)-h0)); }
-    #ifndef FINE
     // 特写级之外，甲钉与甲带画在片面上
-    { vec2 o=vec2(abs(q.x)-.62,q.y>.06?q.y-.55:q.y+.42)*hs; float pin=smoothstep(.0033,.002,length(o)), l=sort<.5?max((abs(abs(q.x)-.2))*hs.x-.0019,abs(q.y-.52)*hs.y-.0052):max(abs(q.x)*hs.x-.0031,abs(q.y-.16)*hs.y-.011), k=smoothstep(.0008,-.0006,l);
+    if(uGrade>.5){ vec2 o=vec2(abs(q.x)-.62,q.y>.06?q.y-.55:q.y+.42)*hs; float pin=smoothstep(.0033,.002,length(o)), l=sort<.5?max((abs(abs(q.x)-.2))*hs.x-.0019,abs(q.y-.52)*hs.y-.0052):max(abs(q.x)*hs.x-.0031,abs(q.y-.16)*hs.y-.011), k=smoothstep(.0008,-.0006,l);
       c=mix(c,vec3(.13,.085,.045),pin*.7); s.metal=pin*.5; c=mix(c,t.cord*(.3+.3*r),k); s.rough=mix(s.rough,.85,k); }
-    #endif
     c=mix(c,vec3(.27,.195,.12),clamp(t.wear*(.14+.2*smoothstep(.006,0.,e))*smoothstep(.35,.8,grime)+.1*smoothstep(.3,1.,N.y),0.,.7)); s.rough=mix(s.rough,.8,smoothstep(.45,.85,grime)*t.wear*.6);
     s.ao*=.4+.6*smoothstep(0.,.0035,e); s.albedo=c*(.5+.5*smoothstep(0.,.0022,e));
   }

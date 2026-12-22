@@ -61,13 +61,7 @@ em { font-style: normal }
 .txt.ink { text-shadow: none; color: var(--cinnabar); font-weight: 700 }
 
 /* —— 开场 —— */
-.boot { position: absolute; inset: 0; z-index: 30; display: grid; place-content: center; justify-items: center; gap: 26px; background: radial-gradient(90% 70% at 50% 60%, #2a1a0f, #0c0906); transition: opacity .9s }
-.boot.out { opacity: 0 }
-.boot-name { font: 400 clamp(54px, 10vh, 96px)/1 var(--brush); letter-spacing: .14em; text-indent: .14em }
-.boot-flags { display: flex; gap: 4px }
-.boot-flags i { width: clamp(4px, 1vw, 9px); height: 16px; background: var(--bone); transform-origin: left; transition: background .3s, transform .5s var(--ease) }
-.boot-flags i.on { background: var(--cinnabar); transform: skewY(-12deg) }
-.boot p { font-size: 14px; opacity: .75; max-width: min(520px, 84vw); text-align: center; min-height: 1.7em }
+/* 载入画面的样式写在 index.html 里，好让它先于一切出现 */
 
 .title { position: absolute; inset: 0; z-index: 12; transition: opacity .4s; background: linear-gradient(90deg, rgb(8 5 3 / .62), transparent 46%), linear-gradient(0deg, rgb(8 5 3 / .5), transparent 34%); pointer-events: none !important }
 .title.out { opacity: 0 }

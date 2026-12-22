@@ -1,5 +1,5 @@
 /**
- * 雕刻全部人物，按送达的批次写成 src/gen/ 下的 men.bin（开演所需）、court.bin（殿上诸人与骑兵的近景）、detail.bin（特写）。开发与构建前自动执行；源码没有变化时直接跳过。
+ * 雕刻全部人物，按送达的批次写成 src/gen/ 下的 men.bin（开演所需）、court.bin（殿上诸人与骑兵的近景）、detail.bin（特写），另有 levels.json 记下每个造型有哪几级。开发与构建前自动执行；源码没有变化时直接跳过。
  * 雕刻只跑一次，因此特写级可以用很细的步长，不占用打开网页的时间。
  */
 import { createHash } from 'node:crypto'
@@ -17,11 +17,11 @@ interface Job { id: CastId; part: number }
 if (!isMainThread) {
   parentPort!.on('message', (j: Job) => { const t = performance.now(), shots = sculptPart(j.id, j.part); parentPort!.postMessage({ ...j, shots, ms: performance.now() - t }) })
 } else {
-  const root = new URL('../', import.meta.url), out = BATCHES.map(b => new URL(`src/gen/${b}.bin`, root)), stamp = new URL('src/gen/men.hash', root), dir = new URL('src/figures/', root)
+  const root = new URL('../', import.meta.url), out = BATCHES.map(b => new URL(`src/gen/${b}.bin`, root)), levels = new URL('src/gen/levels.json', root), stamp = new URL('src/gen/men.hash', root), dir = new URL('src/figures/', root)
   const h = createHash('sha256').update(readFileSync(new URL(import.meta.url)))
-  for (const f of readdirSync(dir).sort()) if (!['glsl.ts', 'index.ts', 'tint.ts', 'gait.ts', 'wardrobe.ts'].includes(f)) h.update(f).update(readFileSync(new URL(f, dir)))
+  for (const f of readdirSync(dir).sort()) if (!['glsl.ts', 'index.ts', 'library.ts', 'tint.ts', 'gait.ts', 'wardrobe.ts'].includes(f)) h.update(f).update(readFileSync(new URL(f, dir)))
   const key = h.digest('hex')
-  if ([...out, stamp].every(f => existsSync(f)) && readFileSync(stamp, 'utf8') === key) console.log('人物模型没有变化，沿用上次的结果')
+  if ([...out, levels, stamp].every(f => existsSync(f)) && readFileSync(stamp, 'utf8') === key) console.log('人物模型没有变化，沿用上次的结果')
   else {
     const t0 = performance.now(), jobs: Job[] = CAST.flatMap(id => figure(id).parts.map((_, part) => ({ id, part })))
     // 布料模拟最慢，先做；其余步长细、体积大的在前
@@ -44,7 +44,8 @@ if (!isMainThread) {
     const lib: Record<string, Sculpt> = {}
     for (const id of CAST) lib[id] = assemble(figure(id), done.get(id)!)
     const bins = BATCHES.map(b => gzipSync(encode(lib, (id, lod) => batch(id, lod) === b), { level: 9 }))
-    mkdirSync(new URL('src/gen/', root), { recursive: true }); bins.forEach((b, i) => writeFileSync(out[i]!, b)); writeFileSync(stamp, key)
+    mkdirSync(new URL('src/gen/', root), { recursive: true }); bins.forEach((b, i) => writeFileSync(out[i]!, b))
+    writeFileSync(levels, JSON.stringify(Object.fromEntries(CAST.map(id => [id, [lib[id]!.fine, ...lib[id]!.lods].flatMap((m, k) => m?.index.length ? [k - 1] : [])])))); writeFileSync(stamp, key)
     const tri = (m: { index: ArrayLike<number> } | null) => m ? m.index.length / 3 : '-'
     for (const id of CAST) console.log(id.padEnd(12), '特写', tri(lib[id]!.fine), ' 各级', lib[id]!.lods.map(tri).join(' / '))
     console.log(`开演、殿上、特写 ${bins.map(b => (b.length / 1048576).toFixed(2)).join('、')} MB，用时 ${((performance.now() - t0) / 1000).toFixed(1)} 秒；最慢：${slow.sort((a, b) => b[0] - a[0]).slice(0, 4).map(([ms, n]) => `${n} ${(ms / 1000).toFixed(1)}s`).join('、')}`)
