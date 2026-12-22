@@ -398,11 +398,23 @@ class FuncGen {
     return [this.operand(i, d), off]
   }
 
+  /** 第四个以后的参数放在固定的内存字里，求参数时若又绕进同一段程序就会被盖掉 */
+  private leadsTo(e: Expr, target: string): boolean {
+    const seen = new Set<string>(), queue = [...callsIn(e)]
+    for (let n = queue.pop(); n !== undefined; n = queue.pop()) {
+      if (n === target) return true
+      const g = this.funcs.get(n)
+      if (g && !seen.has(n)) { seen.add(n); queue.push(...callees(g)) }
+    }
+    return false
+  }
+
   /** 调用。正被占用的临时寄存器先压栈，归来后取回 */
   private call(e: { f: string; args: Expr[] }, d: number): void {
     const f = this.funcs.get(e.f)
     if (!f) throw new Error(`「${this.f.name}」用到了没有写过的「${e.f}」`)
     if (f.params.length !== e.args.length) throw new Error(`「${e.f}」要 ${f.params.length} 个数，给了 ${e.args.length} 个`)
+    if (f.params.length > 3 && e.args.some((a) => this.leadsTo(a, f.name))) throw new Error(`「${this.f.name}」里「${e.f}」的参数又用到「${e.f}」，请拆成两步`)
     const before = [...this.live], held = before.filter((t) => t !== d)
     for (const t of held) this.emit(Op.PUSH, 0, 0, t)
     this.live.clear()
@@ -564,12 +576,17 @@ export interface Program {
   symbols: Map<string, number>
 }
 
+function callsIn(e: Expr | null, out = new Set<string>()): Set<string> {
+  if (!e) return out
+  if (e.t === 'call') { out.add(e.f); e.args.forEach((a) => callsIn(a, out)) }
+  else if (e.t === 'idx') callsIn(e.i, out)
+  else if (e.t === 'bin' || e.t === 'pick') { callsIn(e.a, out); callsIn(e.b, out); if (e.t === 'pick') callsIn(e.c, out) }
+  return out
+}
+
 const callees = (f: Func): Set<string> => {
   const out = new Set<string>()
-  const ex = (e: Expr | null): void => {
-    if (!e) return
-    if (e.t === 'call') { out.add(e.f); e.args.forEach(ex) } else if (e.t === 'idx') ex(e.i); else if (e.t === 'bin' || e.t === 'pick') { ex(e.a); ex(e.b); if (e.t === 'pick') ex(e.c) }
-  }
+  const ex = (e: Expr | null): void => { callsIn(e, out) }
   const st = (l: Stmt[]): void => l.forEach((s) => {
     if (s.t === 'let' || s.t === 'ret' || s.t === 'expr') ex(s.e)
     else if (s.t === 'set') { ex(s.to); ex(s.e) }
