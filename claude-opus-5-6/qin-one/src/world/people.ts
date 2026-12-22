@@ -1,6 +1,6 @@
 import { Color, DoubleSide, Group, InstancedBufferAttribute, InstancedBufferGeometry, Mesh, Vector3, type BufferGeometry, type IUniform, type PerspectiveCamera } from 'three'
 import { BUMP, surfaceMaterial } from '../render/lit.ts'
-import { FIGURE_KIND } from '../figures/tint.ts'
+import { FIGURE_KIND, TINTS } from '../figures/tint.ts'
 import type { FigureKind } from '../figures/types.ts'
 import { TOWER_GLSL, TOWER_UNIFORMS } from '../monument/index.ts'
 
@@ -20,18 +20,8 @@ export function person(p: Partial<Person>): Person {
   return { x: 0, y: 0, z: 0, yaw: 0, raiseR: 0, raiseL: 0, walk: 0, stride: 0, headYaw: 0, headPitch: 0, lean: 0, kneel: 0, seed: Math.random(), tint: 0, flagR: 1, flagL: 2, scale: 1, glow: 0, ...p }
 }
 
-/** 服色：袍、甲、绦、袴 */
-export const TINTS: { robe: string; armor: string; cord: string; trouser: string }[] = [
-  { robe: '#5e1c14', armor: '#2a211d', cord: '#a3241a', trouser: '#3d3a36' }, // 0 步卒
-  { robe: '#3a2c24', armor: '#332720', cord: '#8a3020', trouser: '#3c3f45' }, // 1 合唱
-  { robe: '#7d7365', armor: '#4a4036', cord: '#5b5146', trouser: '#54504a' }, // 2 文吏
-  { robe: '#54331f', armor: '#30241c', cord: '#9c2b1c', trouser: '#4a3a2a' }, // 3 轻骑
-  { robe: '#17130f', armor: '#1b1613', cord: '#8f1f17', trouser: '#6d1a13' }, // 4 始皇
-  { robe: '#2c3038', armor: '#3a3e46', cord: '#5a1f1f', trouser: '#2b2f36' }, // 5 冯·诺伊曼
-  { robe: '#43291f', armor: '#6b4a2c', cord: '#c9b48a', trouser: '#3b3026' }, // 6 牛顿
-  { robe: '#6b1b14', armor: '#39302a', cord: '#c08a2e', trouser: '#2c2a2a' }, // 7 信号官
-  { robe: '#6a2c18', armor: '#3a2a20', cord: '#a62a1a', trouser: '#40362c' }, // 8 鼓手
-]
+/** 服色编号对应的人物：0 步卒、1 合唱、2 文吏、3 轻骑、4 始皇、5 冯·诺伊曼、6 牛顿、7 信号官、8 鼓手。颜色以 figures 的 TINTS 为准（线性值） */
+const WEAR: readonly FigureKind[] = ['soldier', 'soldier', 'scribe', 'rider', 'emperor', 'neumann', 'newton', 'officer', 'drummer']
 
 interface Bucket { mesh: Mesh; geometry: InstancedBufferGeometry; pos: InstancedBufferAttribute; pose: InstancedBufferAttribute; poseB: InstancedBufferAttribute; misc: InstancedBufferAttribute; count: number }
 
@@ -54,7 +44,7 @@ export class Troupe {
       const lod = geoms.length > 2 ? l : l * 2
       const mat = surfaceMaterial({
         name: `people-${kind}${l}`, side: DoubleSide, defines: { FIGURE_LOD: lod, FIGURE_KIND: FIGURE_KIND[kind] },
-        uniforms: { ...shared, ...TOWER_UNIFORMS, pTint: { value: TINTS.flatMap(t => [t.robe, t.armor, t.cord, t.trouser].map(c => new Color(c))) } },
+        uniforms: { ...shared, ...TOWER_UNIFORMS, pTint: { value: WEAR.flatMap(k => [TINTS[k].robe, TINTS[k].armor, TINTS[k].cord, TINTS[k].trouser].map(c => new Color().setRGB(c[0], c[1], c[2]))) } },
         varyings: 'VARY vec3 vRest; VARY vec3 vRestN; VARY vec4 vPaint; flat VARY int vMat; flat VARY vec4 vMisc; flat VARY float vGlow;',
         vertexHead: `in uvec4 aRig; in vec4 aPaint; in vec4 iPos; in vec4 iPose; in vec4 iPoseB; in vec4 iMisc;\n${glsl.pose}`,
         vertex: /* glsl */ `
@@ -65,7 +55,7 @@ export class Troupe {
   #ifndef DEPTH_PASS
   mat4 vr=viewMatrix; vr[3]=vec4(0,0,0,1); vP=P; vN=N; gl_Position=projectionMatrix*vr*vec4(p*sc+(iPos.xyz-uCam),1.); return;
   #endif`,
-        fragmentHead: `uniform vec3 pTint[${TINTS.length * 4}]; uniform vec3 fPalette[16];\n${BUMP}\n${TOWER_GLSL}\n${glsl.surface}`,
+        fragmentHead: `uniform vec3 pTint[${WEAR.length * 4}]; uniform vec3 fPalette[16];\n${BUMP}\n${TOWER_GLSL}\n${glsl.surface}`,
         surface: /* glsl */ `
   FigureTint t; int k=int(vMisc.y)*4; float h=fract(vMisc.x*7.3); t.robe=pTint[k]*(.8+.4*h); t.armor=pTint[k+1]*(.85+.3*fract(h*9.)); t.cord=pTint[k+2]; t.trouser=pTint[k+3]*(.8+.4*fract(h*5.)); t.flagR=fPalette[int(vMisc.z)]; t.flagL=fPalette[int(vMisc.w)]; t.skin=fract(h*13.); t.wear=fract(h*29.);
   figureSurface(vMat,vRest,normalize(vRestN),vPaint,t,1.,s); s.emissive+=s.albedo*brazierLight(P,s.N);
