@@ -50,7 +50,7 @@ function parts(): Part[] {
   add({ name: 'skirt', mat: Mat.ROBE, f: sk.build(), box: sk.box, h: 0.009, tris: [1700, 170], bone: skirtBone, margin: 0.012, paint: (_x, y, _z, p) => { p[2] = 0.5 + (0.558 - y) * 4 } })
   for (const [n, s, o, reach, low] of [['lapelL', 1, 0.007, 0.17, 1.04], ['lapelR', -1, 0.001, 0.012, 1.27]] as const) {
     const c = lapel(s, o, 0.042, BODY, -0.012, reach, low)
-    add({ name: n, mat: Mat.ROBE, f: c.build(), box: c.box, h: 0.0048, tris: [520, 40], bone: onTorso, margin: 0.02, paint: (_x, _y, _z, p) => { p[2] = 1 } })
+    add({ name: n, mat: Mat.ROBE, f: c.build(), box: c.box, h: 0.0048, tris: [520, s > 0 ? 120 : 44], bone: onTorso, margin: 0.02, paint: (_x, _y, _z, p) => { p[2] = 1 } })
   }
   // 束腰的粗布带，前系结
   const sa = new Clay().add(loft([[0.985, 0.176, 0.134, 0.004], [1.02, 0.18, 0.138, 0.004], [1.055, 0.177, 0.134, 0.004]], 0.008, (y, a) => 0.0022 * Math.sin(y * 190 + a * 2.5))).add(ell([-0.03, 1.02, 0.146], [0.024, 0.02, 0.015]), 0.006)

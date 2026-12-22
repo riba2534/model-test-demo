@@ -199,7 +199,7 @@ function riderParts(): Part[] {
   rb.add(cap(RL.hip, [0.292, 0.69, 0.285], 0.112, 0.092), 0.06, true).add(ell([0, 0.86, -0.1], [0.17, 0.07, 0.12]), 0.06)
   rb.shape((x, y, z, d) => { const a = Math.abs(x) * 0.75 + z * 0.7; return d - 0.006 * Math.sin(a * 60 + y * 22) * smooth(0.08, 0.22, a) })
   rb.shape((x, _y, z, d) => Math.max(d, Math.abs(x) * 0.62 + z * 0.79 - 0.445))
-  add({ name: 'robe', mat: Mat.ROBE, f: rb.build(), box: rb.box, h: 0.0115, tris: [300, 60, 14], bone: (x, y, _z, o) => { o[0] = Bone.TORSO; o[1] = x > 0 ? Bone.THIGH_L : Bone.THIGH_R; o[2] = smooth(0.98, 0.84, y) }, margin: 0.012, paint: (x, _y, z, p) => { p[2] = 0.5 + (Math.abs(x) * 0.62 + z * 0.79 - 0.42) * 6 } })
+  add({ name: 'robe', mat: Mat.ROBE, f: rb.build(), box: rb.box, h: 0.0115, tris: [270, 60, 14], bone: (x, y, _z, o) => { o[0] = Bone.TORSO; o[1] = x > 0 ? Bone.THIGH_L : Bone.THIGH_R; o[2] = smooth(0.98, 0.84, y) }, margin: 0.012, paint: (x, _y, z, p) => { p[2] = 0.5 + (Math.abs(x) * 0.62 + z * 0.79 - 0.42) * 6 } })
   const tr = new Clay().add(cap([0.25, 0.73, 0.22], RL.knee, 0.075, 0.063)).add(cap(RL.knee, RL.ankle, 0.062, 0.041), 0.025).add(ell([0.31, 0.5, 0.22], [0.045, 0.1, 0.05], [20, 0, 0]), 0.03)
   add({ name: 'legs', mat: Mat.TROUSER, f: tr.build(), box: tr.box, h: 0.0085, tris: [100, 20, 6], bone: rigid(Bone.SHIN_L), pair: true })
   const bo = new Clay().add(cap([0.301, 0.33, 0.192], [0.3, 0.245, 0.16], 0.047, 0.045)).add(ell([0.303, 0.212, 0.215], [0.038, 0.032, 0.105], [12, 0, 0]), 0.03).add(ell([0.302, 0.215, 0.145], [0.035, 0.036, 0.045]), 0.02)

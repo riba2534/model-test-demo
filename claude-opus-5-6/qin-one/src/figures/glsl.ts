@@ -450,7 +450,7 @@ void figureSurface(int mat, vec3 rest, vec3 restN, vec4 paint, FigureTint t, flo
     } else c=mix(c,vec3(.3,.215,.13),.28*smoothstep(.75,.05,at.y)*t.wear);
     s.rough=.9; s.trans=.08;
     s.albedo=c;
-  } else if(mat==3){ // 髹漆札甲
+  } else if(mat==3){ // 髹漆甲片
     vec3 c=t.armor;
     if(near){
       vec2 id,i2; float e,p,l,e2,p2,l2; float h0=plate(rest,paint.y,id,e,p,l);
