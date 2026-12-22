@@ -354,6 +354,10 @@ float brow(vec3 r){
   float x=abs(r.x), y=r.y-HEAD_Y, s=(x-.0125)/.0385; if(r.z<.045||y<.009||y>.044) return 0.;
   #if FIGURE_KIND == 3
   float c=.0168+.0165*clamp(s,0.,1.)-.012*s*s*s, w=mix(.0052,.0022,clamp(s,0.,1.)); // 剑眉
+  #elif FIGURE_KIND == 4
+  float c=.0183+.0062*sin(clamp(s,0.,1.)*2.)-.0042*s, w=mix(.0052,.0024,clamp(s,0.,1.)); // 浓而平
+  #elif FIGURE_KIND == 5
+  float c=.0202+.0088*sin(clamp(s,0.,1.)*2.2)-.0062*s, w=mix(.0038,.002,clamp(s,0.,1.));
   #else
   float c=.0192+.0098*sin(clamp(s,0.,1.)*2.3)-.0035*s, w=mix(.0042,.0016,clamp(s,0.,1.));
   #endif
@@ -417,7 +421,7 @@ void figureSurface(int mat, vec3 rest, vec3 restN, vec4 paint, FigureTint t, flo
   s.metal=0.; s.rough=.85; s.ao=ao;
   if(mat==0){ // 肤
     #if FIGURE_KIND == 4 || FIGURE_KIND == 5
-    vec3 c=vec3(.54,.335,.245); const vec3 HAIRY=vec3(.07,.05,.036);
+    vec3 c=vec3(.54,.335,.245); const vec3 HAIRY=FIGURE_KIND==5?vec3(.23,.19,.15):vec3(.05,.034,.024);
     #else
     vec3 c=mix(vec3(.47,.285,.185),vec3(.25,.135,.075),t.skin); const vec3 HAIRY=vec3(.016,.012,.01);
     #endif
@@ -577,7 +581,7 @@ void figureSurface(int mat, vec3 rest, vec3 restN, vec4 paint, FigureTint t, flo
   else if(mat==18){ // 眼
     vec3 g=normalize(restN+vec3(0.,.02,0.)); float r=length(g.xy), fr=step(0.,g.z);
     float iris=smoothstep(.485,.455,r)*fr, pupil=smoothstep(.2,.17,r)*fr;
-    vec3 c=vec3(.58,.51,.46)*(1.-.35*smoothstep(.5,.95,abs(g.x))); c=mix(c,vec3(.045,.021,.011)*(1.2+.9*sin(atan(g.x,g.y)*31.)*.3)*smoothstep(.5,.3,r)+vec3(.006),iris); c=mix(c,vec3(.003),pupil);
+    vec3 c=vec3(.58,.51,.46)*(1.-.35*smoothstep(.5,.95,abs(g.x))); c=mix(c,(FIGURE_KIND==5?vec3(.075,.095,.105):vec3(.045,.021,.011))*(1.2+.9*sin(atan(g.x,g.y)*31.)*.3)*smoothstep(.5,.3,r)+vec3(.006),iris); c=mix(c,vec3(.003),pupil);
     s.albedo=c*(.35+.65*smoothstep(.42,-.1,g.y))*(.5+.5*ao); s.rough=.09; s.ao=.4+.6*ao;
   }
   s.N=N;

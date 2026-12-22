@@ -17,8 +17,9 @@ export interface Face {
   /** 法令纹、眼袋与额纹 */ age: number
   /** 胡茬 */ stubble: number
   /** 双下巴 */ fat: number
+  /** 眼以下的长度比、口裂宽度比；有须的脸保持 1，须的位置不随之移动 */ long: number; mouth: number
 }
-export const FACE: Face = { jaw: 0.95, cheek: 0.98, bone: 1, brow: 1, noseL: 1, noseW: 1, noseH: 1, hook: 0, lip: 1, eye: 1, slant: 5, deep: 1, chin: 1, age: 0.35, stubble: 0.25, fat: 0 }
+export const FACE: Face = { jaw: 0.95, cheek: 0.98, bone: 1, brow: 1, noseL: 1, noseW: 1, noseH: 1, hook: 0, lip: 1, eye: 1, slant: 5, deep: 1, chin: 1, age: 0.35, stubble: 0.25, fat: 0, long: 1, mouth: 1 }
 
 export const EYE: V3 = [0.0312, 0, 0.0672]
 const EYE_R = 0.0123
@@ -33,8 +34,11 @@ function almond(x: number, y: number, f: Face): number {
 }
 
 /** open 为假时不切睑裂，眼由着色器画出 */
+/** 眼以下按 long 拉长时，由实际高度换回标准脸的高度 */
+const faceY = (f: Face, y: number): number => y > -0.012 ? y : y > -0.012 - 0.098 * f.long ? -0.012 + (y + 0.012) / f.long : y + 0.098 * (f.long - 1)
+
 export function skull(f: Face, neck = 1, open = true): Clay {
-  const c = new Clay()
+  const c = new Clay(), m = f.mouth
   c.add(ell([0, 0.03, -0.01], [0.0735, 0.084, 0.093]))
   c.add(ell([0, 0.036, 0.03], [0.059, 0.05, 0.0565]), 0.03)
   c.add(ell([0, -0.036, 0.032], [0.0555 * f.cheek, 0.062, 0.05]), 0.03)
@@ -67,16 +71,18 @@ export function skull(f: Face, neck = 1, open = true): Clay {
   // 口轮、唇
   c.add(ell([0, -0.066, 0.0705], [0.0285, 0.0205, 0.0175]), 0.018)
   c.sub(cap([0, -0.0475, 0.0955], [0, -0.056, 0.0945], 0.0021), 0.0055)
-  c.add(cap([0.0035, -0.0608, 0.0885], [0.0245, -0.0655, 0.0758], 0.0041 * f.lip, 0.0018), 0.005, true)
-  c.add(cap([0, -0.071, 0.0868], [0.0215, -0.067, 0.0765], 0.0047 * f.lip, 0.002), 0.005, true)
+  c.add(cap([0.0035, -0.0608, 0.0885], [0.0245 * m, -0.0655, 0.0758], 0.0041 * f.lip, 0.0018), 0.005, true)
+  c.add(cap([0, -0.071, 0.0868], [0.0215 * m, -0.067, 0.0765], 0.0047 * f.lip, 0.002), 0.005, true)
   c.sub(cap([0, -0.0656, 0.0945], [0.012, -0.0651, 0.0905], 0.0011), 0.0032, true)
-  c.sub(cap([0.012, -0.0651, 0.0905], [0.0285, -0.0664, 0.0755], 0.0011, 0.0009), 0.0034, true)
-  c.sub(ell([0.0305, -0.0668, 0.0755 + 0.0025 * f.fat], [0.004, 0.004, 0.005 * Math.min(1, 0.5 + f.age * 1.5)]), 0.007 + 0.006 * f.fat + 0.008 * Math.max(0, 0.3 - f.age), true)
+  c.sub(cap([0.012, -0.0651, 0.0905], [0.0285 * m, -0.0664, 0.0755], 0.0011, 0.0009), 0.0034, true)
+  // 嘴角的窝按脸面定深
+  const g0 = c.build(), on = (g: F3, x: number, y: number): V3 => { let z = 0.12; for (let i = 0; i < 24; i++) z -= g(x, y, z) * 0.9; return [x, y, z] }, mc = on(g0, 0.0302 * m, -0.0667)
+  c.sub(ell([mc[0], mc[1], mc[2] + 0.0016], [0.0032, 0.0034, 0.0038 * Math.min(1, 0.5 + f.age * 1.5)]), 0.0065 + 0.008 * Math.max(0, 0.3 - f.age), true)
   c.sub(ell([0, -0.083, 0.0865], [0.015, 0.0045, 0.0062]), 0.012)
   if (f.age > 0.5) {
     // 额纹贴着额面走
-    const g = c.build(), on = (x: number, y: number): V3 => { let z = 0.12; for (let i = 0; i < 24; i++) z -= g(x, y, z) * 0.9; return [x, y, z + 0.0004] }
-    for (const y of [0.043, 0.0535]) for (const [a, b] of [[0, 0.013], [0.013, 0.025], [0.025, 0.034]] as const) c.sub(cap(on(a, y - a * 0.05), on(b, y - b * 0.05), 0.0005, b > 0.03 ? 0.0001 : 0.0005), 0.0034 * f.age, true)
+    const g = c.build(), at = (x: number, y: number): V3 => { const p = on(g, x, y); return [x, y, p[2] + 0.0004] }
+    for (const y of [0.043, 0.0535]) for (const [a, b] of [[0, 0.013], [0.013, 0.025], [0.025, 0.034]] as const) c.sub(cap(at(a, y - a * 0.05), at(b, y - b * 0.05), 0.0005, b > 0.03 ? 0.0001 : 0.0005), 0.0034 * f.age, true)
   }
   // 睑裂切开，露出另一部件的眼球
   if (open) c.sub(fn((x, y, z) => z < 0.066 ? 0.02 : almond(x, y, f), [0.014, -0.008, 0.066, 0.048, 0.008, 0.09]), 0.0011, true)
@@ -86,12 +92,14 @@ export function skull(f: Face, neck = 1, open = true): Clay {
   c.add(ell([0.0765, -0.0285, -0.0055], [0.005, 0.0085, 0.0075]), 0.006, true)
   c.sub(ell([0.0838, -0.004, -0.0095], [0.0062, 0.0105, 0.0078], [-12, -22, 6]), 0.004, true)
   c.add(cap([0.0765, -0.004, 0.0035], [0.0775, -0.0115, 0.002], 0.0032), 0.004, true)
-  if (f.fat) c.add(ell([0, -0.118, 0.026], [0.045, 0.019 * f.fat, 0.042], [22, 0, 0]), 0.03).add(ell([0.047, -0.066, 0.02], [0.014, 0.022, 0.024]), 0.034, true)
+  if (f.fat) c.add(ell([0, -0.118, 0.026], [0.045, 0.019 * f.fat, 0.042], [22, 0, 0]), 0.03).add(ell([0.043, -0.053, 0.033], [0.0145, 0.022, 0.021]), 0.034, true)
   // 颈与胸锁乳突肌
   c.add(cap([0, -0.075, -0.016], [0, -0.225, -0.028], 0.0505 * neck, 0.056 * neck), 0.024)
   c.add(cap([0.054, -0.045, -0.026], [0.013, -0.215, 0.026], 0.0095, 0.0085), 0.026, true)
   c.add(ell([0, -0.142, 0.0335], [0.0095, 0.0145, 0.0085]), 0.018)
-  return c
+  if (f.long === 1) return c
+  const std = c.build(), b = c.box
+  return new Clay().add(fn((x, y, z) => std(x, faceY(f, y), z), [b[0], b[1] - 0.1 * (f.long - 1), b[2], b[3], b[4], b[5]]))
 }
 
 const headBone: BoneFn = (_x, y, z, o) => { o[0] = Bone.HEAD; o[1] = Bone.TORSO; o[2] = 1 - smooth(1.462, 1.545, y + clamp(z, 0, 0.08) * 0.45) }
@@ -107,16 +115,16 @@ export function headParts(f: Face, o: { base?: V3; tris?: number[]; bone?: BoneF
   const face: Part = {
       name: 'face', mat: Mat.SKIN, f: c.build(), box: c.box, h: 0.0027, tris: [o.tris?.[0] ?? 2500], at: base, bone: o.bone ?? shift(headBone), eps: 0.0011, margin: 0.004,
       weight: (x, y, z) => {
-        x = Math.abs(x)
+        x = Math.abs(x); y = faceY(f, y)
         if (z < 0.02) return x > 0.066 && y < 0.03 && y > -0.045 ? 1.6 : y < -0.12 ? 0.25 : 0.35
         const e = Math.hypot(x - 0.031, y * 1.5), m = Math.hypot(x * 0.55, y + 0.066), n = Math.hypot(x, (y + 0.036) * 0.8)
         return 1 + 11 * smooth(0.024, 0.012, e) + 7 * smooth(0.02, 0.008, m) + 4 * smooth(0.022, 0.01, n)
       },
-      paint: (x0, y, z, p) => {
-        const x = Math.abs(x0)
+      paint: (x0, y0, z, p) => {
+        const x = Math.abs(x0), y = faceY(f, y0)
         if (z > 0.03) {
-          const t = clamp(x / 0.028, 0, 1), lo = -0.0752 + 0.0085 * t * t, hi = -0.0572 - 0.0068 * t - 0.0012 * smooth(0.12, 0, t)
-          p[0] = x < 0.0285 ? smooth(-0.0012, 0.0016, Math.min(y - lo, hi - y)) : 0
+          const t = clamp(x / (0.028 * f.mouth), 0, 1), lo = -0.0752 + 0.0085 * t * t, hi = -0.0572 - 0.0068 * t - 0.0012 * smooth(0.12, 0, t)
+          p[0] = x < 0.0285 * f.mouth ? smooth(-0.0012, 0.0016, Math.min(y - lo, hi - y)) : 0
           const a = almond(x, y, f), lash = a > -0.002 && y > EYE[1] - 0.002 ? smooth(0.0022, 0.0004, Math.abs(a)) * 0.8 : 0
           const beard = f.stubble * smooth(-0.045, -0.058, y) * smooth(0.05, 0.03, Math.abs(y + 0.082)) * (1 - p[0])
           p[1] = Math.max(lash, beard)

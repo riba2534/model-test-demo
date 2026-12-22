@@ -44,13 +44,13 @@ function buttons(lod: number): Raw | null {
 
 function parts(): Part[] {
   const list: Part[] = [], add = (p: Part) => list.push(p)
-  list.push(...headParts({ ...FACE, jaw: 1.07, cheek: 1.01, bone: 0.85, brow: 1.15, noseL: 1.06, noseW: 1.14, noseH: 1.6, hook: 0.25, lip: 0.95, eye: 1.12, slant: -2, deep: 1.3, chin: 1.02, age: 0.8, stubble: 0.1, fat: 1 }, { tris: [5200, 250], neck: 1.12 }))
+  list.push(...headParts({ ...FACE, jaw: 1.0, cheek: 1.05, bone: 0.85, brow: 1.2, noseL: 1.0, noseW: 1.22, noseH: 1.45, hook: 0.1, lip: 1.0, eye: 1.05, slant: -4, deep: 1.25, chin: 0.98, age: 0.7, stubble: 0.12, fat: 1, long: 0.97, mouth: 1.1 }, { tris: [5200, 250], neck: 1.12 }))
   const sc = scalp(line, 0.0052)
   add({ name: 'scalp', mat: Mat.HAIR, f: sc.build(), box: sc.box, h: 0.0036, tris: [900, 80], at: headAt, bone: onHead, margin: 0.003 })
   // 衬衫：胸前与领
   const sh = new Clay().add(loft(BODY.map(([y, a, b, z]) => [y, a - 0.004, b - 0.004, z] as K), 0.01)).cut(box([0, 1.36, 0.1], [0.1, 0.16, 0.12], 0.01))
   add({ name: 'shirt', mat: Mat.ROBE, f: sh.build(), box: [-0.1, 1.19, -0.03, 0.1, 1.505, 0.16], h: 0.007, tris: [260, 30], bone: onTorso, margin: 0.003, paint: (_x, _y, _z, p) => { p[0] = 1; p[2] = 1 } })
-  const col = new Clay().add(loft([[1.448, 0.076, 0.079, -0.014], [1.475, 0.0665, 0.071, -0.016], [1.515, 0.0635, 0.0655, -0.02]], 0.003)).sub(loft([[1.42, 0.07, 0.073, -0.014], [1.475, 0.0605, 0.065, -0.016], [1.54, 0.0572, 0.059, -0.02]], 0), 0.002)
+  const col = new Clay().add(loft([[1.448, 0.076, 0.079, -0.014], [1.475, 0.0665, 0.071, -0.016], [1.515, 0.0635, 0.0655, -0.02]], 0.003))
     .shape((x, y, z, d) => z > 0 ? smax(d, Math.max(0.0035 + (1.512 - y) * 0.62 - Math.abs(x), 0) + (Math.abs(x) > 0.0035 + (1.512 - y) * 0.62 ? -1 : 0), 0.001) : d)
   add({ name: 'collar', mat: Mat.ROBE, f: col.build(), box: col.box, h: 0.0027, tris: [900, 60], bone: onTorso, margin: 0.004, eps: 0.0012, paint: (_x, _y, _z, p) => { p[0] = 1; p[2] = 1 } })
   // 翻领尖
