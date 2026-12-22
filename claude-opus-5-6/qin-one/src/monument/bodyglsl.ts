@@ -10,15 +10,22 @@ float strataY(vec2 uv, float y){ return y+.55*vnoise(vec2(uv.x*.09,y*.11))+.16*v
 /** 架眼 */
 float putlog(vec2 uv, float bi, float bf){ float q=uv.x/2.3+hash11(bi)*.7; vec2 o=vec2((fract(q)-.5)*2.3,(bf-.5)*1.7); return smoothstep(.10,.075,length(o))*step(.4,hash12(vec2(floor(q),bi))); }
 float seamDist(vec2 uv, float bi, float bf){ float sx=uv.x/4.6+hash11(bi+2.)*9., sf=fract(sx); return min(min(bf,1.-bf)*1.7, min(sf,1.-sf)*4.6+.02); }
+/** 剥落：外皮沿版缝成片掉落，边缘是硬的。返回 0–1 */
+float spall(vec2 uv, float y){ float bi=floor(y/1.7), pn=hash12(vec2(floor(uv.x/4.6+hash11(bi+2.)*9.),bi)); float n=vnoise(vec2(uv.x*.15+7.,y*.28))+.28*(pn-.5)+.17*(vnoise(vec2(uv.x*.7,y*.9)+3.)-.5)+.07*(vnoise(uv*3.1)-.5); float w=.02+PX*.10; return smoothstep(.66-w,.66+w,n); }
+/** 版缝时隐时现，磨平处看不出横棱 */
+float worn(vec2 uv, float bi){ return smoothstep(.30,.68,vnoise(vec2(uv.x*.24+bi*11.3,bi*1.9))); }
+/** 纴木孔：每四版一排方孔 */
+float socket(vec2 uv, float y){ float B=y/6.8, bi=floor(B); vec2 o=vec2((fract(uv.x/2.3+hash11(bi+4.))-.5)*2.3,(B-bi-.5)*6.8); float w=.03+PX*.4; return smoothstep(.20+w,.20-w,max(abs(o.x),abs(o.y)))*step(.12,hash12(vec2(floor(uv.x/2.3+hash11(bi+4.)),bi))); }
 float earthH(vec2 uv, float y0){
   float y=strataY(uv,y0), L=y/.15, f=fract(L), B=y/1.7, bi=floor(B), bf=B-bi;
   float h=smoothstep(0.,.25,f)*smoothstep(1.,.75,f)*.020*fil(.15)*(.4+.6*vnoise(vec2(uv.x*.5,floor(L))));
-  h-=.035*smoothstep(.08,.0,seamDist(uv,bi,bf)-.03*vnoise(uv*3.))*fil(.16);
-  h-=.10*putlog(uv,bi,bf)*fil(.24);
-  h+=.10*smoothstep(.0,.35,bf)*smoothstep(1.,.72,bf)*(.4+.6*hash11(bi+8.))*fil(1.9);
-  h+=(vnoise(uv*vec2(1.7,2.6)+5.)-.5)*.07*fil(.6)-.035*max(vnoise(uv*vec2(4.,5.)+1.)+.35*vnoise(uv*14.)-.78,0.)*fil(.25);
+  float wr=worn(uv,bi); h-=.03*smoothstep(.09,.0,seamDist(uv,bi,bf)-.05*vnoise(uv*2.3))*fil(.16)*(.2+.8*wr);
+  h-=.10*putlog(uv,bi,bf)*fil(.24)+.16*socket(uv,y)*fil(.5);
+  // 每一版下沿略收、上沿略出，版与版之间留一道横棱
+  h+=.11*smoothstep(.0,.85,bf)*smoothstep(1.,.86,bf)*(.25+.75*wr)*fil(1.9)+(hash12(vec2(floor(uv.x/4.6+hash11(bi+2.)*9.),bi))-.5)*.035*fil(1.2);
+  h-=.10*spall(uv,y)*fil(.7);
+  h+=(vnoise(uv*vec2(1.7,2.6)+5.)-.5)*.05*fil(.6)-.035*max(vnoise(uv*vec2(4.,5.)+1.)+.35*vnoise(uv*14.)-.78,0.)*fil(.25);
   h+=(vnoise(uv*9.)-.5)*.022*fil(.2)+(vnoise(uv*37.)-.5)*.007*fil(.05);
-  h-=.06*smoothstep(.55,.9,vnoise(vec2(uv.x*1.9+y*.1,y0*.07)))*fil(.9);
   return h;
 }
 vec3 earthC(vec2 uv, vec3 R, float sd, inout float cav){
@@ -28,15 +35,15 @@ vec3 earthC(vec2 uv, vec3 R, float sd, inout float cav){
   c=mix(c,vec3(.225,.208,.18),smoothstep(.56,.86,vnoise(vec2(y*.36,41.)))*.6);
   float L=y/.15, id=floor(L), f=L-id, k=fil(.15), lay=smoothstep(0.,.22,f)*smoothstep(1.,.8,f);
   c*=1.+(hash11(id)-.5)*.34*fil(.3); c*=mix(1.,.74+.26*lay,k); cav*=mix(1.,.68+.32*lay,k*.7);
-  float B=y/1.7, bi=floor(B), bf=B-bi, sx=uv.x/4.6+hash11(bi+2.)*9.;
-  c*=1.+(hash12(vec2(floor(sx),bi))-.5)*.24*fil(1.1);
-  float cut=smoothstep(.07,.0,seamDist(uv,bi,bf)-.03*vnoise(uv*3.))*fil(.16); c*=1.-.45*cut; cav*=1.-.4*cut;
-  float km=fil(1.9), sag=smoothstep(.0,.35,bf)*smoothstep(1.,.72,bf); c*=mix(1.,.8+.26*sag,km);
-  c*=1.-.3*smoothstep(.5,.9,vnoise(vec2(uv.x*.12+bi*7.,bi*1.7)))*smoothstep(.35,.0,bf)*km;
-  float ho=putlog(uv,bi,bf)*fil(.24); c*=1.-.86*ho; cav*=1.-.8*ho;
-  float g1=vnoise(vec2(uv.x*.42+y*.06,R.y*.028+2.)), g2=vnoise(vec2(uv.x*1.9+y*.1,R.y*.07));
-  c*=1.-.42*smoothstep(.5,.84,g1); c=mix(c,vec3(.33,.27,.195),smoothstep(.58,.92,vnoise(vec2(uv.x*.3-7.,R.y*.05+20.)))*.4);
-  c*=1.-.3*smoothstep(.55,.95,g2)*fil(1.4); c*=1.+(vnoise(uv*vec2(1.7,2.6)+5.)-.5)*.3*fil(.6);
+  float B=y/1.7, bi=floor(B), bf=B-bi, sx=uv.x/4.6+hash11(bi+2.)*9., pn=hash12(vec2(floor(sx),bi));
+  c*=1.+(pn-.5)*.24*fil(1.3);
+  float wr=worn(uv,bi), cut=smoothstep(.07,.0,seamDist(uv,bi,bf)-.05*vnoise(uv*2.3))*fil(.16)*(.15+.85*wr); c*=1.-.45*cut; cav*=1.-.4*cut;
+  float km=fil(1.9), sag=smoothstep(.0,.35,bf); c*=mix(1.,mix(.90,.72,wr)+mix(.12,.32,wr)*sag,km); cav*=mix(1.,.8+.2*sag,km);
+  // 剥落处露出颜色较深的内层
+  float sp=spall(uv,y), ks=fil(1.6); c=mix(c,c*vec3(.80,.73,.68)*(.86+.28*vnoise(uv*2.2+4.)),sp*ks);
+  float ho=max(putlog(uv,bi,bf)*fil(.24),socket(uv,y)*fil(.6)); c*=1.-.86*ho; cav*=1.-.8*ho;
+  c*=1.-.20*smoothstep(.55,.84,vnoise(vec2(uv.x*.21+y*.10,R.y*.05+2.))); c=mix(c,vec3(.33,.27,.195),smoothstep(.60,.92,vnoise(vec2(uv.x*.14-7.,R.y*.16+20.)))*.3);
+  c*=1.+(vnoise(uv*vec2(1.7,2.6)+5.)-.5)*.3*fil(.6);
   c*=1.+(vnoise(uv*9.)-.5)*.24*fil(.2)+(vnoise(uv*37.)-.5)*.3*fil(.05); return c;
 }
 /** 錾痕：一行行平行的短槽，方向逐石不同，深浅有缺漏 */

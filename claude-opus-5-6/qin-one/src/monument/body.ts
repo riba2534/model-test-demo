@@ -9,13 +9,11 @@ import { BATTER, CHOIR, PIER, PLINTH_R, PLINTH_Y, RE, RF, RS, SIGNAL, STEP, TIER
 /** 塔身材质编号 */
 export const K = { EARTH: 0, STONE: 1, PAVE: 2, STEP: 3, RELIEF: 4, CORE: 5, TILE: 6, MASONRY: 7, CHART: 8, ROOF: 9, WOOD: 10 } as const
 
-/** 坡墙表面起伏：大块剥蚀与竖向冲沟 */
+/** 坡墙表面起伏：只留很缓的鼓凹与零星冲沟，硬边的剥蚀交给着色器，否则低日头下像布褶 */
 function relief(u: number, v: number, S: number): number {
   const e = Math.min(1, v / 3) * Math.min(1, (S - v) / 3)
-  let w = (vnoise(u * 0.07 + 31, v * 0.09) - 0.5) * 1.1 + (vnoise(u * 0.31, v * 0.27 + 9) - 0.5) * 0.55
-  const g = vnoise(u * 0.24 + 5, v * 0.022)
-  w -= Math.max(0, g - 0.56) * 3.6 * (0.45 + 0.55 * (v / S))
-  return w * e
+  const w = (vnoise(u * 0.05 + 31, v * 0.06) - 0.5) * 0.45 + (vnoise(u * 0.31, v * 0.27 + 9) - 0.5) * 0.2
+  return (w - Math.max(0, vnoise(u * 0.24 + 5, v * 0.022) - 0.62) * 1.5 * (0.45 + 0.55 * (v / S))) * e
 }
 
 const YAW = [Math.PI, Math.PI / 2, 0, -Math.PI / 2] as const

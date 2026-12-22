@@ -1,7 +1,7 @@
 /** 陈设材质：青铜、黄铜、漆木、皮鼓、丝绸等共用一个材质，以顶点里的编号区分 */
 import { DoubleSide, FrontSide, Matrix4 } from 'three'
 import { BUMP, surfaceMaterial, type LitMaterial } from '../render/lit.ts'
-import { BUMP2, CRACK, S, TOWER_LIGHT } from './glsl.ts'
+import { BUMP2, CRACK, FLAME_SPEC, S, TOWER_LIGHT } from './glsl.ts'
 
 /** 陈设材质编号 */
 export const C = {
@@ -88,7 +88,9 @@ void kit(inout Surf s, vec3 P){
   else if(k==19){ float n=fbm(uv*.7+sd*9.), n2=vnoise(uv*6.); s.albedo=mix(vec3(.30,.265,.205),vec3(.42,.385,.32),n)*(1.+(n2-.5)*.14); float dr=smoothstep(.55,.85,vnoise(vec2(uv.x*1.6,uv.y*.12))); s.albedo*=1.-.34*dr; float fall=smoothstep(.60,.64,n+.2*n2); s.albedo=mix(s.albedo,vec3(.21,.145,.092),fall); s.rough=.93; s.albedo*=.6+.4*ao; }
   else if(k==21){ banner(s,uv,sd); }
   s.rough=clamp(s.rough,.05,1.);
-  if(uBrazier>0.) s.emissive+=s.albedo*(1.-.55*s.metal)*s.ao*(brazierLight(P,s.N)+s.trans*brazierLight(P,-s.N));
+  if(uBrazier>0.){ // 金属没有漫反射：宽的一层按反射方向取火光，窄的一层是火焰的倒影
+    vec3 V=normalize(uCam-P), W=normalize(mix(s.N,reflect(-V,s.N),.72*s.metal)); vec3 E=brazierLight(P,W); if(s.trans>0.) E+=s.trans*brazierLight(P,-s.N);
+    s.emissive+=s.albedo*mix(1.,.42,s.metal)*s.ao*E; if(s.metal>.05) s.emissive+=brazierSpec(P,s.N,V,mix(vec3(.04),s.albedo,s.metal),s.rough)*s.ao; }
 }
 `
 
@@ -125,7 +127,7 @@ export function kitMaterial(cloth = false): LitMaterial {
       if(pt>0){ mat4 A=uPart[pt]; P=(A*vec4(position,1.)).xyz; N=normalize(mat3(A)*normal); }
       vR=position; vBump=.075;
       #endif`,
-    fragmentHead: TOWER_LIGHT + '#define uTorchGlow uBrazier\n' + BUMP + BUMP2 + KIT_GLSL.replace('void kit(', BANNER_GLSL + 'void kit('),
+    fragmentHead: TOWER_LIGHT + FLAME_SPEC + '#define uTorchGlow uBrazier\n' + BUMP + BUMP2 + KIT_GLSL.replace('void kit(', BANNER_GLSL + 'void kit('),
     surface: 'kit(s,P);',
   })
 }
