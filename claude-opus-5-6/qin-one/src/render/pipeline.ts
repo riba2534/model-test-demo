@@ -77,8 +77,8 @@ export class Pipeline {
       for(int i=0;i<12;i++){ float f=(float(i)+.5)/12.; float t=a+float(i)*2.4; vec2 q=uvv+vec2(cos(t),sin(t))*sqrt(f)*R/(-p.z)/uProj.zw*.5; vec3 v=posAt(q)-p; float L=length(v); s+=max(dot(n,v)/(L+1e-4)-.12,0.)*smoothstep(R*1.6,R*.3,L); }
       o=vec4(clamp(1.-s/12.*2.1,0.,1.)); }`, { tDepth: { value: null }, uProj: P, px: { value: new Vector2() } })
     this.aoBlur = new Pass(rev + DEPTH + `uniform sampler2D t; uniform vec2 dir; void main(){ float z=zAt(uvv),w=0.,s=0.; for(int i=-3;i<=3;i++){ vec2 q=uvv+dir*float(i); float k=exp(-abs(zAt(q)-z)/(z*.02+.05))*exp(-float(i*i)*.12); s+=texture(t,q).r*k; w+=k; } o=vec4(s/w); }`, { tDepth: { value: null }, uProj: P, t: { value: null }, dir: { value: new Vector2() } })
-    this.raysMask = new Pass(rev + DEPTH + `uniform sampler2D t; uniform vec3 sun; void main(){ float z=zAt(uvv); vec3 c=min(texture(t,uvv).rgb,vec3(30.)); vec2 a=(uvv-sun.xy)*vec2(uProj.z/uProj.w,1.); o=vec4(c*step(uProj.y*.6,z)*exp(-dot(a,a)*7.),1.); }`, { tDepth: { value: null }, uProj: P, t: { value: null }, sun: { value: new Vector3() } })
-    this.raysBlur = new Pass(`uniform sampler2D t; uniform vec3 sun; uniform float k; void main(){ vec2 d=(sun.xy-uvv)*k/12.; vec3 s=vec3(0); float w=0.,g=1.; float j=fract(52.98*fract(dot(gl_FragCoord.xy,vec2(.0671,.00584)))); for(int i=0;i<12;i++){ s+=texture(t,uvv+d*(float(i)+j)).rgb*g; w+=g; g*=.94; } o=vec4(s/w,1.); }`, { t: { value: null }, sun: { value: new Vector3() }, k: { value: 1 } })
+    this.raysMask = new Pass(rev + DEPTH + `uniform sampler2D t; uniform vec3 sun; void main(){ float z=zAt(uvv); vec3 c=max(min(texture(t,uvv).rgb,vec3(30.))-2.4,vec3(0.)); vec2 a=(uvv-sun.xy)*vec2(uProj.z/uProj.w,1.); o=vec4(c*step(uProj.y*.6,z)*exp(-dot(a,a)*7.),1.); }`, { tDepth: { value: null }, uProj: P, t: { value: null }, sun: { value: new Vector3() } })
+    this.raysBlur = new Pass(`uniform sampler2D t; uniform vec3 sun; uniform float k; void main(){ vec2 d=(sun.xy-uvv)*k/12.; vec3 s=vec3(0); float w=0.,g=1.; float j=.5; for(int i=0;i<12;i++){ s+=texture(t,uvv+d*(float(i)+j)).rgb*g; w+=g; g*=.94; } o=vec4(s/w,1.); }`, { t: { value: null }, sun: { value: new Vector3() }, k: { value: 1 } })
     this.dofPass = new Pass(rev + DEPTH + `uniform sampler2D t; uniform vec2 px; uniform float focus,amount; float coc(float z){ return clamp(abs(z-focus)/z*amount,0.,1.)*sign(z-focus); }
       void main(){ float z=zAt(uvv); float c0=coc(z); vec3 s=texture(t,uvv).rgb; float w=1.; float R=14.; float a=6.283*fract(52.98*fract(dot(gl_FragCoord.xy,vec2(.0671,.00584))));
       for(int i=0;i<28;i++){ float f=sqrt((float(i)+.5)/28.); float t2=a+float(i)*2.39996; vec2 q=uvv+vec2(cos(t2),sin(t2))*f*R*px; float zq=zAt(q), cq=coc(zq); float m=zq>z?min(abs(cq),abs(c0)):abs(cq); float k=smoothstep(f-.12,f+.06,m); vec3 c=texture(t,q).rgb; s+=min(c,vec3(24.))*k; w+=k; } o=vec4(s/w,1.); }`,
@@ -95,7 +95,7 @@ export class Pipeline {
         if(scope>0.) q=.5+c*(1.-scope*.10*r2);
         vec3 h; float ca=.0006+.0035*scope; h.r=texture(t,q+c*r2*ca*4.).r; h.g=texture(t,q).g; h.b=texture(t,q-c*r2*ca*4.).b;
         if(aoOn>.5) h*=mix(1.,texture(tAo,q).r,.8);
-        vec3 b=texture(bloom,q).rgb; h=mix(h,b,.055)+b*.012; if(raysOn>.5) h+=texture(rays,q).rgb*.16;
+        vec3 b=texture(bloom,q).rgb; h=mix(h,b,.055)+b*.012; if(raysOn>.5) h+=texture(rays,q).rgb*.075;
         h*=exposure; vec3 l=tone(h);
         // 冷暗部、暖亮部
         float y=dot(l,vec3(.2126,.7152,.0722)); l*=mix(vec3(.95,1.,1.07),vec3(1.04,1.,.94),smoothstep(.0,.55,y));
@@ -151,7 +151,7 @@ export class Pipeline {
       const m = this.raysMask.mat.uniforms; m.tDepth!.value = depth; m.t!.value = color; (m.sun!.value as Vector3).set(sp.x * 0.5 + 0.5, sp.y * 0.5 + 0.5, 0)
       this.raysMask.render(r, this.raysT[0]!)
       const b = this.raysBlur.mat.uniforms; (b.sun!.value as Vector3).copy(m.sun!.value as Vector3)
-      ;[0.12, 0.45, 0.95].forEach((k, i) => { b.k!.value = k; b.t!.value = this.raysT[i & 1]!.texture; this.raysBlur.render(r, this.raysT[1 - (i & 1)]!) })
+      ;[0.95, 0.3, 0.08].forEach((k, i) => { b.k!.value = k; b.t!.value = this.raysT[i & 1]!.texture; this.raysBlur.render(r, this.raysT[1 - (i & 1)]!) })
       u.rays!.value = this.raysT[1]!.texture
     }
     u.raysOn!.value = raysOn ? 1 : 0
